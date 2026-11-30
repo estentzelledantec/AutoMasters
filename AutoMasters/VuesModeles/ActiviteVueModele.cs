@@ -17,28 +17,29 @@ public partial class ActiviteVueModele : ObservableObject
 {
     #region Attributs
 
-    private readonly ServiceAPI _serviceApi;
+    private readonly ServiceAPI serviceApi;
+    private bool rechargementEnAttente;
 
     [ObservableProperty]
-    private ObservableCollection<TransactionActivite> _activites = new();
+    private ObservableCollection<TransactionActivite> activites = new();
 
     [ObservableProperty]
-    private string _filtreSelectionne = "TOUT";
+    private string filtreSelectionne = "TOUT";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstDisponible))]
-    private bool _estOccupe;
+    private bool estOccupe;
 
     [ObservableProperty]
-    private string _message = string.Empty;
+    private string message = string.Empty;
 
     [ObservableProperty]
-    private int _nombreTotalOperations;
+    private int nombreTotalOperations;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VolumeTotalFormate))]
     [NotifyPropertyChangedFor(nameof(VolumeTotalJetonsFormate))]
-    private decimal _volumeTotalCoins;
+    private decimal volumeTotalEuros;
 
     #endregion
 
@@ -56,8 +57,8 @@ public partial class ActiviteVueModele : ObservableObject
     /// </summary>
     public ActiviteVueModele(ServiceAPI? serviceApi)
     {
-        _serviceApi = serviceApi ?? ServiceAPI.Instance;
-        _serviceApi.DonneesMarcheModifiees += () => _ = ChargerActivitesAsync();
+        this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+        this.serviceApi.DonneesMarcheModifiees += () => _ = ChargerActivitesAsync();
         _ = ChargerActivitesAsync();
     }
 
@@ -67,11 +68,11 @@ public partial class ActiviteVueModele : ObservableObject
 
     public bool EstDisponible => !EstOccupe;
 
-    public string VolumeTotalFormate => $"{VolumeTotalCoins:N0} coins";
+    public string VolumeTotalFormate => $"{VolumeTotalEuros:N0} €";
 
-    public string VolumeTotalJetonsFormate => Carte.FormaterMontantJetons(Math.Round(VolumeTotalCoins / Carte.TauxConversionJeton, 2));
+    public string VolumeTotalJetonsFormate => Carte.FormaterMontantJetons(Math.Round(VolumeTotalEuros / Carte.TauxConversionJeton, 2));
 
-    public string UtilisateurActuel => _serviceApi.UtilisateurConnecte.ToUpperInvariant();
+    public string UtilisateurActuel => serviceApi.UtilisateurConnecte.ToUpperInvariant();
 
     #endregion
 
@@ -84,16 +85,20 @@ public partial class ActiviteVueModele : ObservableObject
     public async Task ChargerActivitesAsync()
     {
         if (EstOccupe)
+        {
+            rechargementEnAttente = true;
             return;
+        }
 
         EstOccupe = true;
+        rechargementEnAttente = false;
         Message = string.Empty;
 
         try
         {
-            var toutes = await _serviceApi.RecupererActivitesAsync();
+            var toutes = await serviceApi.RecupererActivitesAsync();
             NombreTotalOperations = toutes.Count;
-            VolumeTotalCoins = toutes.Sum(a => a.Montant);
+            VolumeTotalEuros = toutes.Sum(a => a.Montant);
 
             var filtrees = string.Equals(FiltreSelectionne, "TOUT", StringComparison.OrdinalIgnoreCase)
                 ? toutes
@@ -109,6 +114,11 @@ public partial class ActiviteVueModele : ObservableObject
         finally
         {
             EstOccupe = false;
+            if (rechargementEnAttente)
+            {
+                rechargementEnAttente = false;
+                _ = ChargerActivitesAsync();
+            }
         }
     }
 
@@ -116,9 +126,9 @@ public partial class ActiviteVueModele : ObservableObject
     /// Filtre l'historique par type d'opération ("TOUT", "BOOSTER", "ACHAT", "MISE EN VENTE", "RÉSERVATION").
     /// </summary>
     [RelayCommand]
-    public async Task FiltrerParTypeAsync(string? typeOp)
+    public async Task FiltrerParTypeAsync(string? typeOperation)
     {
-        FiltreSelectionne = string.IsNullOrWhiteSpace(typeOp) ? "TOUT" : typeOp.Trim();
+        FiltreSelectionne = string.IsNullOrWhiteSpace(typeOperation) ? "TOUT" : typeOperation.Trim();
         await ChargerActivitesAsync();
     }
 
@@ -128,7 +138,7 @@ public partial class ActiviteVueModele : ObservableObject
     [RelayCommand]
     public async Task SeDeconnecterAsync()
     {
-        await _serviceApi.SeDeconnecterAsync();
+        await serviceApi.SeDeconnecterAsync();
         if (Shell.Current != null)
         {
             await Shell.Current.GoToAsync("//ConnexionPage");

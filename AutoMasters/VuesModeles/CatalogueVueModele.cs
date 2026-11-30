@@ -59,6 +59,9 @@ public partial class CatalogueVueModele : ObservableObject
     private string rareteSelectionnee = "TOUTES";
 
     [ObservableProperty]
+    private string critereTri = "AZ";
+
+    [ObservableProperty]
     private Carte? carteSelectionnee;
 
     [ObservableProperty]
@@ -246,6 +249,24 @@ public partial class CatalogueVueModele : ObservableObject
             requete = requete.Where(c => string.Equals(c.Rarete, RareteSelectionnee, StringComparison.OrdinalIgnoreCase));
         }
 
+        // Application du tri choisi (alphabétique, prix croissant/décroissant ou rareté) conservé sur toutes les pages
+        if (string.Equals(CritereTri, "PRIX_ASC", StringComparison.OrdinalIgnoreCase))
+        {
+            requete = requete.OrderBy(c => c.PrixOfficiel).ThenBy(c => c.Marque);
+        }
+        else if (string.Equals(CritereTri, "PRIX_DESC", StringComparison.OrdinalIgnoreCase))
+        {
+            requete = requete.OrderByDescending(c => c.PrixOfficiel).ThenBy(c => c.Marque);
+        }
+        else if (string.Equals(CritereTri, "RARETE", StringComparison.OrdinalIgnoreCase))
+        {
+            requete = requete.OrderByDescending(c => ObtenirOrdreRarete(c.Rarete)).ThenByDescending(c => c.PrixOfficiel);
+        }
+        else
+        {
+            requete = requete.OrderBy(c => c.Marque).ThenBy(c => c.Modele);
+        }
+
         cartesFiltreesCompletes = requete.ToList();
         NombreResultats = cartesFiltreesCompletes.Count;
         EstVide = NombreResultats == 0 && !EstOccupe;
@@ -368,6 +389,25 @@ public partial class CatalogueVueModele : ObservableObject
     }
 
     /// <summary>
+    /// Change le critère de tri du catalogue (AZ, PRIX_ASC, PRIX_DESC ou RARETE)
+    /// </summary>
+    [RelayCommand]
+    private void TrierPar(string? critere)
+    {
+        CritereTri = string.IsNullOrWhiteSpace(critere) ? "AZ" : critere.Trim().ToUpperInvariant();
+        AppliquerFiltres();
+    }
+
+    private static int ObtenirOrdreRarete(string? rarete)
+    {
+        string r = (rarete ?? "").Trim().ToUpperInvariant();
+        if (r == "LÉGENDAIRE" || r == "LEGENDAIRE") return 4;
+        if (r == "ÉPIQUE" || r == "EPIQUE") return 3;
+        if (r == "RARE") return 2;
+        return 1;
+    }
+
+    /// <summary>
     /// Réinitialise l'ensemble des filtres de recherche et de rareté.
     /// </summary>
     [RelayCommand]
@@ -375,6 +415,7 @@ public partial class CatalogueVueModele : ObservableObject
     {
         TexteRecherche = "";
         RareteSelectionnee = "TOUTES";
+        CritereTri = "AZ";
         AppliquerFiltres();
     }
 

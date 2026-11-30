@@ -1,3 +1,4 @@
+using System;
 using Newtonsoft.Json;
 
 namespace AutoMasters.Modeles;
@@ -16,6 +17,7 @@ public class CartePossedee
     private decimal prixAchat;
     private decimal valeurActuelle;
     private decimal? gainPerte;
+    private bool estSelectionnee;
 
     #endregion
 
@@ -88,7 +90,12 @@ public class CartePossedee
     public decimal ValeurActuelle
     {
         get => valeurActuelle;
-        set => valeurActuelle = value;
+        set
+        {
+            valeurActuelle = value;
+            // Réinitialise le cache du gain/perte pour recalculer avec la nouvelle valeur du marché
+            gainPerte = null;
+        }
     }
 
     [JsonProperty("gainLoss")]
@@ -98,6 +105,15 @@ public class CartePossedee
             ? gainPerte.Value
             : (valeurActuelle * quantite) - (prixAchat * quantite);
         set => gainPerte = value;
+    }
+
+    /// <summary>
+    /// Indique si cette voiture est actuellement sélectionnée sur l'écran de création d'enchère
+    /// </summary>
+    public bool EstSelectionnee
+    {
+        get => estSelectionnee;
+        set => estSelectionnee = value;
     }
 
     #endregion
@@ -121,14 +137,60 @@ public class CartePossedee
 
     public string ValeurJetonsFormatee => Carte.FormaterMontantJetons(ValeurJetons);
 
-    public decimal GainPerteJetons => System.Math.Round(GainPerte / 1000m, 2);
-
-    public string GainPerteJetonsFormate => $"{(EstEnGain ? "+" : "")}{Carte.FormaterMontantJetons(GainPerteJetons)}";
-
-    public string QuantiteBadge => quantite > 1 ? $"x{quantite}" : string.Empty;
+    /// <summary>
+    /// Valeur en euros obtenue si on vend directement au garage sans passer par le marché (prix divisé par 2)
+    /// </summary>
+    public decimal ValeurReventeDirecteEuros => System.Math.Round(ValeurTotalePosition / 2m, 2);
 
     /// <summary>
-    /// Vérifie si la voiture est actuellement en vente sur le marché
+    /// Valeur en jetons obtenue lors d'une vente directe au garage (moitié de la valeur sur le marché)
+    /// </summary>
+    public decimal ValeurReventeDirecteJetons => System.Math.Round(ValeurReventeDirecteEuros / 1000m, 2);
+
+    public string ValeurReventeDirecteJetonsFormatee => Carte.FormaterMontantJetons(ValeurReventeDirecteJetons);
+
+    public string ValeurReventeDirecteEurosFormatee => string.Format(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), "{0:N0} €", ValeurReventeDirecteEuros);
+
+    public decimal GainPerteJetons => System.Math.Round(GainPerte / 1000m, 2);
+
+    /// <summary>
+    /// Affiche le coût d'acquisition en Jetons (ou indique que la voiture vient d'un booster/cadeau)
+    /// </summary>
+    public string CoutAcquisitionFormate
+    {
+        get
+        {
+            if (prixAchat <= 0m)
+                return "Obtenue via Booster / Cadeau";
+            decimal coutJetons = System.Math.Round((prixAchat * quantite) / 1000m, 2);
+            return $"Coût d'achat : {Carte.FormaterMontantJetons(coutJetons)}";
+        }
+    }
+
+    /// <summary>
+    /// Affiche le gain ou la perte avec flèche, signe et pourcentage d'évolution
+    /// </summary>
+    public string GainPerteJetonsFormate
+    {
+        get
+        {
+            string icone = EstEnGain ? "▲ +" : "▼ ";
+            string baseJetons = Carte.FormaterMontantJetons(GainPerteJetons);
+            decimal coutTotal = prixAchat * quantite;
+            if (coutTotal <= 0m)
+                return $"{icone}{baseJetons}";
+
+            decimal pourcentage = System.Math.Round((GainPerte / coutTotal) * 100m, 1);
+            var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+            string signePct = pourcentage >= 0m ? "+" : "";
+            return string.Format(cultureFr, "{0}{1} ({2}{3:N1} %)", icone, baseJetons, signePct, pourcentage);
+        }
+    }
+
+    public string BadgeQuantite => quantite > 1 ? $"x{quantite}" : string.Empty;
+
+    /// <summary>
+    /// Vérifie si la voiture est actuellement en vente aux enchères sur le marché
     /// </summary>
     public bool EstEnVenteSurMarche => AutoMasters.Services.ServiceAPI.Instance.ExemplaireEstEnVente(this);
 

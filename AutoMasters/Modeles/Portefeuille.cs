@@ -13,7 +13,7 @@ public class Portefeuille
     private ObservableCollection<CartePossedee> cartesPossedees = new ObservableCollection<CartePossedee>();
     private decimal? valeurTotale;
     private decimal? totalGainPerte;
-    private decimal solde = 25000m;
+    private decimal solde = 0m;
 
     #endregion
 

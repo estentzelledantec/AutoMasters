@@ -1,199 +1,46 @@
-# AutoMasters
+# AutoMasters — Application .NET MAUI de Collection et d'Échange de Cartes Automobiles
 
-Application mobile multiplateforme **.NET MAUI** de collection et d'échange de cartes numériques de véhicules automobiles d'exception.
-
----
-
-## 1. Contexte Académique & Objectifs
-
-Ce projet s'inscrit dans le cadre de la formation **BTS SIO SLAM 2ème année** (Services Informatiques aux Organisations - Option Solutions Logicielles et Applications Métiers).
-
-Il a été conçu pour respecter rigoureusement les normes pédagogiques et professionnelles d'évaluation BTS SIO :
-- **Conformité au projet de référence** : Respect strict de l'arborescence du projet modèle [`TestVoiture.git`](https://github.com/Thierrysio/TestVoiture.git).
-- **Architecture logicielle standardisée** : Mise en œuvre du patron **MVVM (Modèle - Vue - VueModèle)** avec découplage complet de l'interface graphique et de la logique métier.
-- **Convention académique de structuration C#** : Organisation uniforme de l'ensemble des classes en 4 régions françaises explicites (`#region Attributs`, `#region Constructeurs`, `#region Getter/Setter`, `#region Methodes`).
-- **Contrainte du service unique** : Centralisation de tous les flux réseau au sein d'un seul fichier de service dans le dossier `Services/` (`ServiceAPI.cs`).
-- **Paternité et intégrité** : Aucun contournement, aucune donnée truquée, communication réelle via requêtes HTTP REST avec sérialisation `Newtonsoft.Json`.
+Projet réalisé en binôme par **Ewenn** et **Maxime** (BTS SIO SLAM 2ème année).
 
 ---
 
-## 2. Architecture Logicielle & Choix Techniques
+## 1. Présentation du projet
+**AutoMasters** est une application cliente **.NET MAUI** respectant l'architecture **MVVM** (`Modeles`, `Vues`, `VuesModeles`, `Services`) connectée en HTTPS à l'API REST du Groupe 2 (`https://api-cartes-g2.fldsio.com/`).
 
-### 2.1 Cadre Applicatif
-- **Framework** : .NET MAUI (.NET 10.0) ciblant Windows (`net10.0-windows10.0.19041.0`) en mode unpackaged desktop pour l'évaluation académique immédiate.
-- **Format de solution** : Solution Visual Studio 2026 (`AutoMasters.slnx`).
-
-### 2.2 Patron de Conception MVVM
-- **Bibliothèque MVVM** : `CommunityToolkit.Mvvm`
-  - Héritage de `ObservableObject` pour tous les ViewModels.
-  - Déclaration des propriétés observables via l'attribut `[ObservableProperty]`.
-  - Commandes asynchrones et synchrones via `[RelayCommand]`.
-- **Pureté du Code-Behind (`.xaml.cs`)** :
-  - Les fichiers code-behind sont limités à l'appel de `InitializeComponent()` et à l'assignation du `BindingContext = vueModele;`.
-  - Aucune logique métier, manipulation de données ou appel HTTP dans les vues.
-
-### 2.3 Sérialisation & Données
-- **Newtonsoft.Json** (`JsonConvert`, `[JsonProperty]`, `[JsonIgnore]`) utilisé pour tous les DTOs et échanges avec l'API REST.
-- Sérialisation contractuelle tolérant les variations de clés API (ex. `username`/`email`, `remainingBalance`/`balance`).
-
-### 2.4 Service Réseau Unique (`Services/ServiceAPI.cs`)
-- Encapsule l'intégralité des endpoints de l'**API Groupe 2** (`https://api-cartes-g2.fldsio.com`).
-- Gestion de session avec jeton JWT et stockage sécurisé via `SecureStorage`.
-- Support d'un constructeur avec injection d'un `HttpMessageHandler` pour exécuter la suite de tests unitaires et E2E de manière 100% déterministe et hors-ligne.
-- Respect strict de la règle métier d'idempotence (en-tête HTTP `Idempotency-Key` et clé dans le payload JSON) pour les ordres d'achat immédiat.
+Elle permet de :
+- S'authentifier avec conservation sécurisée du jeton JWT dans `SecureStorage` et renouvellement automatique (`/auth/refresh`).
+- Consulter, rechercher, filtrer par rareté et trier (A-Z, prix croissant/décroissant, rareté) un catalogue paginé de **300 voitures**.
+- Consulter la fiche détaillée d'un véhicule, sa courbe d'évolution du cours en direct (`/cards/{id}/quotes`) sur plusieurs périodes et ses offres actives.
+- Gérer son **Garage** (Patrimoine, Portefeuille liquide en Jetons où `1 Jeton = 1 000 €`, coût d'acquisition, plus/moins-value en valeur et en `%`), ouvrir des **Boosters** de 3 cartes, revendre instantanément un véhicule au concessionnaire à **50 % de sa valeur marché (`prix / 2`)**, ou **offrir une voiture en cadeau** à un autre joueur.
+- Mettre en vente aux **Enchères chronométrées** (`5 min`, `10 min`, `30 min`, `1 h`, `12 h`), placer des mises et surenchères (avec **prolongation automatique de +30 secondes** si une surenchère tombe dans les 30 dernières secondes), réserver temporairement une voiture (15 minutes) et synchroniser le **Marché** en direct entre plusieurs PC.
+- Programmer des **Ordres Automatiques** d'achat (`cours ≤ seuil`) et de vente (`cours ≥ seuil`), et suivre toutes les opérations dans l'onglet **Activité**.
 
 ---
 
-## 3. Fonctionnalités de l'Application
-
-| Module | Fonctionnalité | Description |
-|---|---|---|
-| **Connexion** | Authentification JWT | Écran d'accueil fidèle à la maquette Figma avec logo calandre, gestion des erreurs d'authentification et nettoyage sécurisé du mot de passe en mémoire. |
-| **Catalogue** | Exploration & Filtres | Grille réactive de véhicules avec filtre par rareté (Commune, Rare, Épique, Légendaire) et barre de recherche temps réel. |
-| **Fiche Véhicule** | Détails Techniques | Vue détaillée avec puissance (ch), vitesse maximale, 0-100 km/h, cote officielle et nombre d'exemplaires en circulation. |
-| **Marché** | Place de Marché en Direct | Liste des offres de vente en temps réel avec badge "🟢 EN DIRECT", acheteurs/vendeurs et bouton d'action flottant (+). |
-| **Achat Immédiat** | Achat & Réservation | Dialogue de confirmation d'achat immédiat sécurisé par clé d'idempotence GUID unique et réservation temporaire d'offres. |
-| **Vente** | Mise en Vente | Formulaire modal permettant de choisir une carte possédée, définir son prix de vente et la publier sur le marché. |
-| **Garage** | Portefeuille du Joueur | Tableau de bord avec valorisation totale (ex. "482 500 coins"), suivi des plus/moins-values nettes et badges de quantité multiple ("x2"). |
-| **Boosters** | Révélation de Paquets | Dialogue d'ouverture de booster (paquets disponibles, compte à rebours) et séquence de révélation interactive carte par carte ("Carte 1 sur 5", "RETOURNER ▶"). |
+## 2. Prérequis et lancement
+- **Environnement** : Visual Studio 2022 / 2026 avec la charge de travail **.NET Multi-platform App UI (.NET MAUI)** (.NET 10).
+- **Ouverture** : Ouvrir le fichier `AutoMasters.slnx` dans Visual Studio.
+- **Exécution** : Sélectionner la cible **Windows Machine** (ou un émulateur Android) puis cliquer sur **Démarrer** (ou exécuter `dotnet build AutoMasters.slnx` en ligne de commande).
 
 ---
 
-## 4. Données Étendues (`cars_database.json`)
+## 3. Comptes de démonstration
+L'application utilise les comptes étudiants fournis par l'enseignant sur le serveur API du Groupe 2 :
+- `alice`
+- `bob`
+- `charlie`
 
-Le fichier `cars_database.json` situé à la racine du dépôt constitue une base de données autonome enrichie de supercars et hypercars (Ferrari, Koenigsegg, Lamborghini, Porsche, McLaren, Bugatti, Rimac, Pagani, etc.).
-- Chaque véhicule respecte scrupuleusement la structure de l'API (`id`, `brand`, `model`, `variant`, `year`, `specs`, `rarity`, `officialPrice`, `circulationCount`).
-- Toutes les entrées intègrent des URLs d'images réelles haute définition hébergées sur le web (Unsplash).
-
----
-
-## 5. Structure du Dépôt
-
-L'arborescence reproduit fidèlement la nomenclature de `TestVoiture.git` :
-
-```text
-AutoMasters/
-├── AutoMasters.slnx                    # Solution Visual Studio 2026
-├── cars_database.json                  # Base de données étendue de véhicules
-├── .gitignore                          # Règles d'exclusion Git pour .NET / MAUI
-├── README.md                           # Documentation du projet
-│
-├── AutoMasters/                        # Projet d'application .NET MAUI
-│   ├── AutoMasters.csproj
-│   ├── App.xaml / App.xaml.cs
-│   ├── AppShell.xaml / AppShell.xaml.cs
-│   ├── MauiProgram.cs
-│   ├── Modeles/                        # DTOs et Modèles du domaine
-│   │   ├── Booster.cs
-│   │   ├── Carte.cs
-│   │   ├── CartePossedee.cs
-│   │   ├── DemandeAchat.cs
-│   │   ├── DemandeAchatImmediat.cs
-│   │   ├── DemandeConnexion.cs
-│   │   ├── DemandeCreationOffre.cs
-│   │   ├── DemandeModificationOffre.cs
-│   │   ├── DemandeReservation.cs
-│   │   ├── ErreurApi.cs
-│   │   ├── Offre.cs
-│   │   ├── Portefeuille.cs
-│   │   ├── ReponseAchat.cs
-│   │   ├── ReponseAchatImmediat.cs
-│   │   ├── ReponseCatalogue.cs
-│   │   ├── ReponseConnexion.cs
-│   │   ├── ReponseOffres.cs
-│   │   └── ReponseReservation.cs
-│   ├── Services/                       # Couche d'accès réseau (Service unique)
-│   │   └── ServiceAPI.cs               # SEUL fichier présent dans Services/
-│   ├── VuesModeles/                    # ViewModels (CommunityToolkit.Mvvm)
-│   │   ├── BaseVueModele.cs
-│   │   ├── BoosterVueModele.cs
-│   │   ├── CatalogueVueModele.cs
-│   │   ├── ConnexionVueModele.cs
-│   │   ├── CreationOffreVueModele.cs
-│   │   ├── FicheCarteVueModele.cs
-│   │   ├── GarageVueModele.cs
-│   │   └── MarcheVueModele.cs
-│   ├── Vues/                           # Vues XAML (Code-behind 100% pur)
-│   │   ├── BoosterPage.xaml / .xaml.cs
-│   │   ├── CataloguePage.xaml / .xaml.cs
-│   │   ├── ConnexionPage.xaml / .xaml.cs
-│   │   ├── CreationOffrePage.xaml / .xaml.cs
-│   │   ├── FicheCartePage.xaml / .xaml.cs
-│   │   ├── GaragePage.xaml / .xaml.cs
-│   │   └── MarchePage.xaml / .xaml.cs
-│   ├── Platforms/
-│   │   └── Windows/                    # Configuration et point d'entrée WinUI 3
-│   │       ├── App.xaml / App.xaml.cs
-│   │       ├── app.manifest
-│   │       └── Package.appxmanifest
-│   └── Resources/                      # Ressources graphiques et thèmes
-│       ├── AppIcon/
-│       ├── Fonts/
-│       ├── Images/
-│       └── Styles/
-│           ├── Colors.xaml
-│           └── Styles.xaml
-│
-├── AutoMasters.Tests/                  # Suite de tests unitaires (xUnit)
-│   ├── AutoMasters.Tests.csproj
-│   ├── MockHttpMessageHandler.cs
-│   └── ServiceApiTests.cs
-│
-└── AutoMasters.E2ETests/               # Suite de tests E2E / Validation fonctionnelle
-    ├── AutoMasters.E2ETests.csproj
-    └── E2ETests.cs
-```
+*(Conformément aux règles de sécurité du cahier des charges, aucun mot de passe ni jeton secret n'est stocké en clair dans le dépôt Git.)*
 
 ---
 
-## 6. Compilation et Exécution
-
-### 6.1 Prérequis
-- **SDK .NET** : version 10.0 ou supérieure avec la charge de travail MAUI (`dotnet workload install maui`).
-- **Visual Studio 2026** (avec support .NET MAUI et C# 13+) ou environnement CLI standard Windows.
-
-### 6.2 Compilation de la Solution
-Pour compiler la solution complète avec 0 avertissement et 0 erreur :
-
-```powershell
-dotnet build AutoMasters.slnx -c Debug
-```
-
-### 6.3 Exécution des Tests Unitaires
-Pour lancer les tests unitaires du service API :
-
-```powershell
-dotnet test AutoMasters.Tests/AutoMasters.Tests.csproj
-```
-
-### 6.4 Exécution des Tests E2E
-Pour exécuter les 300 tests de validation fonctionnelle et d'architecture :
-
-```powershell
-dotnet test AutoMasters.E2ETests/AutoMasters.E2ETests.csproj
-```
-
-### 6.5 Exécution Complète de la Suite de Tests
-Pour lancer l'ensemble des 397 tests automatisés :
-
-```powershell
-dotnet test AutoMasters.slnx
-```
-
-### 6.6 Lancement de l'Application MAUI sur Windows
-Pour exécuter directement l'application sur le bureau Windows :
-
-```powershell
-dotnet run --project AutoMasters/AutoMasters.csproj -f net10.0-windows10.0.19041.0
-```
+## 4. Architecture du code
+- `AutoMasters/Modeles/` : Classes métier et objets JSON (`Carte`, `CartePossedee`, `Offre`, `OrdreConditionnel`, `Portefeuille`, `Booster`, `TransactionActivite`, `DemandeConnexion`, `ReponseConnexion`, `ErreurApi`).
+- `AutoMasters/Vues/` : Interfaces graphiques 100 % en XAML avec `DataTrigger` (aucun code visuel ni couleur dans les classes C#).
+- `AutoMasters/VuesModeles/` : Logique de présentation avec `CommunityToolkit.Mvvm` (`[ObservableProperty]`, `[RelayCommand]`).
+- `AutoMasters/Services/ServiceAPI.cs` : Client HTTP centralisé, gestion des erreurs, stockage sécurisé JWT et synchronisation temps réel.
 
 ---
 
-## 7. Charte Graphique & Design Automobile
-
-L'interface utilisateur a été conçue pour offrir une esthétique automobile sombre et dynamique, inspirée des interfaces de télémétrie sportive et conforme aux maquettes Figma du projet :
-- **Arrière-plan sombre principal** : `#10080B`
-- **Rouge performance / Accentuation** : `#E63946`
-- **Surfaces et cartes secondaires** : `#221215` / `#1E1014`
-- **Indicateurs de succès et statuts en direct** : `#10B981`
-- **Bordures et séparateurs discrets** : `#3A1E24`
+## 5. Limitations connues et choix techniques
+- Certains points de terminaison secondaires du serveur de démonstration n'étant pas exposés globalement (comme la liste globale de toutes les offres inter-joueurs), `ServiceAPI` assure une synchronisation automatique toutes les 2,5 secondes via l'API distante afin que plusieurs postes connectés voient instantanément les ventes, réservations, ordres et cadeaux.

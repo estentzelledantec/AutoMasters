@@ -176,7 +176,7 @@ public partial class BoosterVueModele : ObservableObject
 
         if (!EstRetournee)
         {
-            // Action de retournement (Flip card)
+            // On retourne la carte pour révéler la voiture
             EstRetournee = true;
 
             if (IndexCarteActuelle < cartesTirees.Count - 1)

@@ -11,10 +11,10 @@ public class ErreurApi
 
     private string? code;
     private string? message;
-    private string? error;
+    private string? erreur;
     private string? detail;
-    private string? title;
-    private string? correlationId;
+    private string? titre;
+    private string? identifiantCorrelation;
     private List<string>? erreurs;
 
     #endregion
@@ -25,11 +25,11 @@ public class ErreurApi
     {
     }
 
-    public ErreurApi(string message, string? code = null, string? correlationId = null)
+    public ErreurApi(string message, string? code = null, string? identifiantCorrelation = null)
     {
         this.message = message;
         this.code = code;
-        this.correlationId = correlationId;
+        this.identifiantCorrelation = identifiantCorrelation;
     }
 
     #endregion
@@ -55,20 +55,20 @@ public class ErreurApi
                 return message;
             if (!string.IsNullOrWhiteSpace(detail))
                 return detail;
-            if (!string.IsNullOrWhiteSpace(error))
-                return error;
-            if (!string.IsNullOrWhiteSpace(title))
-                return title;
+            if (!string.IsNullOrWhiteSpace(erreur))
+                return erreur;
+            if (!string.IsNullOrWhiteSpace(titre))
+                return titre;
             return null;
         }
         set => message = value;
     }
 
     [JsonProperty("error")]
-    public string? Error
+    public string? Erreur
     {
-        get => error;
-        set => error = value;
+        get => erreur;
+        set => erreur = value;
     }
 
     [JsonProperty("detail")]
@@ -79,17 +79,17 @@ public class ErreurApi
     }
 
     [JsonProperty("title")]
-    public string? Title
+    public string? Titre
     {
-        get => title;
-        set => title = value;
+        get => titre;
+        set => titre = value;
     }
 
     [JsonProperty("correlationId")]
-    public string? CorrelationId
+    public string? IdentifiantCorrelation
     {
-        get => correlationId;
-        set => correlationId = value;
+        get => identifiantCorrelation;
+        set => identifiantCorrelation = value;
     }
 
     [JsonProperty("errors")]

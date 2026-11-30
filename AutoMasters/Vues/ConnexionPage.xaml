@@ -96,7 +96,7 @@
                     <!-- ClearButtonVisibility="WhileEditing" : affiche une petite croix pour effacer le texte pendant la saisie -->
                     <Entry
                         Text="{Binding Identifiant}"
-                        Placeholder="Identifiant (ex: alice)"
+                        Placeholder="Identifiant"
                         PlaceholderColor="#666666"
                         TextColor="#FFFFFF"
                         Keyboard="Text"

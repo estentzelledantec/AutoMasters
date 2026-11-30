@@ -55,9 +55,9 @@
                 SearchCommand="{Binding RechercherCommand}" />
         </Border>
 
-        <!-- Ligne 2 : Boutons de filtre par rareté -->
+        <!-- Ligne 2 : Boutons de filtre par rareté et de tri (A-Z, Prix, Rareté) -->
         <!-- Orientation="Horizontal" permet de faire défiler les boutons de gauche à droite / HorizontalScrollBarVisibility="Never" cache la barre de défilement -->
-        <Grid Grid.Row="2" Margin="0,0,0,12">
+        <VerticalStackLayout Grid.Row="2" Spacing="8" Margin="0,0,0,10">
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                 <HorizontalStackLayout Spacing="8">
                     <!-- CommandParameter envoie la rareté choisie ("TOUTES", "COMMUNE", etc.) à FiltrerParRareteCommand -->
@@ -137,12 +137,53 @@
                 </HorizontalStackLayout>
             </ScrollView>
 
-            <Picker
-                IsVisible="False"
-                Title="Filtrer par rareté"
-                ItemsSource="{Binding Raretes}"
-                SelectedItem="{Binding RareteSelectionnee}" />
-        </Grid>
+            <!-- Barre de tri (ordre alphabétique, cours croissant/décroissant ou rareté) -->
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                    <Label Text="Trier par :" FontSize="11" FontAttributes="Bold" TextColor="#9CA3AF" VerticalOptions="Center" Margin="0,0,4,0" />
+                    <Button Text="🔤 A-Z" Command="{Binding TrierParCommand}" CommandParameter="AZ" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding CritereTri}" Value="AZ">
+                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                <Setter Property="BorderColor" Value="#E63946" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button Text="🪙 Prix ↑" Command="{Binding TrierParCommand}" CommandParameter="PRIX_ASC" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding CritereTri}" Value="PRIX_ASC">
+                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                <Setter Property="BorderColor" Value="#E63946" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button Text="🪙 Prix ↓" Command="{Binding TrierParCommand}" CommandParameter="PRIX_DESC" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding CritereTri}" Value="PRIX_DESC">
+                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                <Setter Property="BorderColor" Value="#E63946" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button Text="★ Rareté" Command="{Binding TrierParCommand}" CommandParameter="RARETE" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding CritereTri}" Value="RARETE">
+                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                <Setter Property="BorderColor" Value="#E63946" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </HorizontalStackLayout>
+            </ScrollView>
+
+            <!-- Bandeau d'état hors ligne / erreur avec bouton de reprise -->
+            <Border IsVisible="{Binding AErreur}" Stroke="#EF4444" StrokeThickness="1" BackgroundColor="#2A1215" StrokeShape="RoundRectangle 8" Padding="10,6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Grid.Column="0" Text="{Binding MessageErreur, StringFormat='⚠️ Hors ligne : {0}'}" TextColor="#FCA5A5" FontSize="11" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Réessayer" Command="{Binding ChargerCatalogueCommand}" BackgroundColor="#E63946" TextColor="#FFFFFF" FontSize="10" FontAttributes="Bold" HeightRequest="28" Padding="10,0" CornerRadius="6" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
 
         <!-- RefreshView permet de recharger la liste en tirant l'écran vers le bas -->
         <RefreshView

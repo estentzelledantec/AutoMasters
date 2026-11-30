@@ -26,7 +26,7 @@
         ContentTemplate="{DataTemplate vues:ConnexionPage}" />
 
     <!-- Barre de navigation avec les 5 onglets principaux -->
-    <TabBar Route="MainTabs">
+    <TabBar Route="OngletsPrincipaux">
         <!-- Onglet 1 : Catalogue des voitures -->
         <Tab Title="Catalogue" Route="Catalogue">
             <ShellContent

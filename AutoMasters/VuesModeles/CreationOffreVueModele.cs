@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -12,7 +13,7 @@ using Microsoft.Maui.Controls;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel permettant de mettre en vente une voiture du garage sur le marché
+/// ViewModel permettant de mettre en vente aux enchères une voiture du garage sur le marché
 /// </summary>
 [QueryProperty(nameof(ExemplairePreselectionne), "exemplaire")]
 public partial class CreationOffreVueModele : ObservableObject
@@ -33,10 +34,16 @@ public partial class CreationOffreVueModele : ObservableObject
     [ObservableProperty]
     private string prixSaisi = "";
 
+    // Durée de l'enchère choisie en minutes (par défaut 5 minutes : 5, 10, 30, 60 pour 1h, ou 720 pour 12h)
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LibelleDureeSelectionnee))]
+    private int dureeSelectionneeMinutes = 5;
+
     [ObservableProperty]
     private string messageErreur = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ADesCartes))]
     private bool garageEstVide;
 
     [ObservableProperty]
@@ -60,6 +67,9 @@ public partial class CreationOffreVueModele : ObservableObject
     public CreationOffreVueModele(ServiceAPI? serviceApi)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+
+        // On charge tout de suite les voitures déjà présentes dans le garage pour qu'elles s'affichent immédiatement sans attendre le réseau
+        AfficherListeEligibles(this.serviceApi.ObtenirGarageUtilisateurCourant());
         _ = ChargerVehiculesGarageAsync();
     }
 
@@ -69,20 +79,129 @@ public partial class CreationOffreVueModele : ObservableObject
 
     public bool EstDisponible => !EstOccupe;
 
+    public bool ADesCartes => !GarageEstVide;
+
+    /// <summary>
+    /// Texte lisible correspondant à la durée d'enchère sélectionnée
+    /// </summary>
+    public string LibelleDureeSelectionnee
+    {
+        get
+        {
+            if (DureeSelectionneeMinutes == 60)
+                return "1 heure";
+            if (DureeSelectionneeMinutes == 720)
+                return "12 heures";
+            return $"{DureeSelectionneeMinutes} minutes";
+        }
+    }
+
     #endregion
 
     #region Methodes
 
+    // Quand on arrive depuis le bouton "Enchère" d'une voiture précise du Garage, on la sélectionne dans la liste
     partial void OnExemplairePreselectionneChanged(CartePossedee? value)
     {
         if (value != null)
         {
-            CarteSelectionnee = value;
+            SelectionnerParIdentifiant(value.IdentifiantExemplaire ?? value.Identifiant);
         }
     }
 
     /// <summary>
-    /// Charge les véhicules possédés du garage éligibles à la vente.
+    /// Sélectionne une voiture quand le joueur clique dessus dans la liste
+    /// </summary>
+    [RelayCommand]
+    public void SelectionnerCarte(CartePossedee? carte)
+    {
+        if (carte == null)
+            return;
+
+        // On désélectionne toutes les autres voitures puis on active la bordure rouge sur celle cliquée
+        foreach (var element in CartesPossedees)
+        {
+            element.EstSelectionnee = ReferenceEquals(element, carte);
+        }
+
+        // On rafraîchit la collection pour mettre à jour le cadre rouge à l'écran
+        CartesPossedees = new ObservableCollection<CartePossedee>(CartesPossedees);
+
+        CarteSelectionnee = carte;
+        MessageErreur = "";
+    }
+
+    /// <summary>
+    /// Retrouve et sélectionne une voiture dans la liste par son identifiant d'exemplaire
+    /// </summary>
+    private void SelectionnerParIdentifiant(string? identifiantCible)
+    {
+        if (string.IsNullOrWhiteSpace(identifiantCible) || CartesPossedees.Count == 0)
+            return;
+
+        var correspondance = CartesPossedees.FirstOrDefault(c =>
+            string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, identifiantCible, StringComparison.OrdinalIgnoreCase));
+
+        if (correspondance != null)
+        {
+            SelectionnerCarte(correspondance);
+        }
+    }
+
+    /// <summary>
+    /// Filtre les voitures libres du garage (non déjà en enchère) et les affiche dans la liste
+    /// </summary>
+    private void AfficherListeEligibles(IEnumerable<CartePossedee>? source)
+    {
+        string? idDejaChoisi = CarteSelectionnee?.IdentifiantExemplaire
+            ?? CarteSelectionnee?.Identifiant
+            ?? ExemplairePreselectionne?.IdentifiantExemplaire
+            ?? ExemplairePreselectionne?.Identifiant;
+
+        var eligibles = (source ?? Enumerable.Empty<CartePossedee>())
+            .Where(c => c != null && !serviceApi.ExemplaireEstEnVente(c))
+            .ToList();
+
+        foreach (var c in eligibles)
+        {
+            c.EstSelectionnee = false;
+        }
+
+        CartesPossedees = new ObservableCollection<CartePossedee>(eligibles);
+        GarageEstVide = CartesPossedees.Count == 0;
+
+        if (GarageEstVide)
+        {
+            CarteSelectionnee = null;
+            MessageErreur = "Aucun véhicule disponible à mettre aux enchères dans votre garage.";
+            return;
+        }
+
+        MessageErreur = "";
+
+        // On garde la voiture pré-sélectionnée (ou la 1ère voiture de la liste par défaut)
+        var aSelectionner = !string.IsNullOrWhiteSpace(idDejaChoisi)
+            ? CartesPossedees.FirstOrDefault(c =>
+                string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, idDejaChoisi, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        SelectionnerCarte(aSelectionner ?? CartesPossedees[0]);
+    }
+
+    /// <summary>
+    /// Change la durée de l'enchère lorsque le joueur clique sur l'un des 5 boutons (5min, 10min, 30min, 1h, 12h)
+    /// </summary>
+    [RelayCommand]
+    public void ChoisirDuree(string? minutesTexte)
+    {
+        if (int.TryParse(minutesTexte, out int minutes) && minutes > 0)
+        {
+            DureeSelectionneeMinutes = minutes;
+        }
+    }
+
+    /// <summary>
+    /// Synchronise les véhicules possédés du garage éligibles à la mise aux enchères.
     /// </summary>
     [RelayCommand]
     public async Task ChargerVehiculesGarageAsync()
@@ -91,33 +210,23 @@ public partial class CreationOffreVueModele : ObservableObject
             return;
 
         EstOccupe = true;
-        MessageErreur = "";
 
         try
         {
             var portefeuille = await serviceApi.RecupererPortefeuilleAsync();
-            var eligibles = (portefeuille.CartesPossedees ?? new ObservableCollection<CartePossedee>())
-                .Where(c => !serviceApi.ExemplaireEstEnVente(c))
-                .ToList();
-            CartesPossedees = new ObservableCollection<CartePossedee>(eligibles);
-            GarageEstVide = CartesPossedees.Count == 0;
-
-            if (GarageEstVide)
-            {
-                MessageErreur = "Votre garage est vide. Vous ne possédez aucun véhicule à mettre en vente.";
-            }
-            else if (ExemplairePreselectionne != null)
-            {
-                CarteSelectionnee = ExemplairePreselectionne;
-            }
-            else if (CarteSelectionnee == null && CartesPossedees.Count > 0)
-            {
-                CarteSelectionnee = CartesPossedees[0];
-            }
+            AfficherListeEligibles(portefeuille.CartesPossedees);
         }
         catch (Exception ex)
         {
-            MessageErreur = $"Impossible d'accéder au garage : {ex.Message}";
+            // En cas de coupure réseau, on conserve les voitures déjà chargées depuis le garage local
+            if (CartesPossedees.Count == 0)
+            {
+                AfficherListeEligibles(serviceApi.ObtenirGarageUtilisateurCourant());
+            }
+            if (CartesPossedees.Count == 0)
+            {
+                MessageErreur = $"Impossible d'accéder au garage : {ex.Message}";
+            }
         }
         finally
         {
@@ -126,7 +235,7 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Vérifie le prix saisi en jetons et publie l'annonce sur le marché
+    /// Vérifie le prix de départ saisi en jetons, la durée choisie et lance l'enchère sur le marché
     /// </summary>
     [RelayCommand]
     public async Task CreerOffreAsync()
@@ -151,7 +260,7 @@ public partial class CreationOffreVueModele : ObservableObject
 
         if (prixFinal <= 0)
         {
-            MessageErreur = "Le prix de vente doit être strictement supérieur à zéro.";
+            MessageErreur = "Le prix de départ doit être strictement supérieur à zéro.";
             return;
         }
 
@@ -159,17 +268,18 @@ public partial class CreationOffreVueModele : ObservableObject
 
         try
         {
-            string copyId = !string.IsNullOrWhiteSpace(CarteSelectionnee.IdentifiantExemplaire)
+            string identifiantExemplaire = !string.IsNullOrWhiteSpace(CarteSelectionnee.IdentifiantExemplaire)
                 ? CarteSelectionnee.IdentifiantExemplaire
                 : CarteSelectionnee.Identifiant;
 
-            var offre = await serviceApi.CreerOffreAsync(copyId, prixFinal);
+            // On lance l'enchère avec le prix de départ en Jetons et la durée choisie (5min, 10min, 30min, 1h ou 12h)
+            var offre = await serviceApi.CreerOffreAsync(identifiantExemplaire, prixFinal, DureeSelectionneeMinutes);
 
             if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
             {
                 await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                    "Offre publiée !",
-                    $"Votre {CarteSelectionnee.Carte.Marque} {CarteSelectionnee.Carte.Modele} est en vente sur le marché au prix de {offre.PrixReelFormate} ({offre.ValeurJetonsFormatee}).",
+                    "Enchère lancée !",
+                    $"Votre {CarteSelectionnee.Carte.Marque} {CarteSelectionnee.Carte.Modele} est aux enchères pendant {LibelleDureeSelectionnee} (mise de départ : {offre.ValeurJetonsFormatee} / {offre.PrixReelFormate}).\n\nLe plus offrant à la fin du compteur remportera la voiture (+30s ajoutées en cas de surenchère dans les 30 dernières secondes).",
                     "OK");
             }
 

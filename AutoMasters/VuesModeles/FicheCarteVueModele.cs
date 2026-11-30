@@ -56,6 +56,27 @@ public partial class FicheCarteVueModele : ObservableObject
     private ObservableCollection<PointCotationMarche> historiqueCours = new();
 
     [ObservableProperty]
+    private ObservableCollection<Offre> offresCarte = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AucuneOffreCarte))]
+    private bool aOffresCarte;
+
+    [ObservableProperty]
+    private ObservableCollection<TransactionActivite> historiqueOperationsCarte = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AucuneOperationCarte))]
+    private bool aOperationsCarte;
+
+    [ObservableProperty]
+    private int periodeSelectionnee = 8;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LibelleEtatFlux))]
+    private bool estEnDirect = true;
+
+    [ObservableProperty]
     private string coursMinFormate = "0 €";
 
     [ObservableProperty]
@@ -88,6 +109,15 @@ public partial class FicheCarteVueModele : ObservableObject
     public FicheCarteVueModele(ServiceAPI? serviceApi)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+        // S'abonne aux mises à jour temps réel pour actualiser la fiche sans rechargement manuel
+        this.serviceApi.DonneesMarcheModifiees += () =>
+        {
+            if (CarteSelectionnee != null)
+            {
+                VerifierPossessionGarage();
+                _ = ChargerHistoriqueCoursAsync();
+            }
+        };
     }
 
     #endregion
@@ -95,6 +125,14 @@ public partial class FicheCarteVueModele : ObservableObject
     #region Getter/Setter
 
     public bool EstDisponible => !EstOccupe;
+
+    public bool AucuneOffreCarte => !AOffresCarte;
+
+    public bool AucuneOperationCarte => !AOperationsCarte;
+
+    public string LibelleEtatFlux => EstEnDirect
+        ? "🟢 EN DIRECT"
+        : "⚠️ HORS LIGNE (DERNIER COURS CONNU)";
 
     public string TitrePage => CarteSelectionnee != null
         ? $"{CarteSelectionnee.Marque} {CarteSelectionnee.Modele}"
@@ -182,17 +220,30 @@ public partial class FicheCarteVueModele : ObservableObject
         }
 
         var garage = serviceApi.ObtenirGarageUtilisateurCourant();
-        var match = garage.FirstOrDefault(cp =>
+        var carteTrouvee = garage.FirstOrDefault(cp =>
             string.Equals(cp.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase) ||
             (cp.Carte != null && string.Equals(cp.Carte.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase)) ||
             (cp.Carte != null && string.Equals(cp.Carte.Modele, CarteSelectionnee.Modele, StringComparison.OrdinalIgnoreCase) && string.Equals(cp.Carte.Marque, CarteSelectionnee.Marque, StringComparison.OrdinalIgnoreCase)));
 
-        EstPossedeeDansGarage = match != null;
-        ExemplairePossede = match;
+        EstPossedeeDansGarage = carteTrouvee != null;
+        ExemplairePossede = carteTrouvee;
     }
 
     /// <summary>
-    /// Récupère l'historique des prix de la voiture depuis l'API pour afficher la courbe
+    /// Change la période d'historique affichée sur le graphique (5, 8 ou 12 points)
+    /// </summary>
+    [RelayCommand]
+    public async Task ChangerPeriodeAsync(string? texteNombrePoints)
+    {
+        if (int.TryParse(texteNombrePoints, out int nombrePoints) && nombrePoints > 0)
+        {
+            PeriodeSelectionnee = nombrePoints;
+            await ChargerHistoriqueCoursAsync();
+        }
+    }
+
+    /// <summary>
+    /// Récupère l'historique des prix et les offres disponibles de la voiture depuis l'API
     /// </summary>
     [RelayCommand]
     public async Task ChargerHistoriqueCoursAsync()
@@ -202,8 +253,33 @@ public partial class FicheCarteVueModele : ObservableObject
 
         try
         {
-            var points = await serviceApi.RecupererHistoriqueCoursAsync(CarteSelectionnee);
+            var points = await serviceApi.RecupererHistoriqueCoursAsync(CarteSelectionnee, PeriodeSelectionnee);
+            EstEnDirect = serviceApi.EstConnexionEnDirect;
             HistoriqueCours = new ObservableCollection<PointCotationMarche>(points);
+
+            var toutesOffres = await serviceApi.RecupererOffresAsync();
+            var offresDeCetteCarte = toutesOffres
+                .Where(o => o.Carte != null &&
+                    (string.Equals(o.Carte.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase) ||
+                     (string.Equals(o.Carte.Marque, CarteSelectionnee.Marque, StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(o.Carte.Modele, CarteSelectionnee.Modele, StringComparison.OrdinalIgnoreCase))))
+                .ToList();
+            OffresCarte = new ObservableCollection<Offre>(offresDeCetteCarte);
+            AOffresCarte = offresDeCetteCarte.Count > 0;
+
+            // Chargement de l'historique des transactions liées à cette voiture (achats, ventes, réservations, cadeaux - EF054)
+            var toutesActivites = await serviceApi.RecupererActivitesAsync();
+            string nomModele = CarteSelectionnee.Modele ?? "";
+            var opsCarte = !string.IsNullOrWhiteSpace(nomModele)
+                ? toutesActivites
+                    .Where(a =>
+                        (a.Titre != null && a.Titre.Contains(nomModele, StringComparison.OrdinalIgnoreCase)) ||
+                        (a.Description != null && a.Description.Contains(nomModele, StringComparison.OrdinalIgnoreCase)))
+                    .Take(10)
+                    .ToList()
+                : new List<TransactionActivite>();
+            HistoriqueOperationsCarte = new ObservableCollection<TransactionActivite>(opsCarte);
+            AOperationsCarte = opsCarte.Count > 0;
 
             if (points.Count > 0)
             {
@@ -228,7 +304,7 @@ public partial class FicheCarteVueModele : ObservableObject
         }
         catch
         {
-            // Ignore si l'historique n'est pas disponible
+            EstEnDirect = false;
         }
     }
 
@@ -309,10 +385,10 @@ public partial class FicheCarteVueModele : ObservableObject
     /// <summary>
     /// Charge les informations complètes de la carte à partir de son identifiant
     /// </summary>
-    public async Task ChargerDetailsAsync(string? id = null)
+    public async Task ChargerDetailsAsync(string? identifiant = null)
     {
-        string cibleId = id ?? CarteId;
-        if (string.IsNullOrWhiteSpace(cibleId))
+        string identifiantCible = identifiant ?? CarteId;
+        if (string.IsNullOrWhiteSpace(identifiantCible))
             return;
 
         EstOccupe = true;
@@ -321,7 +397,7 @@ public partial class FicheCarteVueModele : ObservableObject
 
         try
         {
-            var carteChargee = await serviceApi.RecupererFicheCarteAsync(cibleId);
+            var carteChargee = await serviceApi.RecupererFicheCarteAsync(identifiantCible);
             if (carteChargee != null)
             {
                 CarteSelectionnee = carteChargee;
@@ -356,16 +432,16 @@ public partial class FicheCarteVueModele : ObservableObject
         if (CarteSelectionnee == null && string.IsNullOrWhiteSpace(CarteId))
             return;
 
-        string id = CarteSelectionnee?.Identifiant ?? CarteId;
+        string identifiant = CarteSelectionnee?.Identifiant ?? CarteId;
         var parametres = new Dictionary<string, object>
         {
-            { "cardId", id },
-            { "search", CarteSelectionnee?.Marque ?? "" }
+            { "identifiantCarte", identifiant },
+            { "recherche", CarteSelectionnee?.Marque ?? "" }
         };
 
         if (Shell.Current != null)
         {
-            await Shell.Current.GoToAsync("//MainTabs/Marche", parametres);
+            await Shell.Current.GoToAsync("//OngletsPrincipaux/Marche", parametres);
         }
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,13 +13,16 @@ using Microsoft.Maui.Controls;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel de la page du Marché des voitures
+/// ViewModel de la page du Marché des voitures aux enchères
 /// </summary>
+[QueryProperty(nameof(TexteRecherche), "recherche")]
 public partial class MarcheVueModele : ObservableObject
 {
     #region Attributs
 
     private readonly ServiceAPI serviceApi;
+    private bool minuteurEncheresActif;
+    private bool rechargementEnAttente;
     private ObservableCollection<Offre> listeBruteOffres = new ObservableCollection<Offre>();
     private System.Collections.Generic.List<Offre> offresFiltreesCompletes = new System.Collections.Generic.List<Offre>();
 
@@ -62,7 +66,7 @@ public partial class MarcheVueModele : ObservableObject
     [NotifyPropertyChangedFor(nameof(SoldeJetons))]
     [NotifyPropertyChangedFor(nameof(SoldeJetonsFormate))]
     [NotifyPropertyChangedFor(nameof(SoldeCompletFormate))]
-    private decimal soldeUtilisateur = 500000m;
+    private decimal soldeUtilisateur = 0m;
 
     [ObservableProperty]
     private string message = "";
@@ -93,6 +97,7 @@ public partial class MarcheVueModele : ObservableObject
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
         this.serviceApi.DonneesMarcheModifiees += () => _ = ChargerOffresAsync();
         _ = ChargerOffresAsync();
+        DemarrerMinuteurEncheres();
     }
 
     #endregion
@@ -106,7 +111,7 @@ public partial class MarcheVueModele : ObservableObject
     /// </summary>
     public ObservableCollection<Offre> Offres => OffresFiltrees;
 
-    public string SoldeFormate => $"{SoldeUtilisateur:N0} coins";
+    public string SoldeFormate => $"{SoldeUtilisateur:N0} €";
 
     /// <summary>
     /// Solde liquide du Portefeuille converti en Jetons (1 Jeton = 1 000 €).
@@ -123,7 +128,7 @@ public partial class MarcheVueModele : ObservableObject
     /// </summary>
     public string SoldeCompletFormate => $"Portefeuille : {SoldeJetonsFormate}";
 
-    public string LibelleOffresActives => $"{NombreOffresActives} offres actives";
+    public string LibelleOffresActives => $"{NombreOffresActives} enchères en cours";
 
     /// <summary>
     /// Indique s'il est possible de revenir à la page précédente.
@@ -149,6 +154,56 @@ public partial class MarcheVueModele : ObservableObject
 
     #region Methodes
 
+    /// <summary>
+    /// Minuteur qui tourne toutes les secondes pour faire défiler les comptes à rebours des enchères
+    /// et clôturer automatiquement une enchère dès qu'elle atteint 00:00.
+    /// </summary>
+    private void DemarrerMinuteurEncheres()
+    {
+        if (minuteurEncheresActif || Application.Current == null)
+            return;
+
+        minuteurEncheresActif = true;
+        _ = Task.Run(async () =>
+        {
+            while (minuteurEncheresActif)
+            {
+                await Task.Delay(1000);
+                try
+                {
+                    if (Application.Current?.Dispatcher != null)
+                    {
+                        Application.Current.Dispatcher.Dispatch(() =>
+                        {
+                            bool uneEnchereEstFinie = false;
+                            foreach (var offre in OffresFiltrees.ToList())
+                            {
+                                offre.ActualiserAffichageEnchere();
+                                if (offre.EstEnchereTerminee)
+                                {
+                                    uneEnchereEstFinie = true;
+                                }
+                            }
+
+                            // Dès qu'un compteur arrive à 00:00, on attribue la voiture au plus offrant et on rafraîchit la liste
+                            if (uneEnchereEstFinie)
+                            {
+                                if (serviceApi.CloturerEncheresTerminees())
+                                {
+                                    _ = ChargerOffresAsync();
+                                }
+                            }
+                        });
+                    }
+                }
+                catch
+                {
+                    // Continue le minuteur en cas de rafraîchissement simultané
+                }
+            }
+        });
+    }
+
     // Réagit au changement de texte de recherche.
     partial void OnTexteRechercheChanged(string value)
     {
@@ -162,27 +217,32 @@ public partial class MarcheVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Charge la liste des offres disponibles depuis l'API REST du Groupe 2 et synchronise le Portefeuille liquide.
+    /// Charge la liste des enchères disponibles depuis l'API REST du Groupe 2 et synchronise le Portefeuille liquide.
     /// </summary>
     [RelayCommand]
     public async Task ChargerOffresAsync()
     {
         if (EstOccupe)
+        {
+            rechargementEnAttente = true;
             return;
+        }
 
         EstOccupe = true;
+        rechargementEnAttente = false;
         Message = "";
 
         try
         {
             var resultats = await serviceApi.RecupererOffresAsync();
+            int anciennePage = PageActuelle;
             listeBruteOffres = new ObservableCollection<Offre>(resultats ?? new System.Collections.Generic.List<Offre>());
-            AppliquerFiltres();
+            AppliquerFiltres(conserverPage: true, pageCible: anciennePage);
 
             try
             {
                 var portefeuille = await serviceApi.RecupererPortefeuilleAsync();
-                if (portefeuille != null && (ReferenceEquals(serviceApi, ServiceAPI.Instance) || portefeuille.Solde > 0m))
+                if (portefeuille != null && (ReferenceEquals(serviceApi, ServiceAPI.Instance) || portefeuille.Solde >= 0m))
                 {
                     SoldeUtilisateur = portefeuille.Solde;
                 }
@@ -194,11 +254,16 @@ public partial class MarcheVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            Message = $"Impossible de charger les offres : {ex.Message}";
+            Message = $"Impossible de charger les enchères : {ex.Message}";
         }
         finally
         {
             EstOccupe = false;
+            if (rechargementEnAttente)
+            {
+                rechargementEnAttente = false;
+                _ = ChargerOffresAsync();
+            }
         }
     }
 
@@ -208,15 +273,20 @@ public partial class MarcheVueModele : ObservableObject
     [RelayCommand]
     public void AppliquerFiltres()
     {
+        AppliquerFiltres(conserverPage: false, pageCible: 1);
+    }
+
+    private void AppliquerFiltres(bool conserverPage, int pageCible)
+    {
         var requete = listeBruteOffres.AsEnumerable();
 
         // Filtrage textuel (marque ou modèle)
         if (!string.IsNullOrWhiteSpace(TexteRecherche))
         {
-            string clean = TexteRecherche.Trim().ToLowerInvariant();
+            string recherchePropre = TexteRecherche.Trim().ToLowerInvariant();
             requete = requete.Where(o =>
-                (o.Carte?.Marque != null && o.Carte.Marque.ToLowerInvariant().Contains(clean)) ||
-                (o.Carte?.Modele != null && o.Carte.Modele.ToLowerInvariant().Contains(clean)));
+                (o.Carte?.Marque != null && o.Carte.Marque.ToLowerInvariant().Contains(recherchePropre)) ||
+                (o.Carte?.Modele != null && o.Carte.Modele.ToLowerInvariant().Contains(recherchePropre)));
         }
 
         // Filtrage par niveau de rareté
@@ -238,8 +308,8 @@ public partial class MarcheVueModele : ObservableObject
             NombreTotalPages = (int)Math.Ceiling((double)offresFiltreesCompletes.Count / TaillePage);
         }
 
-        PageActuelle = 1;
-        SaisiePage = "1";
+        PageActuelle = conserverPage ? Math.Clamp(pageCible, 1, NombreTotalPages) : 1;
+        SaisiePage = PageActuelle.ToString();
         MettreAJourPageOffres();
     }
 
@@ -290,6 +360,12 @@ public partial class MarcheVueModele : ObservableObject
             .Take(TaillePage)
             .ToList();
 
+        // Rafraîchit les boutons (Miser / Votre voiture aux enchères) si l'utilisateur vient de changer de compte
+        foreach (var offre in pageOffres)
+        {
+            offre.ActualiserAffichageEnchere();
+        }
+
         OffresFiltrees = new ObservableCollection<Offre>(pageOffres);
     }
 
@@ -332,7 +408,8 @@ public partial class MarcheVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Permet d'acheter une voiture mise en vente sur le marché
+    /// Permet de placer une mise ou une surenchère en Jetons sur une voiture aux enchères.
+    /// Tant que le chronomètre n'est pas terminé, un autre joueur peut surenchérir (+30s ajoutées dans les 30 dernières secondes).
     /// </summary>
     [RelayCommand]
     public async Task AcheterOffreAsync(Offre? offre)
@@ -340,81 +417,89 @@ public partial class MarcheVueModele : ObservableObject
         if (EstOccupe || offre == null)
             return;
 
+        Page? pageActive = Application.Current?.Windows.Count > 0 ? Application.Current.Windows[0].Page : null;
+
         if (offre.EstMonOffre)
         {
-            Message = "Cette voiture vous appartient déjà : vous ne pouvez pas acheter votre propre vente.";
-            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
+            Message = "Cette voiture vous appartient déjà : vous ne pouvez pas enchérir sur votre propre vente.";
+            if (pageActive != null)
             {
-                await Application.Current.Windows[0].Page!.DisplayAlertAsync(
+                await pageActive.DisplayAlertAsync(
                     "Action non autorisée",
-                    "Cette voiture vous appartient déjà : elle est en attente d'un acheteur sur le marché.",
+                    "Cette voiture vous appartient déjà : vous ne pouvez pas enchérir sur votre propre annonce.",
                     "OK");
             }
+            return;
+        }
+
+        if (offre.EstMeneeParMoi)
+        {
+            if (pageActive != null)
+            {
+                await pageActive.DisplayAlertAsync(
+                    "Vous êtes déjà en tête",
+                    $"Vous détenez déjà la meilleure enchère ({offre.ValeurJetonsFormatee}). Vous remporterez la voiture à la fin du compteur si personne ne surenchérit.",
+                    "OK");
+            }
+            return;
+        }
+
+        if (pageActive == null)
+            return;
+
+        string nomVehicule = $"{offre.Carte?.Marque} {offre.Carte?.Modele}".Trim();
+        string titreFenetre = offre.AUneMise ? "🔨 Surenchérir (en Jetons)" : "🔨 Placer une mise (en Jetons)";
+        string explicationPrix = offre.AUneMise
+            ? $"Meilleure enchère actuelle : {offre.ValeurJetonsFormatee} par {offre.MeilleurEncherisseur?.ToUpperInvariant()}.\nSaisissez un montant strictement supérieur :"
+            : $"Mise de départ fixée par {offre.Vendeur.ToUpperInvariant()} : {offre.ValeurJetonsFormatee} ({offre.PrixReelFormate}).\nSaisissez votre mise (au moins {offre.ValeurJetonsFormatee}) :";
+
+        string? saisie = await pageActive.DisplayPromptAsync(
+            titreFenetre,
+            $"{nomVehicule}\n{offre.TempsRestantEnchereFormate}\nVotre Portefeuille : {SoldeJetonsFormate}\n\n{explicationPrix}",
+            "Valider ma mise",
+            "Annuler",
+            placeholder: "Montant en Jetons",
+            initialValue: offre.ProchaineMiseConseilleeJetons.ToString(CultureInfo.InvariantCulture),
+            keyboard: Keyboard.Numeric);
+
+        if (string.IsNullOrWhiteSpace(saisie))
+            return;
+
+        string saisiePropre = saisie.Replace(" ", "").Replace(',', '.');
+        if (!decimal.TryParse(saisiePropre, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal miseJetons) || miseJetons <= 0m)
+        {
+            await pageActive.DisplayAlertAsync("Montant invalide", "Veuillez saisir un nombre de Jetons valide.", "OK");
             return;
         }
 
         EstOccupe = true;
         try
         {
-            // Vérification que le joueur a assez de jetons dans son portefeuille
-            if (SoldeUtilisateur < offre.Prix)
-            {
-                Message = $"Fonds insuffisants : vous possédez {SoldeJetonsFormate} mais ce véhicule coûte {offre.ValeurJetonsFormatee}.";
-                if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
-                {
-                    await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                        "Fonds insuffisants",
-                        $"Vous possédez {SoldeJetonsFormate}, mais cette voiture coûte {offre.ValeurJetonsFormatee}.",
-                        "Fermer");
-                }
-                return;
-            }
-
-            string nomVehicule = $"{offre.Carte?.Marque} {offre.Carte?.Modele}".Trim();
-            string messageRecap = $"Acheter {nomVehicule} pour {offre.ValeurJetonsFormatee} ({offre.PrixReelFormate}) ?\nSolde actuel : {SoldeJetonsFormate}.";
-
-            bool confirmation = true;
-            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
-            {
-                confirmation = await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                    "Confirmation d'achat",
-                    messageRecap,
-                    "Acheter immédiatement",
-                    "Annuler");
-            }
-
-            if (!confirmation)
-                return;
-
             Message = "";
+            bool trenteSecondesAjoutees = await serviceApi.EncherirSurOffreAsync(offre.Identifiant, miseJetons);
 
-            bool succes = await serviceApi.AcheterOffreAsync(offre.Identifiant);
-            if (succes)
+            EstOccupe = false;
+            await ChargerOffresAsync();
+
+            if (trenteSecondesAjoutees)
             {
-                SoldeUtilisateur -= offre.Prix;
-                listeBruteOffres.Remove(offre);
-                AppliquerFiltres();
-
-                Message = $"Félicitations ! Vous venez d'acquérir {nomVehicule}. Il a été ajouté à votre garage.";
-                if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
-                {
-                    await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                        "Achat réussi",
-                        $"{nomVehicule} fait désormais partie de votre collection.",
-                        "OK");
-                }
+                await pageActive.DisplayAlertAsync(
+                    "🔨 Surenchère validée (+30s !)",
+                    $"Vous passez en tête sur {nomVehicule} avec {Carte.FormaterMontantJetons(miseJetons)} !\n\n⏱️ Comme votre mise a été placée dans les 30 dernières secondes, +30 secondes ont été ajoutées au chronomètre.",
+                    "Compris");
+            }
+            else
+            {
+                await pageActive.DisplayAlertAsync(
+                    "🔨 Mise enregistrée !",
+                    $"Vous êtes en tête sur {nomVehicule} avec {Carte.FormaterMontantJetons(miseJetons)} !\n\nLa voiture vous sera livrée dans votre Garage à la fin du compte à rebours si aucun autre joueur ne surenchérit.",
+                    "OK");
             }
         }
         catch (Exception ex)
         {
             Message = ex.Message;
-            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
-            {
-                await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                    "Échec de l'achat",
-                    ex.Message,
-                    "OK");
-            }
+            await pageActive.DisplayAlertAsync("Mise refusée", ex.Message, "OK");
         }
         finally
         {
@@ -423,7 +508,7 @@ public partial class MarcheVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Permet de réserver une offre sur le marché pendant 15 minutes
+    /// Permet de réserver une offre pendant 15 minutes (uniquement si aucune mise n'a encore été placée)
     /// </summary>
     [RelayCommand]
     public async Task ReserverOffreAsync(Offre? offre)
@@ -434,11 +519,16 @@ public partial class MarcheVueModele : ObservableObject
         if (offre.EstMonOffre)
         {
             Message = "Cette voiture vous appartient déjà : vous ne pouvez pas réserver votre propre vente.";
+            return;
+        }
+
+        if (offre.AUneMise)
+        {
             if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
             {
                 await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                    "Action non autorisée",
-                    "Cette voiture vous appartient déjà : vous ne pouvez pas réserver votre propre annonce.",
+                    "Enchère déjà lancée",
+                    "Un joueur a déjà enchéri sur cette voiture : utilisez le bouton Surenchérir pour participer.",
                     "OK");
             }
             return;
@@ -461,7 +551,7 @@ public partial class MarcheVueModele : ObservableObject
                 offre.EstReservee = true;
                 offre.Statut = "reserved";
                 offre.DateExpiration = DateTime.UtcNow.AddMinutes(15);
-                AppliquerFiltres();
+                AppliquerFiltres(conserverPage: true, pageCible: PageActuelle);
 
                 Message = "Offre réservée avec succès ! Verrouillée pendant 15 minutes.";
                 if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
@@ -484,7 +574,7 @@ public partial class MarcheVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Permet au vendeur de retirer sa propre annonce du marché tant qu'elle n'est pas vendue
+    /// Permet au vendeur de retirer sa propre annonce du marché tant qu'aucun joueur n'a misé dessus
     /// </summary>
     [RelayCommand]
     public async Task RetirerOffreAsync(Offre? offre)
@@ -499,13 +589,17 @@ public partial class MarcheVueModele : ObservableObject
             if (succes)
             {
                 listeBruteOffres.Remove(offre);
-                AppliquerFiltres();
-                Message = "Votre annonce a été retirée du marché. Votre voiture est de nouveau disponible dans votre garage.";
+                AppliquerFiltres(conserverPage: true, pageCible: PageActuelle);
+                Message = "Votre enchère a été annulée. Votre voiture est de nouveau disponible dans votre garage.";
             }
         }
         catch (Exception ex)
         {
             Message = ex.Message;
+            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
+            {
+                await Application.Current.Windows[0].Page!.DisplayAlertAsync("Retrait impossible", ex.Message, "OK");
+            }
         }
         finally
         {
@@ -514,7 +608,7 @@ public partial class MarcheVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Ouvre la page permettant de mettre en vente une voiture du garage (bouton +).
+    /// Ouvre la page permettant de mettre en vente aux enchères une voiture du garage (bouton +).
     /// </summary>
     [RelayCommand]
     public async Task OuvrirCreationOffreAsync()

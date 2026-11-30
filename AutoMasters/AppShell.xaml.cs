@@ -31,9 +31,7 @@ public partial class AppShell : Shell
     private void EnregistrerRoutes()
     {
         Routing.RegisterRoute(nameof(FicheCartePage), typeof(FicheCartePage));
-        Routing.RegisterRoute("FicheCartePage", typeof(FicheCartePage));
         Routing.RegisterRoute(nameof(CreationOffrePage), typeof(CreationOffrePage));
-        Routing.RegisterRoute("CreationOffrePage", typeof(CreationOffrePage));
     }
 
     #endregion

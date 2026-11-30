@@ -386,12 +386,26 @@
                         Margin="0,4,0,0">
                         <VerticalStackLayout Spacing="8">
                             <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                                <VerticalStackLayout Grid.Column="0" Spacing="1">
-                                    <Label
-                                        Text="📈 COURBE DU MARCHÉ EN DIRECT"
-                                        FontSize="11"
-                                        FontAttributes="Bold"
-                                        TextColor="#FFFFFF" />
+                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label
+                                            Text="📈 COURBE DU MARCHÉ"
+                                            FontSize="11"
+                                            FontAttributes="Bold"
+                                            TextColor="#FFFFFF" />
+                                        <!-- Badge indiquant si le cours est en direct ou si la connexion temps réel est interrompue -->
+                                        <Label
+                                            Text="{Binding LibelleEtatFlux}"
+                                            FontSize="9"
+                                            FontAttributes="Bold"
+                                            TextColor="#10B981">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding EstEnDirect}" Value="False">
+                                                    <Setter Property="TextColor" Value="#F59E0B" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </HorizontalStackLayout>
                                     <Label
                                         Text="{Binding HorodatageCoursFormate}"
                                         FontSize="10"
@@ -435,7 +449,36 @@
                                 </HorizontalStackLayout>
                             </Grid>
 
-                            <!-- Barres des 8 derniers cours reçus de l'API -->
+                            <!-- Sélection de la période affichée sur la courbe (5, 8 ou 12 relevés) -->
+                            <HorizontalStackLayout Spacing="6" HorizontalOptions="Start">
+                                <Label Text="Période :" FontSize="10" TextColor="#9CA3AF" VerticalOptions="Center" />
+                                <Button Text="Courte (5)" Command="{Binding ChangerPeriodeCommand}" CommandParameter="5" HeightRequest="24" Padding="8,0" CornerRadius="6" FontSize="9" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="5">
+                                            <Setter Property="BackgroundColor" Value="#E63946" />
+                                            <Setter Property="TextColor" Value="#FFFFFF" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                                <Button Text="Moyenne (8)" Command="{Binding ChangerPeriodeCommand}" CommandParameter="8" HeightRequest="24" Padding="8,0" CornerRadius="6" FontSize="9" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="8">
+                                            <Setter Property="BackgroundColor" Value="#E63946" />
+                                            <Setter Property="TextColor" Value="#FFFFFF" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                                <Button Text="Longue (12)" Command="{Binding ChangerPeriodeCommand}" CommandParameter="12" HeightRequest="24" Padding="8,0" CornerRadius="6" FontSize="9" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="12">
+                                            <Setter Property="BackgroundColor" Value="#E63946" />
+                                            <Setter Property="TextColor" Value="#FFFFFF" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </HorizontalStackLayout>
+
+                            <!-- Barres des derniers cours reçus de l'API -->
                             <Grid HeightRequest="105" Margin="0,4,0,2">
                                 <!-- Lignes de repère horizontales -->
                                 <VerticalStackLayout Spacing="26" VerticalOptions="Center" Opacity="0.25">
@@ -539,6 +582,105 @@
                         FontSize="13"
                         TextColor="#D1D5DB"
                         LineHeight="1.4" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Offres actuellement disponibles sur le marché pour cette voiture et leurs statuts -->
+            <Border
+                Stroke="#331A20"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 14"
+                BackgroundColor="#1E1014"
+                Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label
+                        Text="OFFRES DISPONIBLES SUR LE MARCHÉ"
+                        FontSize="11"
+                        FontAttributes="Bold"
+                        TextColor="#E63946"
+                        CharacterSpacing="1" />
+
+                    <Label
+                        IsVisible="{Binding AucuneOffreCarte}"
+                        Text="Aucune offre de vente active pour ce modèle actuellement."
+                        FontSize="12"
+                        TextColor="#9CA3AF" />
+
+                    <VerticalStackLayout
+                        IsVisible="{Binding AOffresCarte}"
+                        BindableLayout.ItemsSource="{Binding OffresCarte}"
+                        Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="modeles:Offre">
+                                <Border Stroke="#2A1E24" StrokeThickness="1" BackgroundColor="#140A0D" StrokeShape="RoundRectangle 8" Padding="10,8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                            <Label Text="{Binding LibelleMontantActuel}" FontSize="13" FontAttributes="Bold" TextColor="#FBBF24" />
+                                            <Label Text="{Binding InfoMeilleurEncherisseurFormatee}" FontSize="11" TextColor="#10B981" />
+                                            <Label Text="{Binding TempsRestantEnchereFormate}" FontSize="11" TextColor="#60A5FA" />
+                                        </VerticalStackLayout>
+                                        <Border Grid.Column="1" StrokeThickness="1" Stroke="#10B981" BackgroundColor="#11221C" StrokeShape="RoundRectangle 6" Padding="8,4" VerticalOptions="Center">
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding EstReservee}" Value="True">
+                                                    <Setter Property="Stroke" Value="#F59E0B" />
+                                                    <Setter Property="BackgroundColor" Value="#2A1E0D" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Label Text="{Binding StatutLibelle}" FontSize="10" FontAttributes="Bold" TextColor="#10B981">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding EstReservee}" Value="True">
+                                                        <Setter Property="TextColor" Value="#F59E0B" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Historique des transactions liées à cette carte (achats, ventes, réservations, cadeaux) -->
+            <Border
+                Stroke="#331A20"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 14"
+                BackgroundColor="#1E1014"
+                Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label
+                        Text="HISTORIQUE DES TRANSACTIONS DE CETTE VOITURE"
+                        FontSize="11"
+                        FontAttributes="Bold"
+                        TextColor="#E63946"
+                        CharacterSpacing="1" />
+
+                    <Label
+                        IsVisible="{Binding AucuneOperationCarte}"
+                        Text="Aucune opération enregistrée sur ce modèle dans votre historique."
+                        FontSize="12"
+                        TextColor="#9CA3AF" />
+
+                    <VerticalStackLayout
+                        IsVisible="{Binding AOperationsCarte}"
+                        BindableLayout.ItemsSource="{Binding HistoriqueOperationsCarte}"
+                        Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="modeles:TransactionActivite">
+                                <Border Stroke="#2A1E24" StrokeThickness="1" BackgroundColor="#140A0D" StrokeShape="RoundRectangle 8" Padding="10,8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                            <Label Text="{Binding Titre}" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding DateFormatee}" FontSize="10" TextColor="#9CA3AF" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding TypeOperation}" FontSize="10" FontAttributes="Bold" TextColor="#FBBF24" VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 

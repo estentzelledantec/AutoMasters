@@ -100,7 +100,7 @@ public partial class ConnexionVueModele : ObservableObject
                 // Redirection vers l'onglet Catalogue
                 if (Shell.Current != null)
                 {
-                    await Shell.Current.GoToAsync("//MainTabs/Catalogue");
+                    await Shell.Current.GoToAsync("//OngletsPrincipaux/Catalogue");
                 }
             }
             else

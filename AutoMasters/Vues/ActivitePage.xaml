@@ -101,19 +101,25 @@
             </Border>
         </Grid>
 
-        <!-- Filtres par type d'opération -->
+        <!-- Filtres par type d'opération (DataTrigger met le filtre actif en rouge #E63946) -->
         <ScrollView Grid.Row="2" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="20,0,20,12">
             <HorizontalStackLayout Spacing="8">
                 <Button Text="Toutes"
                         Command="{Binding FiltrerParTypeCommand}"
                         CommandParameter="TOUT"
-                        BackgroundColor="#E63946"
+                        BackgroundColor="#1A0E12"
                         TextColor="#FFFFFF"
                         FontSize="12"
                         FontAttributes="Bold"
                         CornerRadius="16"
                         HeightRequest="34"
-                        Padding="14,0" />
+                        Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="TOUT">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Button Text="⚡ Boosters"
                         Command="{Binding FiltrerParTypeCommand}"
                         CommandParameter="BOOSTER"
@@ -123,7 +129,14 @@
                         FontAttributes="Bold"
                         CornerRadius="16"
                         HeightRequest="34"
-                        Padding="14,0" />
+                        Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="BOOSTER">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                            <Setter Property="TextColor" Value="#FFFFFF" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Button Text="🛒 Achats"
                         Command="{Binding FiltrerParTypeCommand}"
                         CommandParameter="ACHAT"
@@ -133,7 +146,14 @@
                         FontAttributes="Bold"
                         CornerRadius="16"
                         HeightRequest="34"
-                        Padding="14,0" />
+                        Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="ACHAT">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                            <Setter Property="TextColor" Value="#FFFFFF" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Button Text="🏷 Mises en vente"
                         Command="{Binding FiltrerParTypeCommand}"
                         CommandParameter="MISE EN VENTE"
@@ -143,7 +163,14 @@
                         FontAttributes="Bold"
                         CornerRadius="16"
                         HeightRequest="34"
-                        Padding="14,0" />
+                        Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="MISE EN VENTE">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                            <Setter Property="TextColor" Value="#FFFFFF" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Button Text="🔒 Réservations"
                         Command="{Binding FiltrerParTypeCommand}"
                         CommandParameter="RÉSERVATION"
@@ -153,7 +180,14 @@
                         FontAttributes="Bold"
                         CornerRadius="16"
                         HeightRequest="34"
-                        Padding="14,0" />
+                        Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="RÉSERVATION">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                            <Setter Property="TextColor" Value="#FFFFFF" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Button Text="🎁 Cadeaux"
                         Command="{Binding FiltrerParTypeCommand}"
                         CommandParameter="CADEAU"
@@ -163,7 +197,31 @@
                         FontAttributes="Bold"
                         CornerRadius="16"
                         HeightRequest="34"
-                        Padding="14,0" />
+                        Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="CADEAU">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                            <Setter Property="TextColor" Value="#FFFFFF" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+                <Button Text="🤖 Ordres Auto"
+                        Command="{Binding FiltrerParTypeCommand}"
+                        CommandParameter="ORDRE AUTO"
+                        BackgroundColor="#1A0E12"
+                        TextColor="#60A5FA"
+                        FontSize="12"
+                        FontAttributes="Bold"
+                        CornerRadius="16"
+                        HeightRequest="34"
+                        Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="ORDRE AUTO">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                            <Setter Property="TextColor" Value="#FFFFFF" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
             </HorizontalStackLayout>
         </ScrollView>
 
@@ -229,6 +287,9 @@
                                         </DataTrigger>
                                         <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="CADEAU">
                                             <Setter Property="BackgroundColor" Value="#EC4899" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="ORDRE AUTO">
+                                            <Setter Property="BackgroundColor" Value="#8B5CF6" />
                                         </DataTrigger>
                                     </Border.Triggers>
                                     <Label Text="{Binding TypeOperation}"

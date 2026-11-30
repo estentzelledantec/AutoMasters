@@ -142,7 +142,7 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- 3. Section Collection de Cartes (CollectionView) -->
+                <!-- Section Collection de Cartes (BindableLayout dans ScrollView pour un affichage fluide sur Windows et mobile) -->
                 <VerticalStackLayout Spacing="10">
                     <Label
                         Text="{Binding TitreCollection}"
@@ -151,27 +151,33 @@
                         TextColor="#9CA3AF"
                         CharacterSpacing="1" />
 
-                    <CollectionView
-                        ItemsSource="{Binding CartesPossedees}"
-                        SelectionMode="None">
-                        <CollectionView.EmptyView>
-                            <VerticalStackLayout Spacing="12" HorizontalOptions="Center" VerticalOptions="Center" Padding="32">
-                                <Label Text="🏎️" FontSize="48" HorizontalOptions="Center" />
-                                <Label
-                                    Text="Votre garage est vide"
-                                    FontSize="18"
-                                    FontAttributes="Bold"
-                                    TextColor="#FFFFFF"
-                                    HorizontalOptions="Center" />
-                                <Label
-                                    Text="Ouvrez un booster pour obtenir vos premières voitures !"
-                                    FontSize="13"
-                                    TextColor="#888888"
-                                    HorizontalTextAlignment="Center" />
-                            </VerticalStackLayout>
-                        </CollectionView.EmptyView>
+                    <!-- Message affiché uniquement quand le garage est vide -->
+                    <VerticalStackLayout
+                        IsVisible="{Binding GarageEstVide}"
+                        Spacing="12"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center"
+                        Padding="32">
+                        <Label Text="🏎️" FontSize="48" HorizontalOptions="Center" />
+                        <Label
+                            Text="Votre garage est vide"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            TextColor="#FFFFFF"
+                            HorizontalOptions="Center" />
+                        <Label
+                            Text="Ouvrez un booster pour obtenir vos premières voitures !"
+                            FontSize="13"
+                            TextColor="#888888"
+                            HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
 
-                        <CollectionView.ItemTemplate>
+                    <!-- Liste des voitures possédées sur la page actuelle du garage -->
+                    <VerticalStackLayout
+                        IsVisible="{Binding ADesCartesDansGarage}"
+                        BindableLayout.ItemsSource="{Binding CartesPossedees}"
+                        Spacing="0">
+                        <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="m:CartePossedee">
                                 <Border
                                     Stroke="#2A1E24"
@@ -213,7 +219,7 @@
                                                     </DataTrigger>
                                                 </Border.Triggers>
                                                 <Label
-                                                    Text="{Binding QuantiteBadge}"
+                                                    Text="{Binding BadgeQuantite}"
                                                     FontSize="10"
                                                     FontAttributes="Bold"
                                                     TextColor="#FFFFFF" />
@@ -261,11 +267,12 @@
                                             </HorizontalStackLayout>
 
                                             <Label Text="{Binding Carte.Modele}" TextColor="#9CA3AF" FontSize="12" />
+                                            <Label Text="{Binding CoutAcquisitionFormate}" TextColor="#9CA3AF" FontSize="10" />
                                             <Label Text="{Binding ValeurActuelleFormatee, StringFormat='Prix réel : {0}'}" TextColor="#D1D5DB" FontSize="11" />
                                             <Label Text="{Binding ValeurJetonsFormatee, StringFormat='🪙 Valeur : {0}'}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="11" />
                                         </VerticalStackLayout>
 
-                                        <!-- Valeur Actuelle, P&L & Boutons Vendre (Portefeuille / Marché) -->
+                                        <!-- Valeur Actuelle, P&L (avec flèche, % et couleur dynamique via DataTrigger) & Boutons d'action -->
                                         <VerticalStackLayout Grid.Column="2" Spacing="3" HorizontalOptions="End" VerticalOptions="Center">
                                             <Label
                                                 Text="{Binding ValeurJetonsFormatee}"
@@ -277,12 +284,19 @@
                                                 Text="{Binding GainPerteJetonsFormate}"
                                                 FontAttributes="Bold"
                                                 TextColor="#10B981"
-                                                FontSize="11"
-                                                HorizontalTextAlignment="End" />
-                                            <!-- Boutons Vendre, Marché et Offrir (RelativeSource AncestorType permet d'appeler les commandes de GarageVueModele depuis un élément de la liste) -->
+                                                FontSize="10"
+                                                HorizontalTextAlignment="End">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding EstEnGain}" Value="False">
+                                                        <Setter Property="TextColor" Value="#EF4444" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                            <!-- Boutons Vendre (/2), Marché (enchères) et Offrir (RelativeSource AncestorType permet d'appeler les commandes de GarageVueModele depuis un élément de la liste) -->
                                             <HorizontalStackLayout Spacing="6" HorizontalOptions="End" IsVisible="{Binding EstDisponibleDansGarage}">
+                                                <!-- Bouton de revente directe immédiate : rapporte la moitié (/2) de la valeur marché -->
                                                 <Button
-                                                    Text="💰 Vendre"
+                                                    Text="💰 Vendre /2"
                                                     FontSize="10"
                                                     FontAttributes="Bold"
                                                     TextColor="#10B981"
@@ -293,7 +307,7 @@
                                                     Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=VendreCarteDirecteCommand}"
                                                     CommandParameter="{Binding .}" />
                                                 <Button
-                                                    Text="🏷 Marché"
+                                                    Text="🏷 Enchère"
                                                     FontSize="10"
                                                     FontAttributes="Bold"
                                                     TextColor="#E63946"
@@ -316,7 +330,7 @@
                                                     CommandParameter="{Binding .}" />
                                             </HorizontalStackLayout>
 
-                                            <!-- Statut affiché tant que la voiture mise en vente n'est pas encore vendue -->
+                                            <!-- Statut affiché tant que l'enchère n'est pas encore terminée -->
                                             <HorizontalStackLayout Spacing="6" HorizontalOptions="End" IsVisible="{Binding EstEnVenteSurMarche}">
                                                 <Border
                                                     Stroke="#3B82F6"
@@ -326,7 +340,7 @@
                                                     HeightRequest="26"
                                                     Padding="8,0">
                                                     <Label
-                                                        Text="🏷 En vente"
+                                                        Text="🔨 En enchère"
                                                         FontSize="10"
                                                         FontAttributes="Bold"
                                                         TextColor="#60A5FA"
@@ -349,8 +363,8 @@
                                     </Grid>
                                 </Border>
                             </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
 
                     <!-- Barre de pagination (14 voitures par page, affichée uniquement s'il y a au moins 2 pages) -->
                     <Border
@@ -454,11 +468,11 @@
         <Border
             BackgroundColor="#F010080B"
             StrokeThickness="0"
-            IsVisible="{Binding EstBoosterModalOuvert}"
+            IsVisible="{Binding EstFenetreBoosterOuverte}"
             Padding="20"
             ZIndex="99">
             <VerticalStackLayout VerticalOptions="Center" Spacing="16">
-                <!-- Bouton fermeture modale -->
+                <!-- Bouton fermeture de la fenêtre -->
                 <Button
                     Text="✕"
                     FontSize="18"
@@ -468,7 +482,7 @@
                     WidthRequest="36"
                     HeightRequest="36"
                     HorizontalOptions="End"
-                    Command="{Binding FermerBoosterModalCommand}" />
+                    Command="{Binding FermerFenetreBoosterCommand}" />
 
                 <Label
                     Text="BOOSTER AUTOMASTERS (3 CARTES)"

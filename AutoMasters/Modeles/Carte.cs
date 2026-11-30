@@ -140,28 +140,28 @@ public class Carte
         {
             if (value != null)
             {
-                var p = value["price"];
-                if (p != null && decimal.TryParse(p.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal quotePrice) && quotePrice > 0)
+                var champPrix = value["price"];
+                if (champPrix != null && decimal.TryParse(champPrix.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal prixCote) && prixCote > 0)
                 {
-                    prixOfficiel = quotePrice;
+                    prixOfficiel = prixCote;
                 }
 
-                var ch = value["change"];
-                if (ch != null && decimal.TryParse(ch.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal quoteChange))
+                var champVariation = value["change"];
+                if (champVariation != null && decimal.TryParse(champVariation.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal variationCote))
                 {
-                    variationCours = quoteChange;
+                    variationCours = variationCote;
                 }
 
-                var cur = value["currency"]?.ToString();
-                if (!string.IsNullOrWhiteSpace(cur))
+                var devise = value["currency"]?.ToString();
+                if (!string.IsNullOrWhiteSpace(devise))
                 {
-                    deviseCours = cur;
+                    deviseCours = devise;
                 }
 
-                var ts = value["timestamp"]?.ToString();
-                if (!string.IsNullOrWhiteSpace(ts) && System.DateTimeOffset.TryParse(ts, out System.DateTimeOffset dto))
+                var texteHorodatage = value["timestamp"]?.ToString();
+                if (!string.IsNullOrWhiteSpace(texteHorodatage) && System.DateTimeOffset.TryParse(texteHorodatage, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out System.DateTimeOffset dateConvertie))
                 {
-                    horodatageCours = dto.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss");
+                    horodatageCours = dateConvertie.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss");
                 }
             }
         }

@@ -23,6 +23,7 @@ public partial class GarageVueModele : ObservableObject
     public const int TaillePage = 14;
     private readonly ServiceAPI serviceApi;
     private bool minuteurRechargeActif = false;
+    private bool rechargementEnAttente = false;
     private List<CartePossedee> toutesLesCartesPossedees = new List<CartePossedee>();
 
     [ObservableProperty]
@@ -69,6 +70,8 @@ public partial class GarageVueModele : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TitreCollection))]
+    [NotifyPropertyChangedFor(nameof(GarageEstVide))]
+    [NotifyPropertyChangedFor(nameof(ADesCartesDansGarage))]
     private int nombreTotalCartes;
 
     [ObservableProperty]
@@ -87,7 +90,7 @@ public partial class GarageVueModele : ObservableObject
     private int tempsRestantSecondes = DureeRechargeBoosterSecondes; // 30:00 (30 minutes)
 
     [ObservableProperty]
-    private bool estBoosterModalOuvert;
+    private bool estFenetreBoosterOuverte;
 
     [ObservableProperty]
     private BoosterVueModele? boosterVueModele;
@@ -130,7 +133,7 @@ public partial class GarageVueModele : ObservableObject
 
     public bool PeutOuvrirBooster => PaquetsDisponibles > 0 && !EstOccupe;
 
-    public string ValeurTotaleFormatee => $"{ValeurTotale:N0} coins";
+    public string ValeurTotaleFormatee => $"{ValeurTotale:N0} €";
 
     /// <summary>
     /// Valeur totale du Patrimoine (ensemble des voitures possédées) convertie en Jetons (Prix / 1 000).
@@ -157,7 +160,7 @@ public partial class GarageVueModele : ObservableObject
     /// <summary>
     /// Affiche le gain ou la perte totale sur le garage
     /// </summary>
-    public string TotalGainPerteFormate => $"{(EstEnGain ? "+" : "")}{TotalGainPerte:N0} € P&L total";
+    public string TotalGainPerteFormate => $"{(EstEnGain ? "+" : "")}{TotalGainPerte:N0} € de gain/perte";
 
     public string QuotaBoosterFormate => $"{PaquetsDisponibles}/{PaquetsMax} disponibles";
 
@@ -166,6 +169,10 @@ public partial class GarageVueModele : ObservableObject
         : $"Prochain dans {(TempsRestantSecondes / 60):D2}:{(TempsRestantSecondes % 60):D2}";
 
     public string TitreCollection => $"MA COLLECTION · {NombreTotalCartes} CARTES";
+
+    public bool GarageEstVide => NombreTotalCartes == 0;
+
+    public bool ADesCartesDansGarage => NombreTotalCartes > 0;
 
     /// <summary>
     /// Indique s'il est possible de revenir à la page précédente du garage.
@@ -205,22 +212,26 @@ public partial class GarageVueModele : ObservableObject
             while (minuteurRechargeActif)
             {
                 await Task.Delay(1000);
-                if (PaquetsDisponibles < PaquetsMax)
+                // On repasse sur le thread principal (Dispatcher) avant de modifier les propriétés affichées en XAML
+                Application.Current?.Dispatcher?.Dispatch(() =>
                 {
-                    if (TempsRestantSecondes > 1)
+                    if (PaquetsDisponibles < PaquetsMax)
                     {
-                        TempsRestantSecondes--;
+                        if (TempsRestantSecondes > 1)
+                        {
+                            TempsRestantSecondes--;
+                        }
+                        else
+                        {
+                            PaquetsDisponibles = Math.Min(PaquetsMax, PaquetsDisponibles + 1);
+                            TempsRestantSecondes = DureeRechargeBoosterSecondes;
+                        }
                     }
                     else
                     {
-                        PaquetsDisponibles = Math.Min(PaquetsMax, PaquetsDisponibles + 1);
                         TempsRestantSecondes = DureeRechargeBoosterSecondes;
                     }
-                }
-                else
-                {
-                    TempsRestantSecondes = DureeRechargeBoosterSecondes;
-                }
+                });
             }
         });
     }
@@ -232,9 +243,13 @@ public partial class GarageVueModele : ObservableObject
     public async Task ChargerGarageAsync()
     {
         if (EstOccupe)
+        {
+            rechargementEnAttente = true;
             return;
+        }
 
         EstOccupe = true;
+        rechargementEnAttente = false;
         Message = "";
 
         try
@@ -275,6 +290,11 @@ public partial class GarageVueModele : ObservableObject
         finally
         {
             EstOccupe = false;
+            if (rechargementEnAttente)
+            {
+                rechargementEnAttente = false;
+                _ = ChargerGarageAsync();
+            }
         }
     }
 
@@ -406,7 +426,7 @@ public partial class GarageVueModele : ObservableObject
                     return;
                 aTraiteFin = true;
 
-                EstBoosterModalOuvert = false;
+                EstFenetreBoosterOuverte = false;
                 bool etaitAuMaximum = PaquetsDisponibles >= PaquetsMax;
                 PaquetsDisponibles = Math.Max(0, PaquetsDisponibles - 1);
                 if (etaitAuMaximum)
@@ -417,7 +437,7 @@ public partial class GarageVueModele : ObservableObject
             };
 
             BoosterVueModele = vmBooster;
-            EstBoosterModalOuvert = true;
+            EstFenetreBoosterOuverte = true;
         }
         catch (Exception ex)
         {
@@ -436,12 +456,12 @@ public partial class GarageVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Ferme la modale booster.
+    /// Ferme la fenêtre d'ouverture du booster.
     /// </summary>
     [RelayCommand]
-    public void FermerBoosterModal()
+    public void FermerFenetreBooster()
     {
-        EstBoosterModalOuvert = false;
+        EstFenetreBoosterOuverte = false;
     }
 
     /// <summary>
@@ -495,7 +515,7 @@ public partial class GarageVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Permet de retirer une voiture de la vente pour qu'elle redevienne disponible dans le garage
+    /// Permet de retirer une voiture de la vente (uniquement si aucun joueur n'a encore misé dessus)
     /// </summary>
     [RelayCommand]
     public async Task RetirerVenteCarteAsync(CartePossedee? exemplaire)
@@ -503,16 +523,29 @@ public partial class GarageVueModele : ObservableObject
         if (exemplaire == null || EstOccupe)
             return;
 
-        string cle = exemplaire.IdentifiantExemplaire ?? exemplaire.Identifiant;
-        bool succes = await serviceApi.RetirerOffreAsync(cle);
-        if (succes)
+        try
         {
-            await ChargerGarageAsync();
+            string cle = exemplaire.IdentifiantExemplaire ?? exemplaire.Identifiant;
+            bool succes = await serviceApi.RetirerOffreAsync(cle);
+            if (succes)
+            {
+                await ChargerGarageAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
+            {
+                await Application.Current.Windows[0].Page!.DisplayAlertAsync(
+                    "Retrait impossible",
+                    ex.Message,
+                    "OK");
+            }
         }
     }
 
     /// <summary>
-    /// Permet de vendre directement une voiture du garage contre sa valeur en jetons
+    /// Permet de vendre directement une voiture au garage sans passer par le marché (le prix est divisé par 2)
     /// </summary>
     [RelayCommand]
     public async Task VendreCarteDirecteAsync(CartePossedee? carte)
@@ -520,16 +553,32 @@ public partial class GarageVueModele : ObservableObject
         if (carte == null || EstOccupe)
             return;
 
+        // Si la voiture est déjà en enchère sur le marché, on ne peut pas la vendre en direct
+        if (serviceApi.ExemplaireEstEnVente(carte))
+        {
+            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
+            {
+                await Application.Current.Windows[0].Page!.DisplayAlertAsync(
+                    "Voiture en enchère",
+                    "Cette voiture est actuellement en vente aux enchères sur le marché.",
+                    "OK");
+            }
+            return;
+        }
+
         string nomVoiture = carte.Carte?.NomComplet ?? "cette voiture";
-        string valeurJetons = carte.ValeurJetonsFormatee;
-        string valeurEuros = carte.ValeurActuelleFormatee;
+        string valeurMarcheJetons = carte.ValeurJetonsFormatee;
+        string valeurMarcheEuros = carte.ValeurActuelleFormatee;
+        // En vente directe sans passer par le marché, la valeur est systématiquement divisée par 2
+        string gainDirectJetons = carte.ValeurReventeDirecteJetonsFormatee;
+        string gainDirectEuros = carte.ValeurReventeDirecteEurosFormatee;
 
         if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
         {
             bool confirmer = await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                "Vendre contre des Jetons",
-                $"Voulez-vous vendre {nomVoiture} ({valeurEuros}) pour créditer +{valeurJetons} directement dans votre Portefeuille ?",
-                "Vendre",
+                "Vente directe au Garage (Prix / 2)",
+                $"Sur le marché, {nomVoiture} vaut {valeurMarcheJetons} ({valeurMarcheEuros}).\n\nEn revente directe immédiate sans passer par le marché, le prix est divisé par 2 : vous recevrez +{gainDirectJetons} ({gainDirectEuros}).\n\nConfirmer la vente directe ?",
+                "Vendre maintenant",
                 "Annuler");
 
             if (!confirmer)
@@ -544,8 +593,8 @@ public partial class GarageVueModele : ObservableObject
             if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
             {
                 await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                    "Vente effectuée",
-                    $"+{Carte.FormaterMontantJetons(jetonsRecus)} ont été crédités dans votre Portefeuille liquide ! Vous pouvez utiliser cet argent pour acheter des voitures sur le Marché.",
+                    "Vente directe effectuée",
+                    $"+{Carte.FormaterMontantJetons(jetonsRecus)} (50 % de la valeur marché) ont été crédités dans votre Portefeuille liquide !",
                     "Parfait");
             }
         }

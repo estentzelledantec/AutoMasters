@@ -20,6 +20,7 @@ public class Offre : ObservableObject
     private decimal prix;
     private string statut = "active";
     private bool estReservee;
+    private string? identifiantReservation;
     private string? reservePar;
     private DateTime? dateExpiration;
 
@@ -108,6 +109,13 @@ public class Offre : ObservableObject
     {
         get => estReservee || string.Equals(statut, "reserved", StringComparison.OrdinalIgnoreCase);
         set => estReservee = value;
+    }
+
+    [JsonProperty("reservationId")]
+    public string? IdentifiantReservation
+    {
+        get => identifiantReservation;
+        set => identifiantReservation = value;
     }
 
     [JsonProperty("reservedBy")]

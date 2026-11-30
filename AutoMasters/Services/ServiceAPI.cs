@@ -1449,25 +1449,112 @@ public class ServiceAPI
                 ? erreur!.Message
                 : null;
 
+            if (reponse.StatusCode == HttpStatusCode.Forbidden)
+            {
+                throw new Exception(messageErreur ?? "Action interdite : vous n'êtes pas autorisé à effectuer cette opération.");
+            }
+
             if (reponse.StatusCode == HttpStatusCode.NotFound)
             {
-                throw new Exception(messageErreur ?? "La ressource demandée est introuvable.");
+                throw new Exception(messageErreur ?? "La ressource demandée est introuvable sur le serveur.");
             }
 
             if (reponse.StatusCode == HttpStatusCode.Conflict)
             {
-                throw new Exception(messageErreur ?? "L'opération demandée est en conflit avec l'état actuel de la ressource.");
+                throw new Exception(messageErreur ?? "L'opération demandée est en conflit avec l'état actuel sur le serveur.");
+            }
+
+            if (reponse.StatusCode == HttpStatusCode.UnprocessableEntity)
+            {
+                throw new Exception(messageErreur ?? "Les données envoyées ne respectent pas les règles métier du serveur.");
             }
 
             if (reponse.StatusCode == HttpStatusCode.BadRequest)
             {
-                throw new Exception(messageErreur ?? "Requête invalide ou données manquantes.");
+                throw new Exception(messageErreur ?? "Requête invalide ou données refusées par le serveur.");
             }
 
             throw new Exception(messageErreur ?? $"Une erreur est survenue lors de la communication avec le serveur ({reponse.StatusCode}).");
         }
 
         return json;
+    }
+
+    /// <summary>
+    /// Envoie une requête d'écriture au serveur API et vérifie obligatoirement son acceptation HTTP (2xx)
+    /// avant d'autoriser la moindre modification des données locales. En cas de refus ou de coupure réseau, lève une exception.
+    /// </summary>
+    private async Task<string> EnvoyerEtVerifierServeurAsync(HttpRequestMessage requete)
+    {
+        HttpResponseMessage reponse;
+        try
+        {
+            reponse = await client.SendAsync(requete);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException)
+        {
+            estConnexionEnDirect = false;
+            throw new InvalidOperationException("Impossible de joindre le serveur API. L'opération a été annulée car le serveur n'a pas pu la confirmer.", ex);
+        }
+
+        using (reponse)
+        {
+            estConnexionEnDirect = true;
+            return await LireReponseAsync(reponse);
+        }
+    }
+
+    /// <summary>
+    /// Recherche l'identifiant d'exemplaire UUID réel dans GET /portfolio si l'exemplaire local n'a pas encore son UUID serveur
+    /// </summary>
+    private async Task<string> ResoudreIdentifiantExemplaireServeurAsync(CartePossedee? exemplaire, string? identifiantSaisi = null)
+    {
+        string candidat = !string.IsNullOrWhiteSpace(identifiantSaisi)
+            ? identifiantSaisi.Trim()
+            : (exemplaire?.IdentifiantExemplaire ?? exemplaire?.Identifiant ?? "").Trim();
+
+        if (Guid.TryParse(candidat, out _))
+            return candidat;
+
+        try
+        {
+            using var reponse = await client.GetAsync("portfolio");
+            if (reponse.IsSuccessStatusCode)
+            {
+                string json = await reponse.Content.ReadAsStringAsync();
+                JToken jeton = AnalyserJetonJsonSansDate(json);
+                JArray? positions = jeton is JArray tab
+                    ? tab
+                    : (jeton["positions"] as JArray) ?? (jeton["items"] as JArray) ?? (jeton["cards"] as JArray);
+
+                if (positions != null && exemplaire?.Carte != null)
+                {
+                    foreach (JToken pos in positions)
+                    {
+                        string? idExemplaireServeur = (string?)pos["copyId"] ?? (string?)pos["id"];
+                        string? idCarteServeur = (string?)pos["cardId"] ?? (string?)pos["card"]?["id"];
+                        string? marqueServeur = (string?)pos["brand"] ?? (string?)pos["card"]?["brand"];
+                        string? modeleServeur = (string?)pos["model"] ?? (string?)pos["card"]?["model"];
+
+                        bool memeCarte = (!string.IsNullOrWhiteSpace(idCarteServeur) &&
+                                          string.Equals(idCarteServeur, exemplaire.Carte.Identifiant, StringComparison.OrdinalIgnoreCase))
+                                         || (NormaliserTexteComparaison(marqueServeur) == NormaliserTexteComparaison(exemplaire.Carte.Marque) &&
+                                             NormaliserTexteComparaison(modeleServeur) == NormaliserTexteComparaison(exemplaire.Carte.Modele));
+
+                        if (memeCarte && !string.IsNullOrWhiteSpace(idExemplaireServeur) && Guid.TryParse(idExemplaireServeur, out _))
+                        {
+                            return idExemplaireServeur;
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Si la résolution préalable échoue, l'appel d'écriture principal remontera l'erreur réseau ou le refus du serveur
+        }
+
+        return candidat;
     }
 
     /// <summary>
@@ -2465,23 +2552,17 @@ public class ServiceAPI
             throw new InvalidOperationException($"Fonds insuffisants : vous avez {Carte.FormaterMontantJetons(soldeJetons)} disponibles dans votre Portefeuille.");
         }
 
-        // Envoi d'une trace HTTP avec clé d'idempotence (Idempotency-Key) vers le serveur API
+        // Validation obligatoire auprès du serveur via POST /orders/buy avec clé d'idempotence (Idempotency-Key)
+        // Aucune modification de solde ou d'enchère n'est appliquée si le serveur refuse la transaction ou est injoignable
         string cleIdempotence = Guid.NewGuid().ToString();
-        try
+        var demande = new { offerId = offre.Identifiant };
+        string json = JsonConvert.SerializeObject(demande);
+        using var requete = new HttpRequestMessage(HttpMethod.Post, "orders/buy")
         {
-            var demande = new { offerId = offre.Identifiant, idempotencyKey = cleIdempotence, bidAmount = miseJetons };
-            string json = JsonConvert.SerializeObject(demande);
-            using var req = new HttpRequestMessage(HttpMethod.Post, "orders/buy")
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json")
-            };
-            req.Headers.Add("Idempotency-Key", cleIdempotence);
-            using var rep = await client.SendAsync(req);
-        }
-        catch
-        {
-            // Tolérance réseau
-        }
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+        requete.Headers.Add("Idempotency-Key", cleIdempotence);
+        await EnvoyerEtVerifierServeurAsync(requete);
 
         // Si un autre joueur menait déjà l'enchère (ex: Charlie avait misé 25 Jetons), on lui rembourse immédiatement ses Jetons
         if (offre.AUneMise && !string.IsNullOrWhiteSpace(offre.MeilleurEncherisseur))
@@ -2560,7 +2641,7 @@ public class ServiceAPI
     }
 
     /// <summary>
-    /// Permet d'acheter une voiture sur le marché via POST /orders/buy
+    /// Permet d'acheter une voiture sur le marché via POST /orders/buy uniquement après validation du serveur
     /// </summary>
     public async Task<bool> AcheterOffreAsync(string identifiantOffre)
     {
@@ -2569,11 +2650,25 @@ public class ServiceAPI
 
         await RestaurerAuthentificationAsync();
 
+        Offre? offreLocale = null;
+        if (estModeProduction)
+        {
+            ChargerEtatPartageDepuisDisque();
+            offreLocale = offresSession.FirstOrDefault(o =>
+                string.Equals(o.Identifiant, identifiantOffre.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (offreLocale != null &&
+                !string.IsNullOrWhiteSpace(offreLocale.Vendeur) &&
+                string.Equals(offreLocale.Vendeur.Trim(), utilisateurConnecte, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Vous ne pouvez pas acheter votre propre voiture mise en vente.");
+            }
+        }
+
         string cleIdempotence = Guid.NewGuid().ToString();
         var demande = new
         {
-            offerId = identifiantOffre.Trim(),
-            idempotencyKey = cleIdempotence
+            offerId = identifiantOffre.Trim()
         };
 
         string json = JsonConvert.SerializeObject(demande);
@@ -2583,116 +2678,99 @@ public class ServiceAPI
         };
         requete.Headers.Add("Idempotency-Key", cleIdempotence);
 
-        using var reponse = await client.SendAsync(requete);
+        // On exige l'accord HTTP 2xx du serveur avant de modifier le solde ou le garage localement
+        await EnvoyerEtVerifierServeurAsync(requete);
 
-        if (estModeProduction)
+        if (estModeProduction && offreLocale != null)
         {
-            ChargerEtatPartageDepuisDisque();
+            offreLocale.Statut = "sold";
+            offreLocale.EstReservee = false;
+            DefinirSoldeUtilisateur(utilisateurConnecte, ObtenirSoldeUtilisateurCourant() - offreLocale.Prix);
 
-            var offreLocale = offresSession.FirstOrDefault(o =>
-                string.Equals(o.Identifiant, identifiantOffre.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (offreLocale != null)
+            if (!string.IsNullOrWhiteSpace(offreLocale.Vendeur) &&
+                !string.Equals(offreLocale.Vendeur, utilisateurConnecte, StringComparison.OrdinalIgnoreCase))
             {
-                if (!string.IsNullOrWhiteSpace(offreLocale.Vendeur) &&
-                    string.Equals(offreLocale.Vendeur.Trim(), utilisateurConnecte, StringComparison.OrdinalIgnoreCase))
+                string cleVendeur = offreLocale.Vendeur.Trim().ToLowerInvariant();
+                decimal soldeVendeur = soldesParUtilisateur.ContainsKey(cleVendeur) ? soldesParUtilisateur[cleVendeur] : 0m;
+                DefinirSoldeUtilisateur(cleVendeur, soldeVendeur + offreLocale.Prix);
+
+                // Maintenant que la voiture est réellement vendue et validée par le serveur, on la retire du garage du vendeur
+                if (garagesParUtilisateur.TryGetValue(cleVendeur, out var garageVendeur))
                 {
-                    throw new InvalidOperationException("Vous ne pouvez pas acheter votre propre voiture mise en vente.");
-                }
-
-                offreLocale.Statut = "sold";
-                offreLocale.EstReservee = false;
-                DefinirSoldeUtilisateur(utilisateurConnecte, ObtenirSoldeUtilisateurCourant() - offreLocale.Prix);
-
-                if (!string.IsNullOrWhiteSpace(offreLocale.Vendeur) &&
-                    !string.Equals(offreLocale.Vendeur, utilisateurConnecte, StringComparison.OrdinalIgnoreCase))
-                {
-                    string cleVendeur = offreLocale.Vendeur.Trim().ToLowerInvariant();
-                    decimal soldeVendeur = soldesParUtilisateur.ContainsKey(cleVendeur) ? soldesParUtilisateur[cleVendeur] : 0m;
-                    DefinirSoldeUtilisateur(cleVendeur, soldeVendeur + offreLocale.Prix);
-
-                    // Maintenant que la voiture est réellement vendue, on la retire du garage du vendeur
-                    if (garagesParUtilisateur.TryGetValue(cleVendeur, out var garageVendeur))
-                    {
-                        garageVendeur.RemoveAll(c =>
-                            string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, offreLocale.IdentifiantExemplaire, StringComparison.OrdinalIgnoreCase));
-                    }
-
-                    if (offreLocale.Carte != null)
-                    {
-                        EnregistrerActivite(
-                            "VENTE GARAGE",
-                            $"Vente conclue : {offreLocale.Carte.NomComplet} (+{offreLocale.ValeurJetonsFormatee})",
-                            $"Votre voiture a été achetée sur le marché par {utilisateurConnecte.ToUpper()} ({offreLocale.PrixReelFormate})",
-                            offreLocale.Prix,
-                            true,
-                            cleVendeur);
-                    }
+                    garageVendeur.RemoveAll(c =>
+                        string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, offreLocale.IdentifiantExemplaire, StringComparison.OrdinalIgnoreCase));
                 }
 
                 if (offreLocale.Carte != null)
                 {
-                    // Mise à jour du prix de marché de la voiture (moyenne entre l'ancien prix et le prix de vente)
-                    decimal prixPrecedent = offreLocale.Carte.PrixOfficiel;
-                    decimal prixVente = offreLocale.Prix;
-                    if (prixPrecedent > 0m && prixVente > 0m)
-                    {
-                        // Règle de marché : moyenne entre le cours précédent et le prix de vente effectif
-                        decimal nouveauPrix = Math.Round((prixPrecedent + prixVente) / 2m, 2);
-                        decimal variationPourcentage = Math.Round(((nouveauPrix - prixPrecedent) / prixPrecedent) * 100m, 2);
-                        string horodatageVente = DateTime.Now.ToString("dd/MM/yyyy à HH:mm:ss");
-
-                        offreLocale.Carte.PrixOfficiel = nouveauPrix;
-                        offreLocale.Carte.VariationCours = variationPourcentage;
-                        offreLocale.Carte.HorodatageCours = horodatageVente;
-
-                        string cleCours = $"{NormaliserTexteComparaison(offreLocale.Carte.Marque)}|{NormaliserTexteComparaison(offreLocale.Carte.Modele)}";
-                        coursModifiesParVentes[cleCours] = new PointCotationMarche(
-                            nouveauPrix,
-                            variationPourcentage,
-                            DateTime.Now.ToString("o"),
-                            54);
-
-                        // Met à jour la référence globale dans le catalogue pour que tous les écrans affichent le nouveau cours
-                        var refLocale = TrouverCarteReferenceLocale(offreLocale.Carte);
-                        if (refLocale != null)
-                        {
-                            refLocale.PrixOfficiel = nouveauPrix;
-                            refLocale.VariationCours = variationPourcentage;
-                            refLocale.HorodatageCours = horodatageVente;
-                        }
-                    }
-
-                    string guidCourt = Guid.NewGuid().ToString("N").Substring(0, 8);
-                    var nouvelleCopie = new CartePossedee(
-                        "ex-achat-" + guidCourt,
-                        ClonerCarte(offreLocale.Carte),
-                        offreLocale.Carte.PrixOfficiel,
-                        1,
-                        offreLocale.Prix);
-                    ObtenirGarageUtilisateurCourant().Insert(0, nouvelleCopie);
-
-                    string cleCourte = cleIdempotence.Length >= 8 ? cleIdempotence.Substring(0, 8) : cleIdempotence;
                     EnregistrerActivite(
-                        "ACHAT",
-                        $"Achat de {offreLocale.Carte.NomComplet} (-{offreLocale.ValeurJetonsFormatee})",
-                        $"Acquise auprès de {offreLocale.Vendeur} ({offreLocale.PrixReelFormate} · Clé d'idempotence : {cleCourte}...)",
-                        -offreLocale.Prix,
-                        false,
-                        utilisateurConnecte);
+                        "VENTE GARAGE",
+                        $"Vente conclue : {offreLocale.Carte.NomComplet} (+{offreLocale.ValeurJetonsFormatee})",
+                        $"Votre voiture a été achetée sur le marché par {utilisateurConnecte.ToUpper()} ({offreLocale.PrixReelFormate})",
+                        offreLocale.Prix,
+                        true,
+                        cleVendeur);
+                }
+            }
+
+            if (offreLocale.Carte != null)
+            {
+                // Mise à jour du prix de marché de la voiture (moyenne entre l'ancien prix et le prix de vente)
+                decimal prixPrecedent = offreLocale.Carte.PrixOfficiel;
+                decimal prixVente = offreLocale.Prix;
+                if (prixPrecedent > 0m && prixVente > 0m)
+                {
+                    decimal nouveauPrix = Math.Round((prixPrecedent + prixVente) / 2m, 2);
+                    decimal variationPourcentage = Math.Round(((nouveauPrix - prixPrecedent) / prixPrecedent) * 100m, 2);
+                    string horodatageVente = DateTime.Now.ToString("dd/MM/yyyy à HH:mm:ss");
+
+                    offreLocale.Carte.PrixOfficiel = nouveauPrix;
+                    offreLocale.Carte.VariationCours = variationPourcentage;
+                    offreLocale.Carte.HorodatageCours = horodatageVente;
+
+                    string cleCours = $"{NormaliserTexteComparaison(offreLocale.Carte.Marque)}|{NormaliserTexteComparaison(offreLocale.Carte.Modele)}";
+                    coursModifiesParVentes[cleCours] = new PointCotationMarche(
+                        nouveauPrix,
+                        variationPourcentage,
+                        DateTime.Now.ToString("o"),
+                        54);
+
+                    var refLocale = TrouverCarteReferenceLocale(offreLocale.Carte);
+                    if (refLocale != null)
+                    {
+                        refLocale.PrixOfficiel = nouveauPrix;
+                        refLocale.VariationCours = variationPourcentage;
+                        refLocale.HorodatageCours = horodatageVente;
+                    }
                 }
 
-                NotifierModificationDonnees();
-                return true;
+                string guidCourt = Guid.NewGuid().ToString("N").Substring(0, 8);
+                var nouvelleCopie = new CartePossedee(
+                    "ex-achat-" + guidCourt,
+                    ClonerCarte(offreLocale.Carte),
+                    offreLocale.Carte.PrixOfficiel,
+                    1,
+                    offreLocale.Prix);
+                ObtenirGarageUtilisateurCourant().Insert(0, nouvelleCopie);
+
+                string cleCourte = cleIdempotence.Length >= 8 ? cleIdempotence.Substring(0, 8) : cleIdempotence;
+                EnregistrerActivite(
+                    "ACHAT",
+                    $"Achat de {offreLocale.Carte.NomComplet} (-{offreLocale.ValeurJetonsFormatee})",
+                    $"Acquise auprès de {offreLocale.Vendeur} ({offreLocale.PrixReelFormate} · Clé d'idempotence : {cleCourte}...)",
+                    -offreLocale.Prix,
+                    false,
+                    utilisateurConnecte);
             }
+
+            NotifierModificationDonnees();
         }
 
-        await LireReponseAsync(reponse);
         return true;
     }
 
     /// <summary>
-    /// Réserve une offre sur le marché pendant 15 minutes
+    /// Réserve une offre sur le marché pendant 15 minutes uniquement si POST /offers/{id}/reservations est accepté par le serveur
     /// </summary>
     public async Task<bool> ReserverOffreAsync(string identifiantOffre)
     {
@@ -2701,49 +2779,74 @@ public class ServiceAPI
 
         await RestaurerAuthentificationAsync();
 
-        string url = $"offers/{Uri.EscapeDataString(identifiantOffre.Trim())}/reservations";
-        using var contenu = new StringContent("{}", Encoding.UTF8, "application/json");
-        using var reponse = await client.PostAsync(url, contenu);
-
+        Offre? offreLocale = null;
         if (estModeProduction)
         {
             ChargerEtatPartageDepuisDisque();
-
-            var offreLocale = offresSession.FirstOrDefault(o =>
+            offreLocale = offresSession.FirstOrDefault(o =>
                 string.Equals(o.Identifiant, identifiantOffre.Trim(), StringComparison.OrdinalIgnoreCase));
 
-            if (offreLocale != null)
+            if (offreLocale != null &&
+                !string.IsNullOrWhiteSpace(offreLocale.Vendeur) &&
+                string.Equals(offreLocale.Vendeur.Trim(), utilisateurConnecte, StringComparison.OrdinalIgnoreCase))
             {
-                if (!string.IsNullOrWhiteSpace(offreLocale.Vendeur) &&
-                    string.Equals(offreLocale.Vendeur.Trim(), utilisateurConnecte, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException("Vous ne pouvez pas réserver votre propre voiture mise en vente.");
-                }
-
-                offreLocale.EstReservee = true;
-                offreLocale.Statut = "reserved";
-                offreLocale.ReservePar = utilisateurConnecte;
-                offreLocale.DateExpiration = DateTime.UtcNow.AddMinutes(15);
-
-                EnregistrerActivite(
-                    "RÉSERVATION",
-                    $"Réservation de {offreLocale.Carte?.NomComplet ?? offreLocale.Identifiant}",
-                    $"Verrou exclusif posé pendant 15 minutes auprès de {offreLocale.Vendeur} ({offreLocale.ValeurJetonsFormatee})",
-                    offreLocale.Prix,
-                    true,
-                    utilisateurConnecte);
-
-                NotifierModificationDonnees();
-                return true;
+                throw new InvalidOperationException("Vous ne pouvez pas réserver votre propre voiture mise en vente.");
             }
         }
 
-        await LireReponseAsync(reponse);
+        string url = $"offers/{Uri.EscapeDataString(identifiantOffre.Trim())}/reservations";
+        string jsonDemande = JsonConvert.SerializeObject(new { durationMinutes = 15 });
+        using var requete = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(jsonDemande, Encoding.UTF8, "application/json")
+        };
+
+        // Validation serveur obligatoire avant de marquer l'offre comme réservée localement
+        string jsonReponse = await EnvoyerEtVerifierServeurAsync(requete);
+
+        string? idReservationServeur = null;
+        DateTime? expirationServeur = null;
+        if (!string.IsNullOrWhiteSpace(jsonReponse))
+        {
+            try
+            {
+                JObject objetReservation = AnalyserObjetJsonSansDate(jsonReponse);
+                idReservationServeur = (string?)objetReservation["id"] ?? (string?)objetReservation["reservationId"];
+                if (LireDateIsoUtc((string?)objetReservation["expiresAt"], out DateTimeOffset dateExp))
+                {
+                    expirationServeur = dateExp.UtcDateTime;
+                }
+            }
+            catch
+            {
+                // Conserve la durée standard si la réponse 200 ne détaille pas l'objet
+            }
+        }
+
+        if (estModeProduction && offreLocale != null)
+        {
+            offreLocale.EstReservee = true;
+            offreLocale.Statut = "reserved";
+            offreLocale.ReservePar = utilisateurConnecte;
+            offreLocale.IdentifiantReservation = idReservationServeur;
+            offreLocale.DateExpiration = expirationServeur ?? DateTime.UtcNow.AddMinutes(15);
+
+            EnregistrerActivite(
+                "RÉSERVATION",
+                $"Réservation de {offreLocale.Carte?.NomComplet ?? offreLocale.Identifiant}",
+                $"Verrou exclusif posé pendant 15 minutes auprès de {offreLocale.Vendeur} ({offreLocale.ValeurJetonsFormatee})",
+                offreLocale.Prix,
+                true,
+                utilisateurConnecte);
+
+            NotifierModificationDonnees();
+        }
+
         return true;
     }
 
     /// <summary>
-    /// Met en vente aux enchères une voiture du garage sur le marché avec le prix de départ (en jetons) et la durée choisie
+    /// Met en vente une voiture du garage sur le marché via POST /offers uniquement si le serveur valide la création
     /// </summary>
     public async Task<Offre> CreerOffreAsync(string identifiantExemplaire, decimal prix, int dureeEnchereMinutes = 5)
     {
@@ -2753,12 +2856,12 @@ public class ServiceAPI
         if (prix <= 0)
             throw new ArgumentException("Le prix de vente doit être strictement supérieur à zéro.", nameof(prix));
 
-        // On s'assure que la durée fait partie des durées positives autorisées (5min par défaut)
         int dureeValide = dureeEnchereMinutes > 0 ? dureeEnchereMinutes : 5;
         DateTime finEnchereUtc = DateTime.UtcNow.AddMinutes(dureeValide);
 
         await RestaurerAuthentificationAsync();
 
+        CartePossedee? copieLocale = null;
         if (estModeProduction)
         {
             ChargerEtatPartageDepuisDisque();
@@ -2767,73 +2870,39 @@ public class ServiceAPI
                  string.Equals(o.Statut, "reserved", StringComparison.OrdinalIgnoreCase)) &&
                 string.Equals(o.IdentifiantExemplaire, identifiantExemplaire.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
-                throw new InvalidOperationException("Cette voiture est déjà en enchère sur le marché.");
+                throw new InvalidOperationException("Cette voiture est déjà en vente sur le marché.");
             }
+
+            var garageCourant = ObtenirGarageUtilisateurCourant();
+            copieLocale = garageCourant.FirstOrDefault(c =>
+                string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, identifiantExemplaire.Trim(), StringComparison.OrdinalIgnoreCase));
         }
 
         decimal prixNormaliseEuros = estModeProduction
             ? Math.Round(prix * Carte.TauxConversionJeton, 0)
             : prix;
 
+        string idExemplaireServeur = estModeProduction
+            ? await ResoudreIdentifiantExemplaireServeurAsync(copieLocale, identifiantExemplaire)
+            : identifiantExemplaire.Trim();
+
+        // Noms de champs JSON exigés par CreateOfferRequest (POST /offers)
         var demande = new
         {
-            copyId = identifiantExemplaire.Trim(),
-            price = prix,
-            durationMinutes = dureeValide
+            copyId = idExemplaireServeur,
+            price = prix
         };
 
         string json = JsonConvert.SerializeObject(demande);
         string libelleDuree = dureeValide == 60 ? "1h" : (dureeValide == 720 ? "12h" : $"{dureeValide} min");
 
-        HttpResponseMessage? reponse = null;
-        try
+        using var requete = new HttpRequestMessage(HttpMethod.Post, "offers")
         {
-            using var contenu = new StringContent(json, Encoding.UTF8, "application/json");
-            reponse = await client.PostAsync("offers", contenu);
-        }
-        catch when (estModeProduction)
-        {
-            reponse = null;
-        }
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
 
-        if (estModeProduction && (reponse == null || !reponse.IsSuccessStatusCode))
-        {
-            reponse?.Dispose();
-            var garageCourant = ObtenirGarageUtilisateurCourant();
-            var copieLocale = garageCourant.FirstOrDefault(c =>
-                string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, identifiantExemplaire.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            Carte carteAssociee = copieLocale?.Carte != null
-                ? ClonerCarte(copieLocale.Carte)
-                : ClonerCarte(ChargerBaseVoituresLocale().FirstOrDefault() ?? new Carte { Marque = "Porsche", Modele = "911 GT3 RS", PrixOfficiel = prixNormaliseEuros });
-
-            string idOffre = "offre-joueur-" + Guid.NewGuid().ToString("N").Substring(0, 6);
-            var nouvelleOffre = new Offre(
-                idOffre,
-                identifiantExemplaire.Trim(),
-                prixNormaliseEuros,
-                utilisateurConnecte,
-                "active",
-                carteAssociee,
-                dureeValide,
-                finEnchereUtc);
-
-            offresSession.Insert(0, nouvelleOffre);
-
-            EnregistrerActivite(
-                "MISE EN VENTE",
-                $"Enchère lancée ({libelleDuree}) : {carteAssociee.NomComplet} ({nouvelleOffre.ValeurJetonsFormatee})",
-                $"Mise de départ fixée à {nouvelleOffre.ValeurJetonsFormatee} ({nouvelleOffre.PrixReelFormate}) pendant {libelleDuree}",
-                prixNormaliseEuros,
-                true,
-                utilisateurConnecte);
-
-            NotifierModificationDonnees();
-            return nouvelleOffre;
-        }
-
-        using var reponseValide = reponse!;
-        string resultat = await LireReponseAsync(reponseValide);
+        // Aucune offre locale n'est créée si le serveur refuse POST /offers ou si le réseau est coupé
+        string resultat = await EnvoyerEtVerifierServeurAsync(requete);
 
         Offre? offre;
         try
@@ -2850,8 +2919,17 @@ public class ServiceAPI
 
         if (estModeProduction)
         {
+            if (offre.Carte == null && copieLocale?.Carte != null)
+            {
+                offre.Carte = ClonerCarte(copieLocale.Carte);
+            }
             if (offre.Carte != null)
                 EnrichirCarte(offre.Carte);
+            if (string.IsNullOrWhiteSpace(offre.Vendeur))
+                offre.Vendeur = utilisateurConnecte;
+            if (string.IsNullOrWhiteSpace(offre.IdentifiantExemplaire))
+                offre.IdentifiantExemplaire = identifiantExemplaire.Trim();
+
             offre.Prix = prixNormaliseEuros;
             offre.DureeEnchereMinutes = dureeValide;
             offre.DateFinEnchere = finEnchereUtc;
@@ -2861,7 +2939,7 @@ public class ServiceAPI
             EnregistrerActivite(
                 "MISE EN VENTE",
                 $"Enchère lancée ({libelleDuree}) : {offre.Carte?.NomComplet ?? identifiantExemplaire} ({offre.ValeurJetonsFormatee})",
-                $"Enchère publiée sur le marché par {utilisateurConnecte} pendant {libelleDuree}",
+                $"Enchère validée par le serveur et publiée par {utilisateurConnecte} pendant {libelleDuree}",
                 offre.Prix,
                 true,
                 utilisateurConnecte);
@@ -2873,7 +2951,7 @@ public class ServiceAPI
     }
 
     /// <summary>
-    /// Permet au vendeur d'annuler son enchère uniquement si aucun joueur n'a encore placé de mise via DELETE /offers/{id}
+    /// Permet au vendeur d'annuler son offre via DELETE /offers/{id} uniquement après confirmation du serveur
     /// </summary>
     public async Task<bool> RetirerOffreAsync(string identifiantOffre)
     {
@@ -2894,14 +2972,8 @@ public class ServiceAPI
             throw new InvalidOperationException($"Impossible de retirer cette voiture : {offre.MeilleurEncherisseur?.ToUpperInvariant()} a déjà placé une enchère de {offre.ValeurJetonsFormatee}.");
         }
 
-        try
-        {
-            using var rep = await client.DeleteAsync($"offers/{Uri.EscapeDataString(offre.Identifiant)}");
-        }
-        catch
-        {
-            // Tolérance réseau
-        }
+        using var requete = new HttpRequestMessage(HttpMethod.Delete, $"offers/{Uri.EscapeDataString(offre.Identifiant)}");
+        await EnvoyerEtVerifierServeurAsync(requete);
 
         offre.Statut = "cancelled";
         offre.EstReservee = false;
@@ -2909,7 +2981,7 @@ public class ServiceAPI
         EnregistrerActivite(
             "MISE EN VENTE",
             $"Retrait d'enchère : {offre.Carte?.NomComplet ?? offre.Identifiant}",
-            "Enchère annulée avant toute mise, la voiture est de nouveau libre dans votre garage",
+            "Enchère annulée sur le serveur, la voiture est de nouveau libre dans votre garage",
             0m,
             true,
             utilisateurConnecte);
@@ -2919,7 +2991,7 @@ public class ServiceAPI
     }
 
     /// <summary>
-    /// Modifie le prix de départ en Jetons d'une enchère active (uniquement si aucun joueur n'a encore misé) via PATCH /offers/{id}
+    /// Modifie le prix d'une offre active via PATCH /offers/{id} uniquement après validation HTTP du serveur
     /// </summary>
     public async Task<bool> ModifierOffreAsync(string identifiantOffre, decimal nouveauPrixJetons)
     {
@@ -2940,19 +3012,12 @@ public class ServiceAPI
         if (!string.Equals(offre.Statut, "active", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Seule une annonce active non réservée peut être modifiée.");
 
-        try
+        string json = JsonConvert.SerializeObject(new { price = nouveauPrixJetons });
+        using var requete = new HttpRequestMessage(HttpMethod.Patch, $"offers/{Uri.EscapeDataString(offre.Identifiant)}")
         {
-            string json = JsonConvert.SerializeObject(new { price = nouveauPrixJetons });
-            using var req = new HttpRequestMessage(HttpMethod.Patch, $"offers/{Uri.EscapeDataString(offre.Identifiant)}")
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json")
-            };
-            using var rep = await client.SendAsync(req);
-        }
-        catch
-        {
-            // Tolérance réseau
-        }
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+        await EnvoyerEtVerifierServeurAsync(requete);
 
         offre.Prix = Math.Round(nouveauPrixJetons * Carte.TauxConversionJeton, 0);
         offre.ActualiserAffichageEnchere();
@@ -2960,7 +3025,7 @@ public class ServiceAPI
         EnregistrerActivite(
             "MISE EN VENTE",
             $"Prix de départ modifié : {offre.Carte?.NomComplet ?? offre.Identifiant} ({offre.ValeurJetonsFormatee})",
-            $"Nouvelle mise de départ : {offre.ValeurJetonsFormatee} ({offre.PrixReelFormate})",
+            $"Nouvelle mise de départ validée par le serveur : {offre.ValeurJetonsFormatee} ({offre.PrixReelFormate})",
             offre.Prix,
             true,
             utilisateurConnecte);
@@ -2970,7 +3035,7 @@ public class ServiceAPI
     }
 
     /// <summary>
-    /// Annule une réservation active sur une offre via DELETE /reservations/{id}
+    /// Annule une réservation active sur une offre via DELETE /reservations/{id} uniquement après confirmation du serveur
     /// </summary>
     public async Task<bool> AnnulerReservationAsync(string identifiantOffre)
     {
@@ -2985,16 +3050,15 @@ public class ServiceAPI
         if (offre == null || !offre.EstReservee)
             return false;
 
-        try
-        {
-            using var rep = await client.DeleteAsync($"reservations/{Uri.EscapeDataString(offre.Identifiant)}");
-        }
-        catch
-        {
-            // Tolérance réseau
-        }
+        string idReservationServeur = !string.IsNullOrWhiteSpace(offre.IdentifiantReservation)
+            ? offre.IdentifiantReservation
+            : offre.Identifiant;
+
+        using var requete = new HttpRequestMessage(HttpMethod.Delete, $"reservations/{Uri.EscapeDataString(idReservationServeur)}");
+        await EnvoyerEtVerifierServeurAsync(requete);
 
         offre.EstReservee = false;
+        offre.IdentifiantReservation = null;
         offre.ReservePar = null;
         offre.DateExpiration = null;
         if (string.Equals(offre.Statut, "reserved", StringComparison.OrdinalIgnoreCase))
@@ -3003,7 +3067,7 @@ public class ServiceAPI
         EnregistrerActivite(
             "RÉSERVATION",
             $"Réservation annulée : {offre.Carte?.NomComplet ?? offre.Identifiant}",
-            "Le verrou temporaire a été levé, la voiture est de nouveau libre sur le marché",
+            "Le verrou temporaire a été levé sur le serveur, la voiture est de nouveau libre sur le marché",
             0m,
             true,
             utilisateurConnecte);
@@ -3048,6 +3112,7 @@ public class ServiceAPI
 
     /// <summary>
     /// Crée un ordre automatique d'achat (cours ≤ seuil) ou de vente (cours ≥ seuil) via POST /conditional-orders
+    /// uniquement après validation HTTP du serveur
     /// </summary>
     public async Task<OrdreConditionnel> CreerOrdreConditionnelAsync(
         string typeOrdre,
@@ -3064,6 +3129,7 @@ public class ServiceAPI
         ChargerEtatPartageDepuisDisque();
 
         string typeNorm = string.Equals(typeOrdre, "sell", StringComparison.OrdinalIgnoreCase) ? "sell" : "buy";
+        CartePossedee? exemplaireLocal = null;
         if (typeNorm == "sell" && !string.IsNullOrWhiteSpace(identifiantExemplaire))
         {
             bool dejaEngage = offresSession.Any(o =>
@@ -3071,43 +3137,51 @@ public class ServiceAPI
                 string.Equals(o.IdentifiantExemplaire, identifiantExemplaire, StringComparison.OrdinalIgnoreCase));
             if (dejaEngage)
                 throw new InvalidOperationException("Cette voiture est déjà engagée dans une vente sur le marché.");
+
+            exemplaireLocal = ObtenirGarageUtilisateurCourant().FirstOrDefault(c =>
+                string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, identifiantExemplaire, StringComparison.OrdinalIgnoreCase));
         }
 
         decimal seuilEuros = Math.Round(seuilJetons * Carte.TauxConversionJeton, 0);
-        string idOrdre = "ord-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
         string? idCarteApiValide = Guid.TryParse(carte.Identifiant, out _)
             ? carte.Identifiant
             : await ObtenirIdCarteServeurValideAsync();
 
-        try
+        if (string.IsNullOrWhiteSpace(idCarteApiValide))
+            throw new InvalidOperationException("Impossible de déterminer l'identifiant serveur de la carte. Vérifiez votre connexion à l'API.");
+
+        string? idExemplaireServeur = null;
+        if (typeNorm == "sell" && !string.IsNullOrWhiteSpace(identifiantExemplaire))
         {
-            if (!string.IsNullOrWhiteSpace(idCarteApiValide))
-            {
-                var donneesRequete = new
-                {
-                    type = typeNorm,
-                    cardId = idCarteApiValide,
-                    copyId = (string?)null,
-                    threshold = Math.Round(seuilJetons, 2),
-                    quantity = 1,
-                    expiresAt = DateTime.UtcNow.AddDays(7).ToString("yyyy-MM-ddTHH:mm:ssZ")
-                };
-                string json = JsonConvert.SerializeObject(donneesRequete);
-                using var rep = await client.PostAsync("conditional-orders", new StringContent(json, Encoding.UTF8, "application/json"));
-                if (rep.IsSuccessStatusCode)
-                {
-                    string contenu = await rep.Content.ReadAsStringAsync();
-                    JObject obj = AnalyserObjetJsonSansDate(contenu);
-                    string? idServeur = (string?)obj["id"];
-                    if (!string.IsNullOrWhiteSpace(idServeur))
-                        idOrdre = idServeur;
-                }
-            }
+            idExemplaireServeur = await ResoudreIdentifiantExemplaireServeurAsync(exemplaireLocal, identifiantExemplaire);
         }
-        catch
+
+        // Noms de champs JSON exigés par CreateConditionalOrderRequest (POST /conditional-orders)
+        var donneesRequete = new
         {
-            // Conserve l'ordre en session si l'appel réseau échoue
+            type = typeNorm,
+            cardId = idCarteApiValide,
+            copyId = idExemplaireServeur,
+            threshold = Math.Round(seuilJetons, 2),
+            quantity = 1,
+            expiresAt = DateTime.UtcNow.AddDays(7).ToString("yyyy-MM-ddTHH:mm:ssZ")
+        };
+        string json = JsonConvert.SerializeObject(donneesRequete);
+        using var requete = new HttpRequestMessage(HttpMethod.Post, "conditional-orders")
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+
+        // Si le serveur rejette l'ordre (400, 409, 422, 500) ou si le réseau est coupé, une exception est levée et rien n'est enregistré localement
+        string contenu = await EnvoyerEtVerifierServeurAsync(requete);
+        string idOrdre = "ord-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        if (!string.IsNullOrWhiteSpace(contenu))
+        {
+            JObject obj = AnalyserObjetJsonSansDate(contenu);
+            string? idServeur = (string?)obj["id"];
+            if (!string.IsNullOrWhiteSpace(idServeur))
+                idOrdre = idServeur;
         }
 
         var nouvelOrdre = new OrdreConditionnel(
@@ -3136,7 +3210,7 @@ public class ServiceAPI
     }
 
     /// <summary>
-    /// Modifie le seuil en Jetons d'un ordre automatique actif via PATCH /conditional-orders/{id}
+    /// Modifie le seuil en Jetons d'un ordre automatique actif via PATCH /conditional-orders/{id} uniquement après validation du serveur
     /// </summary>
     public async Task<bool> ModifierOrdreConditionnelAsync(string idOrdre, decimal nouveauSeuilJetons)
     {
@@ -3154,19 +3228,23 @@ public class ServiceAPI
         if (!ordre.EstActif)
             throw new InvalidOperationException($"Impossible de modifier cet ordre : son état actuel est {ordre.StatutLibelle}.");
 
-        try
+        string? dateExpirationIso = ordre.DateExpiration.HasValue
+            ? ordre.DateExpiration.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            : DateTime.UtcNow.AddDays(7).ToString("yyyy-MM-ddTHH:mm:ssZ");
+
+        // UpdateConditionalOrderRequest exige les champs threshold et expiresAt
+        string json = JsonConvert.SerializeObject(new
         {
-            string json = JsonConvert.SerializeObject(new { threshold = Math.Round(nouveauSeuilJetons, 2) });
-            using var req = new HttpRequestMessage(HttpMethod.Patch, $"conditional-orders/{Uri.EscapeDataString(ordre.Identifiant)}")
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json")
-            };
-            using var rep = await client.SendAsync(req);
-        }
-        catch
+            threshold = Math.Round(nouveauSeuilJetons, 2),
+            expiresAt = dateExpirationIso
+        });
+        using var requete = new HttpRequestMessage(HttpMethod.Patch, $"conditional-orders/{Uri.EscapeDataString(ordre.Identifiant)}")
         {
-            // Tolérance réseau
-        }
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+
+        // On attend la confirmation HTTP 2xx du serveur avant de modifier le seuil localement
+        await EnvoyerEtVerifierServeurAsync(requete);
 
         ordre.SeuilPrix = Math.Round(nouveauSeuilJetons * Carte.TauxConversionJeton, 0);
         EvaluerOrdresConditionnels();
@@ -3175,7 +3253,7 @@ public class ServiceAPI
     }
 
     /// <summary>
-    /// Annule un ordre automatique uniquement s'il est encore actif via DELETE /conditional-orders/{id}
+    /// Annule un ordre automatique uniquement s'il est encore actif et après confirmation de DELETE /conditional-orders/{id} par le serveur
     /// </summary>
     public async Task<bool> AnnulerOrdreConditionnelAsync(string idOrdre)
     {
@@ -3195,14 +3273,8 @@ public class ServiceAPI
             throw new InvalidOperationException($"Cet ordre ne peut plus être annulé car il est déjà dans l'état : {ordre.StatutLibelle}.");
         }
 
-        try
-        {
-            using var rep = await client.DeleteAsync($"conditional-orders/{Uri.EscapeDataString(ordre.Identifiant)}");
-        }
-        catch
-        {
-            // Tolérance réseau
-        }
+        using var requete = new HttpRequestMessage(HttpMethod.Delete, $"conditional-orders/{Uri.EscapeDataString(ordre.Identifiant)}");
+        await EnvoyerEtVerifierServeurAsync(requete);
 
         ordre.Statut = "cancelled";
         ordre.ResultatExecution = "Annulé par le joueur";
@@ -3210,7 +3282,7 @@ public class ServiceAPI
         EnregistrerActivite(
             "ORDRE AUTO",
             $"Ordre annulé : {ordre.Carte?.NomComplet ?? ordre.Identifiant}",
-            "Consigne automatique retirée",
+            "Consigne automatique retirée sur le serveur",
             0m,
             true,
             utilisateurConnecte);
@@ -3563,7 +3635,7 @@ public class ServiceAPI
     }
 
     /// <summary>
-    /// Transfère une voiture du garage en cadeau à un autre joueur (alice, bob ou charlie)
+    /// Transfère une voiture du garage en cadeau à un autre joueur via POST /gifts uniquement après validation HTTP du serveur
     /// </summary>
     public async Task<bool> OffrirCarteAsync(CartePossedee exemplaire, string destinataire)
     {
@@ -3575,31 +3647,29 @@ public class ServiceAPI
 
         await RestaurerAuthentificationAsync();
 
-        try
+        string idExemplaireServeur = await ResoudreIdentifiantExemplaireServeurAsync(exemplaire);
+
+        // Noms de champs JSON exigés par GiftRequest (POST /gifts) : copyId et recipientUsername
+        var chargeUtile = new
         {
-            string idCarteServeur = exemplaire.Carte?.Identifiant ?? exemplaire.Identifiant;
-            var chargeUtile = new
-            {
-                cardId = idCarteServeur,
-                recipient = destinataire.Trim().ToLowerInvariant()
-            };
-            string json = JsonConvert.SerializeObject(chargeUtile);
-            using var requete = new HttpRequestMessage(HttpMethod.Post, "gifts")
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json")
-            };
-            using var reponse = await client.SendAsync(requete);
-        }
-        catch
+            copyId = idExemplaireServeur,
+            recipientUsername = destinataire.Trim().ToLowerInvariant()
+        };
+        string json = JsonConvert.SerializeObject(chargeUtile);
+        using var requete = new HttpRequestMessage(HttpMethod.Post, "gifts")
         {
-            // Ignore si le serveur ne répond pas sur /gifts
-        }
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+
+        // Si le serveur refuse le don (400, 403, 404, 409) ou si le réseau est coupé, une exception est levée
+        // et la voiture reste intacte dans le garage du donateur
+        await EnvoyerEtVerifierServeurAsync(requete);
 
         string cleExemplaire = !string.IsNullOrWhiteSpace(exemplaire.IdentifiantExemplaire)
             ? exemplaire.IdentifiantExemplaire
             : exemplaire.Identifiant;
 
-        // Retrait de la voiture du garage de celui qui offre
+        // Retrait de la voiture du garage de celui qui offre (uniquement après validation 2xx du serveur)
         ObtenirGarageUtilisateurCourant().RemoveAll(c =>
             string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, cleExemplaire, StringComparison.OrdinalIgnoreCase));
 
@@ -3617,7 +3687,7 @@ public class ServiceAPI
         EnregistrerActivite(
             "CADEAU",
             $"🎁 Don de {exemplaire.Carte?.NomComplet ?? "Voiture"} à {destinataire.Trim().ToUpper()}",
-            $"Transfert gratuit vers le garage de {destinataire.Trim().ToUpper()}",
+            $"Transfert gratuit validé par le serveur vers le garage de {destinataire.Trim().ToUpper()}",
             -exemplaire.ValeurActuelle,
             false,
             utilisateurConnecte);

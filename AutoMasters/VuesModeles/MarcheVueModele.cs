@@ -566,6 +566,13 @@ public partial class MarcheVueModele : ObservableObject
         catch (Exception ex)
         {
             Message = ex.Message;
+            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
+            {
+                await Application.Current.Windows[0].Page!.DisplayAlertAsync(
+                    "Réservation refusée",
+                    ex.Message,
+                    "OK");
+            }
         }
         finally
         {

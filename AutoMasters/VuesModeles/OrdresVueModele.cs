@@ -316,7 +316,7 @@ public partial class OrdresVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Annule une réservation active et libère l'offre sur le marché
+    /// Annule une réservation active et libère l'offre sur le marché uniquement après validation du serveur
     /// </summary>
     [RelayCommand]
     public async Task AnnulerMaReservationAsync(Offre? offre)
@@ -324,8 +324,19 @@ public partial class OrdresVueModele : ObservableObject
         if (offre == null)
             return;
 
-        await serviceApi.AnnulerReservationAsync(offre.Identifiant);
-        await ChargerDonneesAsync();
+        try
+        {
+            await serviceApi.AnnulerReservationAsync(offre.Identifiant);
+            await ChargerDonneesAsync();
+        }
+        catch (Exception ex)
+        {
+            var page = ObtenirPageActive();
+            if (page != null)
+            {
+                await page.DisplayAlertAsync("Annulation refusée", ex.Message, "OK");
+            }
+        }
     }
 
     /// <summary>

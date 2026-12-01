@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- x:Class relie ce fichier XAML à CataloguePage.xaml.cs -->
-<!-- x:DataType="vm:CatalogueVueModele" indique le ViewModel utilisé pour les Bindings -->
-<!-- Shell.NavBarIsVisible="False" masque la barre de titre par défaut en haut -->
+<!-- Vue XAML du Catalogue des cartes automobiles officielles (EF010 à EF014) -->
 <ContentPage
     x:Class="AutoMasters.Vues.CataloguePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -13,16 +11,13 @@
     Title="Catalogue"
     Shell.NavBarIsVisible="False">
 
-    <!-- RowDefinitions="Auto,Auto,Auto,*,Auto" découpe la page en 5 lignes verticales : -->
-    <!-- Ligne 0 (Auto) : titre / Ligne 1 (Auto) : barre de recherche / Ligne 2 (Auto) : boutons de rareté -->
-    <!-- Ligne 3 (*) : prend toute la hauteur restante pour la grille de cartes / Ligne 4 (Auto) : pagination en bas -->
+    <!-- Découpage vertical : En-tête, Recherche + Marque, Rareté + Tri, Grille de cartes, Pagination -->
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="16,16,16,0">
 
         <!-- Ligne 0 : En-tête de la page -->
-        <VerticalStackLayout Grid.Row="0" Spacing="4" Margin="0,0,0,12">
-            <!-- FontAttributes="Bold" : texte en gras / CharacterSpacing="1" : espace entre les lettres -->
+        <VerticalStackLayout Grid.Row="0" Spacing="4" Margin="0,0,0,10">
             <Label
-                Text="CATALOGUE"
+                Text="CATALOGUE OFFICIEL"
                 FontSize="24"
                 FontAttributes="Bold"
                 TextColor="#FFFFFF"
@@ -33,34 +28,51 @@
                 TextColor="#9CA3AF" />
         </VerticalStackLayout>
 
-        <!-- Ligne 1 : Barre de recherche -->
-        <!-- Stroke : couleur de la bordure / StrokeThickness="1" : épaisseur de 1px / StrokeShape="RoundRectangle 12" : coins arrondis -->
-        <Border
-            Grid.Row="1"
-            Stroke="#331A20"
-            StrokeThickness="1"
-            BackgroundColor="#1E1014"
-            StrokeShape="RoundRectangle 12"
-            Margin="0,0,0,12"
-            Padding="4,0">
-            <!-- SearchBar : barre de recherche reliée à TexteRecherche dans le ViewModel -->
-            <SearchBar
-                Placeholder="Rechercher une marque, un modèle..."
-                Text="{Binding TexteRecherche}"
-                TextColor="#FFFFFF"
-                PlaceholderColor="#6B7280"
-                CancelButtonColor="#E63946"
-                BackgroundColor="Transparent"
-                HeightRequest="46"
-                SearchCommand="{Binding RechercherCommand}" />
-        </Border>
+        <!-- Ligne 1 : Recherche textuelle + Filtre par Marque (EF011, EF012) -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,155" ColumnSpacing="8" Margin="0,0,0,10">
+            <Border
+                Grid.Column="0"
+                Stroke="#331A20"
+                StrokeThickness="1"
+                BackgroundColor="#1E1014"
+                StrokeShape="RoundRectangle 12"
+                Padding="4,0">
+                <SearchBar
+                    Placeholder="Marque, modèle, variante..."
+                    Text="{Binding TexteRecherche}"
+                    TextColor="#FFFFFF"
+                    PlaceholderColor="#6B7280"
+                    CancelButtonColor="#E63946"
+                    BackgroundColor="Transparent"
+                    HeightRequest="44"
+                    SearchCommand="{Binding RechercherCommand}" />
+            </Border>
 
-        <!-- Ligne 2 : Boutons de filtre par rareté et de tri (A-Z, Prix, Rareté) -->
-        <!-- Orientation="Horizontal" permet de faire défiler les boutons de gauche à droite / HorizontalScrollBarVisibility="Never" cache la barre de défilement -->
+            <!-- Sélecteur de marque officiel -->
+            <Border
+                Grid.Column="1"
+                Stroke="#331A20"
+                StrokeThickness="1"
+                BackgroundColor="#1E1014"
+                StrokeShape="RoundRectangle 12"
+                Padding="8,0"
+                HeightRequest="44">
+                <Picker
+                    Title="Marque"
+                    ItemsSource="{Binding MarquesDisponibles}"
+                    SelectedItem="{Binding MarqueSelectionnee}"
+                    TextColor="#FFFFFF"
+                    TitleColor="#9CA3AF"
+                    FontSize="12"
+                    VerticalOptions="Center" />
+            </Border>
+        </Grid>
+
+        <!-- Ligne 2 : Filtres de rareté, barre de tri et bandeau hors ligne -->
         <VerticalStackLayout Grid.Row="2" Spacing="8" Margin="0,0,0,10">
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                 <HorizontalStackLayout Spacing="8">
-                    <!-- CommandParameter envoie la rareté choisie ("TOUTES", "COMMUNE", etc.) à FiltrerParRareteCommand -->
+                    <!-- Puce TOUTES -->
                     <Button
                         Text="TOUTES"
                         Command="{Binding FiltrerParRareteCommand}"
@@ -70,10 +82,18 @@
                         CornerRadius="8"
                         FontSize="11"
                         FontAttributes="Bold"
-                        BackgroundColor="#221215"
-                        TextColor="#FFFFFF"
-                        BorderColor="#E63946"
-                        BorderWidth="1" />
+                        BackgroundColor="#180E12"
+                        TextColor="#D1D5DB"
+                        BorderColor="#374151"
+                        BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding RareteSelectionnee}" Value="TOUTES">
+                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                <Setter Property="TextColor" Value="#FFFFFF" />
+                                <Setter Property="BorderColor" Value="#E63946" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
 
                     <!-- Puce COMMUNE -->
                     <Button
@@ -88,7 +108,15 @@
                         BackgroundColor="#1E2024"
                         TextColor="#9CA3AF"
                         BorderColor="#374151"
-                        BorderWidth="1" />
+                        BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding RareteSelectionnee}" Value="COMMUNE">
+                                <Setter Property="BackgroundColor" Value="#475569" />
+                                <Setter Property="TextColor" Value="#FFFFFF" />
+                                <Setter Property="BorderColor" Value="#CBD5E1" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
 
                     <!-- Puce RARE -->
                     <Button
@@ -103,7 +131,14 @@
                         BackgroundColor="#0E2338"
                         TextColor="#38BDF8"
                         BorderColor="#0284C7"
-                        BorderWidth="1" />
+                        BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding RareteSelectionnee}" Value="RARE">
+                                <Setter Property="BackgroundColor" Value="#0284C7" />
+                                <Setter Property="TextColor" Value="#FFFFFF" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
 
                     <!-- Puce ÉPIQUE -->
                     <Button
@@ -118,7 +153,14 @@
                         BackgroundColor="#251433"
                         TextColor="#A855F7"
                         BorderColor="#9333EA"
-                        BorderWidth="1" />
+                        BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding RareteSelectionnee}" Value="ÉPIQUE">
+                                <Setter Property="BackgroundColor" Value="#9333EA" />
+                                <Setter Property="TextColor" Value="#FFFFFF" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
 
                     <!-- Puce LÉGENDAIRE -->
                     <Button
@@ -133,11 +175,18 @@
                         BackgroundColor="#2A1E0D"
                         TextColor="#F59E0B"
                         BorderColor="#D97706"
-                        BorderWidth="1" />
+                        BorderWidth="1">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding RareteSelectionnee}" Value="LÉGENDAIRE">
+                                <Setter Property="BackgroundColor" Value="#D97706" />
+                                <Setter Property="TextColor" Value="#10080B" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
                 </HorizontalStackLayout>
             </ScrollView>
 
-            <!-- Barre de tri (ordre alphabétique, cours croissant/décroissant ou rareté) -->
+            <!-- Barre de tri officielle (EF013) -->
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                 <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
                     <Label Text="Trier par :" FontSize="11" FontAttributes="Bold" TextColor="#9CA3AF" VerticalOptions="Center" Margin="0,0,4,0" />
@@ -149,7 +198,7 @@
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <Button Text="🪙 Prix ↑" Command="{Binding TrierParCommand}" CommandParameter="PRIX_ASC" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
+                    <Button Text="💶 Cours ↑" Command="{Binding TrierParCommand}" CommandParameter="PRIX_ASC" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding CritereTri}" Value="PRIX_ASC">
                                 <Setter Property="BackgroundColor" Value="#E63946" />
@@ -157,7 +206,7 @@
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <Button Text="🪙 Prix ↓" Command="{Binding TrierParCommand}" CommandParameter="PRIX_DESC" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
+                    <Button Text="💶 Cours ↓" Command="{Binding TrierParCommand}" CommandParameter="PRIX_DESC" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#1A0E12" TextColor="#E5E7EB" BorderColor="#374151" BorderWidth="1">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding CritereTri}" Value="PRIX_DESC">
                                 <Setter Property="BackgroundColor" Value="#E63946" />
@@ -176,16 +225,16 @@
                 </HorizontalStackLayout>
             </ScrollView>
 
-            <!-- Bandeau d'état hors ligne / erreur avec bouton de reprise -->
+            <!-- Bandeau d'erreur réseau ou mode cache hors ligne avec bouton Réessayer (ENF005, REC14) -->
             <Border IsVisible="{Binding AErreur}" Stroke="#EF4444" StrokeThickness="1" BackgroundColor="#2A1215" StrokeShape="RoundRectangle 8" Padding="10,6">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <Label Grid.Column="0" Text="{Binding MessageErreur, StringFormat='⚠️ Hors ligne : {0}'}" TextColor="#FCA5A5" FontSize="11" VerticalOptions="Center" />
-                    <Button Grid.Column="1" Text="Réessayer" Command="{Binding ChargerCatalogueCommand}" BackgroundColor="#E63946" TextColor="#FFFFFF" FontSize="10" FontAttributes="Bold" HeightRequest="28" Padding="10,0" CornerRadius="6" />
+                    <Label Grid.Column="0" Text="{Binding MessageErreur, StringFormat='⚠️ Données non rafraîchies : {0}'}" TextColor="#FCA5A5" FontSize="11" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Réessayer" Command="{Binding ChargerCatalogueCommand}" BackgroundColor="#E63946" TextColor="#FFFFFF" FontSize="10" FontAttributes="Bold" HeightRequest="30" Padding="12,0" CornerRadius="6" VerticalOptions="Center" />
                 </Grid>
             </Border>
         </VerticalStackLayout>
 
-        <!-- RefreshView permet de recharger la liste en tirant l'écran vers le bas -->
+        <!-- Ligne 3 : Grille des cartes automobiles (EF010) -->
         <RefreshView
             Grid.Row="3"
             IsRefreshing="{Binding EstEnActualisation}"
@@ -193,7 +242,6 @@
             RefreshColor="#E63946">
 
             <Grid>
-                <!-- Roue de chargement affichée pendant que l'API répond -->
                 <ActivityIndicator
                     Color="#E63946"
                     IsRunning="{Binding EstOccupe}"
@@ -203,7 +251,6 @@
                     WidthRequest="48"
                     HeightRequest="48" />
 
-                <!-- CollectionView affiche la liste des voitures envoyée par le ViewModel -->
                 <CollectionView
                     ItemsSource="{Binding Cartes}"
                     SelectionMode="Single"
@@ -211,7 +258,6 @@
                     SelectionChangedCommand="{Binding SelectionnerCarteCommand}"
                     IsVisible="{Binding EstDisponible}">
 
-                    <!-- GridItemsLayout avec Span="2" permet d'afficher les cartes sur 2 colonnes -->
                     <CollectionView.ItemsLayout>
                         <GridItemsLayout
                             Orientation="Vertical"
@@ -220,7 +266,6 @@
                             VerticalItemSpacing="12" />
                     </CollectionView.ItemsLayout>
 
-                    <!-- DataTemplate définit le visuel d'une carte dans la grille -->
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="modeles:Carte">
                             <Border
@@ -230,19 +275,18 @@
                                 BackgroundColor="#1E293B"
                                 Padding="0">
 
-                                <!-- DataTrigger permet de changer automatiquement la couleur de la carte selon sa rareté -->
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding Rarete}" Value="LÉGENDAIRE">
                                         <Setter Property="Stroke" Value="#F59E0B" />
-                                        <Setter Property="BackgroundColor" Value="#78350F" />
+                                        <Setter Property="BackgroundColor" Value="#451A03" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Rarete}" Value="ÉPIQUE">
                                         <Setter Property="Stroke" Value="#EC4899" />
-                                        <Setter Property="BackgroundColor" Value="#701A75" />
+                                        <Setter Property="BackgroundColor" Value="#4A044E" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Rarete}" Value="RARE">
                                         <Setter Property="Stroke" Value="#0284C7" />
-                                        <Setter Property="BackgroundColor" Value="#0C4A6E" />
+                                        <Setter Property="BackgroundColor" Value="#082F49" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Rarete}" Value="COMMUNE">
                                         <Setter Property="Stroke" Value="#64748B" />
@@ -250,24 +294,20 @@
                                     </DataTrigger>
                                 </Border.Triggers>
 
-                                <!-- TapGestureRecognizer rend la carte cliquable et envoie la voiture cliquée (Binding .) à la commande du ViewModel -->
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CatalogueVueModele}}, Path=SelectionnerCarteCommand}"
                                         CommandParameter="{Binding .}" />
                                 </Border.GestureRecognizers>
 
-                                <!-- Grille interne de la carte : 155px de hauteur pour la photo en haut, et Auto en bas pour le texte -->
-                                <Grid RowDefinitions="155,Auto">
-                                    <!-- Partie haute : photo de la voiture avec les badges par-dessus -->
-                                    <!-- RoundRectangle 17,17,0,0 : arrondit uniquement les 2 coins du haut de la photo -->
+                                <Grid RowDefinitions="145,Auto">
+                                    <!-- Visuel, badge de rareté et année -->
                                     <Grid Grid.Row="0">
                                         <Border
                                             StrokeThickness="0"
                                             StrokeShape="RoundRectangle 17,17,0,0"
                                             Padding="0"
                                             BackgroundColor="#201518">
-                                            <!-- Aspect="AspectFill" : remplit tout l'espace de 155px sans écraser l'image -->
                                             <Image
                                                 Source="{Binding ImageUrl}"
                                                 Aspect="AspectFill"
@@ -275,7 +315,6 @@
                                                 VerticalOptions="Fill" />
                                         </Border>
 
-                                        <!-- Badge de rareté (HorizontalOptions="Start" et VerticalOptions="Start" le placent en haut à gauche) -->
                                         <Border
                                             StrokeThickness="0"
                                             BackgroundColor="#64748B"
@@ -296,13 +335,12 @@
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Label
-                                                Text="{Binding BadgeRareteCourt}"
-                                                FontSize="10"
+                                                Text="{Binding Rarete}"
+                                                FontSize="9"
                                                 FontAttributes="Bold"
                                                 TextColor="#10080B" />
                                         </Border>
 
-                                        <!-- Badge Année (HorizontalOptions="End" et VerticalOptions="Start" le placent en haut à droite) -->
                                         <Border
                                             StrokeThickness="0"
                                             BackgroundColor="#B310080B"
@@ -319,9 +357,8 @@
                                         </Border>
                                     </Grid>
 
-                                    <!-- Partie basse : marque, puissance, modèle et prix (LineBreakMode="TailTruncation" coupe avec "..." si le nom dépasse) -->
+                                    <!-- Marque, Modèle, Variante, Cours officiel exact, Variation récente et Tirage/Offres (EF010, RM001) -->
                                     <VerticalStackLayout Grid.Row="1" Padding="10,7,10,9" Spacing="2">
-                                        <!-- Marque et Modèle répartis proprement -->
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                                             <Label
                                                 Grid.Column="0"
@@ -332,9 +369,8 @@
                                                 LineBreakMode="TailTruncation" />
                                             <Label
                                                 Grid.Column="1"
-                                                Text="{Binding PuissanceFormatee}"
-                                                FontSize="10"
-                                                FontAttributes="Bold"
+                                                Text="{Binding InfoOffresOuCirculationFormatee}"
+                                                FontSize="9"
                                                 TextColor="#9CA3AF"
                                                 VerticalOptions="Center" />
                                         </Grid>
@@ -342,37 +378,48 @@
                                         <Label
                                             Text="{Binding Modele}"
                                             FontSize="11"
-                                            TextColor="#D1D5DB"
+                                            FontAttributes="Bold"
+                                            TextColor="#E5E7EB"
                                             LineBreakMode="TailTruncation" />
 
-                                        <!-- Prix réel en Euros (€) et Valeur en Jetons en dessous -->
-                                        <VerticalStackLayout Spacing="1" Margin="0,3,0,0">
-                                            <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                                                <Label Text="💶" FontSize="10" VerticalOptions="Center" />
-                                                <Label
-                                                    Text="{Binding PrixReelFormate}"
-                                                    FontSize="11"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#E5E7EB"
-                                                    VerticalOptions="Center" />
-                                            </HorizontalStackLayout>
-                                            <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                                                <Label Text="🪙" FontSize="10" VerticalOptions="Center" />
-                                                <Label
-                                                    Text="{Binding ValeurJetonsFormatee}"
-                                                    FontSize="11"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#FBBF24"
-                                                    VerticalOptions="Center" />
-                                            </HorizontalStackLayout>
-                                        </VerticalStackLayout>
+                                        <Label
+                                            Text="{Binding SousTitreCarte}"
+                                            FontSize="10"
+                                            TextColor="#9CA3AF"
+                                            LineBreakMode="TailTruncation" />
+
+                                        <!-- Cours officiel exact + variation avec flèche et signe (UX003, RM001) -->
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,4,0,0">
+                                            <Label
+                                                Grid.Column="0"
+                                                Text="{Binding PrixReelFormate}"
+                                                FontSize="12"
+                                                FontAttributes="Bold"
+                                                TextColor="#FBBF24"
+                                                LineBreakMode="TailTruncation"
+                                                VerticalOptions="Center" />
+
+                                            <Label
+                                                Grid.Column="1"
+                                                Text="{Binding VariationCoursFormatee}"
+                                                FontSize="10"
+                                                FontAttributes="Bold"
+                                                TextColor="#2ECC71"
+                                                VerticalOptions="Center">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding EstVariationPositive}" Value="False">
+                                                        <Setter Property="TextColor" Value="#F87171" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </Grid>
                                     </VerticalStackLayout>
                                 </Grid>
                             </Border>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
 
-                    <!-- État vide si aucune carte ne correspond aux critères -->
+                    <!-- État vide lisible (UX002) -->
                     <CollectionView.EmptyView>
                         <VerticalStackLayout
                             Padding="32"
@@ -401,7 +448,7 @@
                                 TextColor="#FFFFFF"
                                 FontAttributes="Bold"
                                 CornerRadius="8"
-                                HeightRequest="40"
+                                HeightRequest="44"
                                 Margin="0,8,0,0" />
                         </VerticalStackLayout>
                     </CollectionView.EmptyView>
@@ -409,7 +456,7 @@
             </Grid>
         </RefreshView>
 
-        <!-- 5. Barre de pagination (14 voitures par page, affichée uniquement s'il y a au moins 2 pages) -->
+        <!-- Ligne 4 : Barre de pagination -->
         <Border
             Grid.Row="4"
             IsVisible="{Binding AfficherPagination}"
@@ -430,7 +477,7 @@
                     BorderColor="#3D1E25"
                     BorderWidth="1"
                     CornerRadius="8"
-                    HeightRequest="36"
+                    HeightRequest="38"
                     Padding="12,0"
                     FontSize="12"
                     FontAttributes="Bold" />
@@ -486,7 +533,7 @@
                     BackgroundColor="#E63946"
                     TextColor="#FFFFFF"
                     CornerRadius="8"
-                    HeightRequest="36"
+                    HeightRequest="38"
                     Padding="14,0"
                     FontSize="12"
                     FontAttributes="Bold" />

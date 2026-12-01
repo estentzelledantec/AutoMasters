@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Page du Marché permettant d'enchérir sur les voitures en vente ou de lancer une nouvelle enchère -->
-<!-- x:DataType="vm:MarcheVueModele" : relie cette vue à MarcheVueModele pour les Bindings -->
-<!-- BackgroundColor="#10080B" : couleur de fond de la page / Shell.NavBarIsVisible="False" : masque la barre du haut -->
+<!-- Vue XAML de la place de marché officielle : achat immédiat, réservations temporaires et gestion des offres (EF030 à EF034) -->
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
@@ -13,17 +11,13 @@
     Title="Marché"
     Shell.NavBarIsVisible="False">
 
-    <!-- RowDefinitions="Auto,Auto,*,Auto" : 4 lignes (0: En-tête, 1: Recherche et filtres, 2: Liste des enchères (*), 3: Pagination) -->
-    <!-- Margin="16,12,16,0" : marge extérieure (16px à gauche/droite, 12px en haut) -->
     <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16,12,16,0">
-        
-        <!-- En-tête de la page Marché avec le solde en jetons -->
-        <!-- ColumnDefinitions="*,Auto" : titre à gauche (*) et badges de solde à droite (Auto) -->
+
+        <!-- En-tête avec solde officiel GET /portfolio et indicateur temps réel SignalR -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                <!-- FontSize="24" : taille du titre / FontAttributes="Bold" : gras / TextColor="#FFFFFF" : blanc -->
                 <Label
-                    Text="MARCHÉ AUX ENCHÈRES"
+                    Text="PLACE DE MARCHÉ"
                     FontSize="22"
                     FontAttributes="Bold"
                     TextColor="#FFFFFF" />
@@ -33,10 +27,7 @@
                     TextColor="#9CA3AF" />
             </VerticalStackLayout>
 
-            <!-- HorizontalOptions="End" : aligne les badges à droite / VerticalOptions="Center" : centre verticalement -->
             <VerticalStackLayout Grid.Column="1" Spacing="4" HorizontalOptions="End" VerticalOptions="Center">
-                <!-- Badge Solde Portefeuille en Jetons -->
-                <!-- Stroke="#D97706" : bordure orange/dorée / StrokeThickness="1" : épaisseur 1px / StrokeShape="RoundRectangle 10" : coins arrondis -->
                 <Border
                     Stroke="#D97706"
                     StrokeThickness="1"
@@ -45,7 +36,7 @@
                     Padding="10,4"
                     HorizontalOptions="End">
                     <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                        <Label Text="💰" FontSize="11" VerticalOptions="Center" />
+                        <Label Text="💶" FontSize="11" VerticalOptions="Center" />
                         <Label
                             Text="{Binding SoldeCompletFormate}"
                             FontSize="11"
@@ -55,7 +46,6 @@
                     </HorizontalStackLayout>
                 </Border>
 
-                <!-- Badge '🟢 EN DIRECT' -->
                 <Border
                     Stroke="#10B981"
                     StrokeThickness="1"
@@ -63,83 +53,91 @@
                     StrokeShape="RoundRectangle 12"
                     Padding="10,3"
                     HorizontalOptions="End">
-                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                        <Label Text="🟢" FontSize="10" VerticalOptions="Center" />
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding EstEnDirect}" Value="False">
+                            <Setter Property="Stroke" Value="#F59E0B" />
+                            <Setter Property="BackgroundColor" Value="#2A1E0D" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
+                        <Label Text="●" FontSize="10" TextColor="#10B981" VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding EstEnDirect}" Value="False">
+                                    <Setter Property="TextColor" Value="#F59E0B" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
                         <Label
-                            Text="EN DIRECT"
+                            Text="{Binding LibelleFluxDirect}"
                             FontSize="10"
                             FontAttributes="Bold"
                             TextColor="#10B981"
-                            VerticalOptions="Center" />
+                            VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding EstEnDirect}" Value="False">
+                                    <Setter Property="TextColor" Value="#F59E0B" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
                     </HorizontalStackLayout>
                 </Border>
             </VerticalStackLayout>
         </Grid>
 
-        <!-- Barre de recherche & Filtres de Rareté -->
-        <VerticalStackLayout Grid.Row="1" Spacing="10" Margin="0,0,0,12">
-            <!-- Champ de recherche textuelle -->
-            <Border
-                Stroke="#331A20"
-                StrokeThickness="1"
-                BackgroundColor="#1E1014"
-                StrokeShape="RoundRectangle 10"
-                Padding="12,0">
-                <SearchBar
-                    Placeholder="Rechercher marque ou modèle..."
-                    PlaceholderColor="#888888"
-                    TextColor="#FFFFFF"
-                    BackgroundColor="Transparent"
-                    CancelButtonColor="#E63946"
-                    Text="{Binding TexteRecherche}" />
-            </Border>
+        <!-- Recherche, filtres de rareté et message retour d'opération -->
+        <VerticalStackLayout Grid.Row="1" Spacing="8" Margin="0,0,0,10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Border
+                    Grid.Column="0"
+                    Stroke="#331A20"
+                    StrokeThickness="1"
+                    BackgroundColor="#1E1014"
+                    StrokeShape="RoundRectangle 10"
+                    Padding="8,0">
+                    <SearchBar
+                        Placeholder="Rechercher marque, modèle ou variante..."
+                        PlaceholderColor="#888888"
+                        TextColor="#FFFFFF"
+                        BackgroundColor="Transparent"
+                        CancelButtonColor="#E63946"
+                        HeightRequest="42"
+                        Text="{Binding TexteRecherche}" />
+                </Border>
 
-            <!-- Chips de filtrage par Rareté (avec DataTrigger pour mettre en évidence le filtre actif) -->
+                <Button
+                    Grid.Column="1"
+                    IsVisible="{Binding AFiltreCarteSpecifique}"
+                    Text="Tout voir"
+                    Command="{Binding EffacerFiltreCarteCommand}"
+                    BackgroundColor="#241317"
+                    BorderColor="#E63946"
+                    BorderWidth="1"
+                    TextColor="#FFFFFF"
+                    FontSize="11"
+                    FontAttributes="Bold"
+                    CornerRadius="8"
+                    HeightRequest="42"
+                    Padding="10,0" />
+            </Grid>
+
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                 <HorizontalStackLayout Spacing="8">
-                    <Button
-                        Text="TOUTES"
-                        FontSize="11"
-                        FontAttributes="Bold"
-                        HeightRequest="32"
-                        CornerRadius="16"
-                        BackgroundColor="#221215"
-                        TextColor="#FFFFFF"
-                        Command="{Binding DefinirFiltreRareteCommand}"
-                        CommandParameter="TOUTES">
+                    <Button Text="TOUTES" FontSize="11" FontAttributes="Bold" HeightRequest="34" CornerRadius="16" BackgroundColor="#221215" TextColor="#FFFFFF" Command="{Binding DefinirFiltreRareteCommand}" CommandParameter="TOUTES">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding FiltreRarete}" Value="TOUTES">
                                 <Setter Property="BackgroundColor" Value="#E63946" />
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <Button
-                        Text="COMMUNE"
-                        FontSize="11"
-                        FontAttributes="Bold"
-                        HeightRequest="32"
-                        CornerRadius="16"
-                        BackgroundColor="#221215"
-                        TextColor="#9CA3AF"
-                        Command="{Binding DefinirFiltreRareteCommand}"
-                        CommandParameter="COMMUNE">
+                    <Button Text="COMMUNE" FontSize="11" FontAttributes="Bold" HeightRequest="34" CornerRadius="16" BackgroundColor="#221215" TextColor="#9CA3AF" Command="{Binding DefinirFiltreRareteCommand}" CommandParameter="COMMUNE">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding FiltreRarete}" Value="COMMUNE">
-                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                <Setter Property="BackgroundColor" Value="#475569" />
                                 <Setter Property="TextColor" Value="#FFFFFF" />
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <Button
-                        Text="RARE"
-                        FontSize="11"
-                        FontAttributes="Bold"
-                        HeightRequest="32"
-                        CornerRadius="16"
-                        BackgroundColor="#221215"
-                        TextColor="#38BDF8"
-                        Command="{Binding DefinirFiltreRareteCommand}"
-                        CommandParameter="RARE">
+                    <Button Text="RARE" FontSize="11" FontAttributes="Bold" HeightRequest="34" CornerRadius="16" BackgroundColor="#221215" TextColor="#38BDF8" Command="{Binding DefinirFiltreRareteCommand}" CommandParameter="RARE">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding FiltreRarete}" Value="RARE">
                                 <Setter Property="BackgroundColor" Value="#0284C7" />
@@ -147,16 +145,7 @@
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <Button
-                        Text="ÉPIQUE"
-                        FontSize="11"
-                        FontAttributes="Bold"
-                        HeightRequest="32"
-                        CornerRadius="16"
-                        BackgroundColor="#221215"
-                        TextColor="#A855F7"
-                        Command="{Binding DefinirFiltreRareteCommand}"
-                        CommandParameter="ÉPIQUE">
+                    <Button Text="ÉPIQUE" FontSize="11" FontAttributes="Bold" HeightRequest="34" CornerRadius="16" BackgroundColor="#221215" TextColor="#A855F7" Command="{Binding DefinirFiltreRareteCommand}" CommandParameter="ÉPIQUE">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding FiltreRarete}" Value="ÉPIQUE">
                                 <Setter Property="BackgroundColor" Value="#9333EA" />
@@ -164,28 +153,34 @@
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <Button
-                        Text="★ LÉGENDAIRE"
-                        FontSize="11"
-                        FontAttributes="Bold"
-                        HeightRequest="32"
-                        CornerRadius="16"
-                        BackgroundColor="#221215"
-                        TextColor="#F59E0B"
-                        Command="{Binding DefinirFiltreRareteCommand}"
-                        CommandParameter="LÉGENDAIRE">
+                    <Button Text="★ LÉGENDAIRE" FontSize="11" FontAttributes="Bold" HeightRequest="34" CornerRadius="16" BackgroundColor="#221215" TextColor="#F59E0B" Command="{Binding DefinirFiltreRareteCommand}" CommandParameter="LÉGENDAIRE">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding FiltreRarete}" Value="LÉGENDAIRE">
                                 <Setter Property="BackgroundColor" Value="#D97706" />
-                                <Setter Property="TextColor" Value="#FFFFFF" />
+                                <Setter Property="TextColor" Value="#10080B" />
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
                 </HorizontalStackLayout>
             </ScrollView>
+
+            <!-- Bandeau de retour d'action (reçu ou message métier) -->
+            <Border
+                IsVisible="{Binding AUnMessage}"
+                Stroke="#331A20"
+                StrokeThickness="1"
+                BackgroundColor="#1B1014"
+                StrokeShape="RoundRectangle 8"
+                Padding="10,6">
+                <Label
+                    Text="{Binding Message}"
+                    FontSize="12"
+                    TextColor="#E5E7EB"
+                    LineBreakMode="WordWrap" />
+            </Border>
         </VerticalStackLayout>
 
-        <!-- Liste des Enchères & Bouton Flottant + (Grid superposée) -->
+        <!-- Liste des offres de vente & Bouton flottant (+) -->
         <Grid Grid.Row="2">
             <RefreshView
                 IsRefreshing="{Binding EstOccupe}"
@@ -196,17 +191,17 @@
                     SelectionMode="None">
                     <CollectionView.EmptyView>
                         <VerticalStackLayout Spacing="12" HorizontalOptions="Center" VerticalOptions="Center" Padding="32">
-                            <Label Text="🔨" FontSize="48" HorizontalOptions="Center" />
+                            <Label Text="🏷️" FontSize="48" HorizontalOptions="Center" />
                             <Label
-                                Text="Aucune enchère en cours"
+                                Text="Aucune offre active sur le marché"
                                 FontSize="18"
                                 FontAttributes="Bold"
                                 TextColor="#FFFFFF"
                                 HorizontalOptions="Center" />
                             <Label
-                                Text="Soyez le premier à mettre un véhicule aux enchères avec le bouton + !"
+                                Text="Publiez une offre de vente depuis votre portefeuille à l'aide du bouton +."
                                 FontSize="13"
-                                TextColor="#888888"
+                                TextColor="#9CA3AF"
                                 HorizontalTextAlignment="Center" />
                         </VerticalStackLayout>
                     </CollectionView.EmptyView>
@@ -225,55 +220,52 @@
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MarcheVueModele}}, Path=VoirDetailsCarteCommand}"
                                         CommandParameter="{Binding .}" />
                                 </Border.GestureRecognizers>
+
                                 <VerticalStackLayout Spacing="10">
-                                    
-                                    <!-- Bandeau du compte à rebours en direct de l'enchère -->
-                                    <!-- Par défaut en bleu/ambre, et passe automatiquement en rouge vif (#EF4444) via DataTrigger dans les 30 dernières secondes -->
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <!-- Statut de l'offre (avec icône et texte - UX003) et Vendeur -->
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                         <Border
                                             Grid.Column="0"
-                                            Stroke="#3B82F6"
+                                            Stroke="#10B981"
                                             StrokeThickness="1"
-                                            BackgroundColor="#111C2D"
+                                            BackgroundColor="#11221C"
                                             StrokeShape="RoundRectangle 8"
-                                            Padding="10,4"
-                                            HorizontalOptions="Start">
+                                            Padding="10,4">
                                             <Border.Triggers>
-                                                <DataTrigger TargetType="Border" Binding="{Binding EstDansDernieres30Secondes}" Value="True">
-                                                    <Setter Property="Stroke" Value="#EF4444" />
-                                                    <Setter Property="BackgroundColor" Value="#2D1215" />
+                                                <DataTrigger TargetType="Border" Binding="{Binding EstReserveeActivement}" Value="True">
+                                                    <Setter Property="Stroke" Value="#F59E0B" />
+                                                    <Setter Property="BackgroundColor" Value="#2A1E0D" />
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Label
-                                                Text="{Binding TempsRestantEnchereFormate}"
-                                                FontSize="11"
+                                                Text="{Binding StatutLibelle}"
+                                                FontSize="10"
                                                 FontAttributes="Bold"
-                                                TextColor="#60A5FA">
+                                                TextColor="#10B981">
                                                 <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding EstDansDernieres30Secondes}" Value="True">
-                                                        <Setter Property="TextColor" Value="#FCA5A5" />
+                                                    <DataTrigger TargetType="Label" Binding="{Binding EstReserveeActivement}" Value="True">
+                                                        <Setter Property="TextColor" Value="#F59E0B" />
                                                     </DataTrigger>
                                                 </Label.Triggers>
                                             </Label>
                                         </Border>
 
-                                        <!-- Nom du vendeur à droite -->
                                         <Label
                                             Grid.Column="1"
-                                            Text="{Binding Vendeur, StringFormat='Vendeur : {0}'}"
+                                            Text="{Binding VendeurFormate, StringFormat='Vendeur : {0}'}"
                                             FontSize="11"
                                             TextColor="#9CA3AF"
+                                            HorizontalTextAlignment="End"
                                             VerticalOptions="Center" />
                                     </Grid>
 
-                                    <!-- Miniature photo & Infos de la voiture -->
+                                    <!-- Visuel et détails de l'offre -->
                                     <Grid ColumnDefinitions="84,*" ColumnSpacing="12">
-                                        <!-- Miniature véhicule -->
                                         <Border
                                             Grid.Column="0"
                                             StrokeThickness="0"
                                             StrokeShape="RoundRectangle 8"
-                                            HeightRequest="66"
+                                            HeightRequest="68"
                                             WidthRequest="84"
                                             BackgroundColor="#242426">
                                             <Image
@@ -281,17 +273,16 @@
                                                 Aspect="AspectFill" />
                                         </Border>
 
-                                        <!-- Marque, Modèle, Rareté, Mise actuelle & Meilleur enchérisseur -->
                                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <Label
                                                     Grid.Column="0"
-                                                    Text="{Binding Carte.Marque}"
-                                                    FontSize="16"
+                                                    Text="{Binding Carte.NomComplet}"
+                                                    FontSize="15"
                                                     FontAttributes="Bold"
-                                                    TextColor="#FFFFFF" />
-                                                
-                                                <!-- Badge de rareté coloré via DataTrigger -->
+                                                    TextColor="#FFFFFF"
+                                                    LineBreakMode="TailTruncation" />
+
                                                 <Border
                                                     Grid.Column="1"
                                                     Stroke="#64748B"
@@ -315,61 +306,28 @@
                                                     </Border.Triggers>
                                                     <Label
                                                         Text="{Binding Carte.Rarete}"
-                                                        FontSize="10"
+                                                        FontSize="9"
                                                         FontAttributes="Bold"
-                                                        TextColor="#9CA3AF">
-                                                        <Label.Triggers>
-                                                            <DataTrigger TargetType="Label" Binding="{Binding Carte.Rarete}" Value="LÉGENDAIRE">
-                                                                <Setter Property="TextColor" Value="#F59E0B" />
-                                                            </DataTrigger>
-                                                            <DataTrigger TargetType="Label" Binding="{Binding Carte.Rarete}" Value="ÉPIQUE">
-                                                                <Setter Property="TextColor" Value="#EC4899" />
-                                                            </DataTrigger>
-                                                            <DataTrigger TargetType="Label" Binding="{Binding Carte.Rarete}" Value="RARE">
-                                                                <Setter Property="TextColor" Value="#0284C7" />
-                                                            </DataTrigger>
-                                                        </Label.Triggers>
-                                                    </Label>
+                                                        TextColor="#FFFFFF" />
                                                 </Border>
                                             </Grid>
 
-                                            <!-- Modèle et Année -->
                                             <Label
-                                                FontSize="13"
-                                                TextColor="#9CA3AF">
-                                                <Label.Text>
-                                                    <MultiBinding StringFormat="{}{0} · {1}">
-                                                        <Binding Path="Carte.Modele" />
-                                                        <Binding Path="Carte.Annee" />
-                                                    </MultiBinding>
-                                                </Label.Text>
-                                            </Label>
-
-                                            <!-- Montant actuel en Jetons et équivalent en Euros -->
-                                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                                <Label
-                                                    Text="{Binding LibelleMontantActuel}"
-                                                    FontSize="12"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#FBBF24" />
-                                                <Label
-                                                    Text="{Binding PrixReelFormate, StringFormat='({0})'}"
-                                                    FontSize="11"
-                                                    TextColor="#D1D5DB" />
-                                            </HorizontalStackLayout>
-
-                                            <!-- Nom du meilleur enchérisseur en direct -->
-                                            <Label
-                                                Text="{Binding InfoMeilleurEncherisseurFormatee}"
-                                                FontSize="11"
+                                                Text="{Binding PrixReelFormate, StringFormat='Prix demandé : {0}'}"
+                                                FontSize="14"
                                                 FontAttributes="Bold"
-                                                TextColor="#9CA3AF">
-                                                <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding AUneMise}" Value="True">
-                                                        <Setter Property="TextColor" Value="#10B981" />
-                                                    </DataTrigger>
-                                                </Label.Triggers>
-                                            </Label>
+                                                TextColor="#FBBF24" />
+
+                                            <Label
+                                                Text="{Binding Carte.PrixReelFormate, StringFormat='Cours officiel de référence : {0}'}"
+                                                FontSize="11"
+                                                TextColor="#9CA3AF" />
+
+                                            <Label
+                                                Text="{Binding InfoStatutOffreFormatee}"
+                                                FontSize="11"
+                                                TextColor="#D1D5DB"
+                                                LineBreakMode="WordWrap" />
 
                                             <Label
                                                 IsVisible="{Binding EstReservee}"
@@ -380,7 +338,7 @@
                                         </VerticalStackLayout>
                                     </Grid>
 
-                                    <!-- Bandeau affiché si l'offre est réservée par un autre joueur -->
+                                    <!-- Bandeau si réservée par un autre membre -->
                                     <Border
                                         IsVisible="{Binding EstReserveeParAutre}"
                                         Stroke="#F59E0B"
@@ -390,7 +348,7 @@
                                         HeightRequest="38"
                                         Padding="10,0">
                                         <Label
-                                            Text="{Binding ExpirationReservationFormatee, StringFormat='🔒 Offre réservée · {0}'}"
+                                            Text="{Binding ExpirationReservationFormatee}"
                                             FontSize="11"
                                             FontAttributes="Bold"
                                             TextColor="#F59E0B"
@@ -398,77 +356,74 @@
                                             HorizontalOptions="Center" />
                                     </Border>
 
-                                    <!-- Bandeau affiché quand le joueur connecté détient déjà la meilleure mise -->
-                                    <Border
-                                        IsVisible="{Binding EstMeneeParMoi}"
-                                        Stroke="#10B981"
-                                        StrokeThickness="1"
-                                        BackgroundColor="#112920"
-                                        StrokeShape="RoundRectangle 8"
-                                        HeightRequest="40"
-                                        Padding="10,0">
-                                        <Label
-                                            Text="🏆 VOUS MENEZ L'ENCHÈRE — EN ATTENTE DE LA FIN DU COMPTEUR"
-                                            FontSize="11"
-                                            FontAttributes="Bold"
-                                            TextColor="#6EE7B7"
-                                            VerticalOptions="Center"
-                                            HorizontalOptions="Center" />
-                                    </Border>
-
-                                    <!-- Boutons Miser / Surenchérir et Réserver (visibles pour les autres joueurs qui ne mènent pas encore) -->
-                                    <!-- RelativeSource AncestorType permet au bouton situé dans la liste d'appeler la commande du ViewModel de la page -->
+                                    <!-- Boutons Acheter immédiatement et Réserver (cibles tactiles confortables >= 42px - UX005) -->
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding EstAchetableParMoi}">
                                         <Button
                                             Grid.Column="0"
-                                            Text="{Binding LibelleBoutonEncherir}"
+                                            Text="{Binding LibelleBoutonAcheter}"
                                             FontSize="12"
                                             FontAttributes="Bold"
                                             BackgroundColor="#10B981"
                                             TextColor="#FFFFFF"
-                                            HeightRequest="40"
+                                            HeightRequest="44"
                                             CornerRadius="8"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MarcheVueModele}}, Path=AcheterOffreCommand}"
                                             CommandParameter="{Binding .}" />
-                                        
-                                        <!-- Réserver n'est visible que s'il n'y a encore aucune mise -->
+
                                         <Button
                                             Grid.Column="1"
                                             IsVisible="{Binding PeutReserver}"
-                                            Text="RÉSERVER"
+                                            Text="🔒 RÉSERVER"
                                             FontSize="11"
                                             FontAttributes="Bold"
-                                            BackgroundColor="#2D1518"
-                                            BorderColor="#EF4444"
+                                            BackgroundColor="#24180B"
+                                            BorderColor="#F59E0B"
                                             BorderWidth="1"
-                                            TextColor="#EF4444"
-                                            HeightRequest="40"
+                                            TextColor="#FBBF24"
+                                            HeightRequest="44"
                                             Padding="12,0"
                                             CornerRadius="8"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MarcheVueModele}}, Path=ReserverOffreCommand}"
                                             CommandParameter="{Binding .}" />
                                     </Grid>
 
-                                    <!-- Indication lorsque l'annonce appartient au joueur connecté (le bouton Retirer disparaît dès qu'un joueur a misé) -->
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding EstMonOffre}">
+                                    <!-- Gestion vendeur : Modifier le prix ou Retirer l'offre (EF032) -->
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding EstMonOffre}">
                                         <Border
                                             Grid.Column="0"
                                             Stroke="#3B82F6"
                                             StrokeThickness="1"
                                             BackgroundColor="#111C2D"
                                             StrokeShape="RoundRectangle 8"
-                                            HeightRequest="40"
-                                            Padding="12,0">
+                                            HeightRequest="42"
+                                            Padding="10,0">
                                             <Label
-                                                Text="🏷 VOTRE VOITURE AUX ENCHÈRES"
+                                                Text="🏷 VOTRE OFFRE"
                                                 FontSize="11"
                                                 FontAttributes="Bold"
                                                 TextColor="#60A5FA"
                                                 VerticalOptions="Center"
                                                 HorizontalOptions="Center" />
                                         </Border>
+
                                         <Button
                                             Grid.Column="1"
+                                            IsVisible="{Binding PeutEtreRetireeParVendeur}"
+                                            Text="✏️ PRIX"
+                                            FontSize="11"
+                                            FontAttributes="Bold"
+                                            BackgroundColor="#1E293B"
+                                            BorderColor="#60A5FA"
+                                            BorderWidth="1"
+                                            TextColor="#93C5FD"
+                                            HeightRequest="42"
+                                            Padding="12,0"
+                                            CornerRadius="8"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MarcheVueModele}}, Path=ModifierPrixOffreCommand}"
+                                            CommandParameter="{Binding .}" />
+
+                                        <Button
+                                            Grid.Column="2"
                                             IsVisible="{Binding PeutEtreRetireeParVendeur}"
                                             Text="✕ RETIRER"
                                             FontSize="11"
@@ -477,13 +432,12 @@
                                             BorderColor="#EF4444"
                                             BorderWidth="1"
                                             TextColor="#EF4444"
-                                            HeightRequest="40"
-                                            Padding="14,0"
+                                            HeightRequest="42"
+                                            Padding="12,0"
                                             CornerRadius="8"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MarcheVueModele}}, Path=RetirerOffreCommand}"
                                             CommandParameter="{Binding .}" />
                                     </Grid>
-
                                 </VerticalStackLayout>
                             </Border>
                         </DataTemplate>
@@ -491,7 +445,7 @@
                 </CollectionView>
             </RefreshView>
 
-            <!-- Bouton flottant (+) pour mettre une voiture aux enchères -->
+            <!-- Bouton flottant (+) pour publier une offre -->
             <Button
                 Text="+"
                 FontSize="28"
@@ -507,7 +461,7 @@
                 Command="{Binding OuvrirCreationOffreCommand}" />
         </Grid>
 
-        <!-- Barre de pagination (14 offres par page, affichée uniquement s'il y a au moins 2 pages) -->
+        <!-- Barre de pagination -->
         <Border
             Grid.Row="3"
             IsVisible="{Binding AfficherPagination}"
@@ -528,53 +482,28 @@
                     BorderColor="#3D1E25"
                     BorderWidth="1"
                     CornerRadius="8"
-                    HeightRequest="36"
+                    HeightRequest="38"
                     Padding="12,0"
                     FontSize="12"
                     FontAttributes="Bold" />
 
-                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" HorizontalOptions="Center" Spacing="2">
-                    <HorizontalStackLayout Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
-                        <Label
-                            Text="Page"
-                            FontSize="12"
-                            FontAttributes="Bold"
-                            TextColor="#D1D5DB"
-                            VerticalOptions="Center" />
-                        <Border
-                            Stroke="#E63946"
-                            StrokeThickness="1"
-                            BackgroundColor="#241317"
-                            StrokeShape="RoundRectangle 6"
-                            Padding="4,0"
-                            HeightRequest="28"
-                            WidthRequest="46"
-                            VerticalOptions="Center">
-                            <Entry
-                                Text="{Binding SaisiePage}"
-                                Keyboard="Numeric"
-                                ReturnCommand="{Binding AllerAPageCommand}"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                TextColor="#FFFFFF"
-                                BackgroundColor="Transparent"
-                                HorizontalTextAlignment="Center"
-                                VerticalTextAlignment="Center"
-                                Margin="0,-4" />
-                        </Border>
-                        <Label
-                            Text="{Binding NombreTotalPages, StringFormat='/ {0}'}"
+                <HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Label Text="Page" FontSize="12" FontAttributes="Bold" TextColor="#D1D5DB" VerticalOptions="Center" />
+                    <Border Stroke="#E63946" StrokeThickness="1" BackgroundColor="#241317" StrokeShape="RoundRectangle 6" Padding="4,0" HeightRequest="28" WidthRequest="46" VerticalOptions="Center">
+                        <Entry
+                            Text="{Binding SaisiePage}"
+                            Keyboard="Numeric"
+                            ReturnCommand="{Binding AllerAPageCommand}"
                             FontSize="12"
                             FontAttributes="Bold"
                             TextColor="#FFFFFF"
-                            VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <Label
-                        Text="14 voitures par page"
-                        FontSize="10"
-                        TextColor="#9CA3AF"
-                        HorizontalTextAlignment="Center" />
-                </VerticalStackLayout>
+                            BackgroundColor="Transparent"
+                            HorizontalTextAlignment="Center"
+                            VerticalTextAlignment="Center"
+                            Margin="0,-4" />
+                    </Border>
+                    <Label Text="{Binding NombreTotalPages, StringFormat='/ {0}'}" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF" VerticalOptions="Center" />
+                </HorizontalStackLayout>
 
                 <Button
                     Grid.Column="2"
@@ -584,7 +513,7 @@
                     BackgroundColor="#E63946"
                     TextColor="#FFFFFF"
                     CornerRadius="8"
-                    HeightRequest="36"
+                    HeightRequest="38"
                     Padding="14,0"
                     FontSize="12"
                     FontAttributes="Bold" />

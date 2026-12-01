@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente un ordre automatique d'achat ou de vente déclenché par un seuil de prix
+/// Classe qui représente un ordre conditionnel surveillé et exécuté côté serveur (GET / POST / PATCH / DELETE /conditional-orders)
 /// </summary>
 public class OrdreConditionnel
 {
@@ -18,10 +18,13 @@ public class OrdreConditionnel
     private string? identifiantExemplaire;
     private Carte? carte;
     private decimal seuilPrix;
+    private string devise = "EUR";
     private int quantite = 1;
     private string statut = "active";
-    private DateTime dateCreation = DateTime.Now;
-    private DateTime? dateExpiration;
+    private DateTimeOffset dateCreation = DateTimeOffset.UtcNow;
+    private DateTimeOffset? dateExpiration;
+    private DateTimeOffset? dateExecution;
+    private string? identifiantTransaction;
     private string resultatExecution = "";
 
     #endregion
@@ -36,28 +39,31 @@ public class OrdreConditionnel
         string identifiant,
         string utilisateur,
         string typeOrdre,
-        Carte carte,
-        decimal seuilPrixEuros,
+        Carte? carte,
+        decimal seuilPrix,
         string? identifiantExemplaire = null,
-        string statut = "active")
+        string statut = "active",
+        int quantite = 1,
+        DateTimeOffset? dateExpiration = null)
     {
-        this.identifiant = identifiant;
-        this.utilisateur = utilisateur;
-        this.typeOrdre = typeOrdre;
+        this.identifiant = identifiant ?? "";
+        this.utilisateur = utilisateur ?? "";
+        this.typeOrdre = string.IsNullOrWhiteSpace(typeOrdre) ? "buy" : typeOrdre;
         this.carte = carte;
         this.identifiantCarte = carte?.Identifiant ?? "";
-        this.seuilPrix = seuilPrixEuros;
+        this.devise = carte?.DeviseCours ?? "EUR";
+        this.seuilPrix = seuilPrix;
         this.identifiantExemplaire = identifiantExemplaire;
-        this.statut = statut;
-        this.dateCreation = DateTime.Now;
-        this.dateExpiration = DateTime.Now.AddDays(7);
+        this.statut = string.IsNullOrWhiteSpace(statut) ? "active" : statut;
+        this.quantite = quantite <= 0 ? 1 : quantite;
+        this.dateCreation = DateTimeOffset.UtcNow;
+        this.dateExpiration = dateExpiration ?? DateTimeOffset.UtcNow.AddDays(7);
     }
 
     #endregion
 
     #region Getter/Setter
 
-    // [JsonProperty] relie chaque champ JSON de l'API (/conditional-orders) aux propriétés C#
     [JsonProperty("id")]
     public string Identifiant
     {
@@ -65,11 +71,21 @@ public class OrdreConditionnel
         set => identifiant = value ?? "";
     }
 
-    [JsonProperty("user")]
+    [JsonProperty("username")]
     public string Utilisateur
     {
         get => utilisateur;
         set => utilisateur = value ?? "";
+    }
+
+    [JsonProperty("user")]
+    private string? UtilisateurAlternatif
+    {
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(utilisateur))
+                utilisateur = value;
+        }
     }
 
     [JsonProperty("type")]
@@ -82,7 +98,7 @@ public class OrdreConditionnel
     [JsonProperty("cardId")]
     public string IdentifiantCarte
     {
-        get => identifiantCarte;
+        get => string.IsNullOrWhiteSpace(identifiantCarte) ? (carte?.Identifiant ?? "") : identifiantCarte;
         set => identifiantCarte = value ?? "";
     }
 
@@ -107,6 +123,13 @@ public class OrdreConditionnel
         set => seuilPrix = value;
     }
 
+    [JsonProperty("currency")]
+    public string Devise
+    {
+        get => devise;
+        set => devise = string.IsNullOrWhiteSpace(value) ? "EUR" : value;
+    }
+
     [JsonProperty("quantity")]
     public int Quantite
     {
@@ -122,17 +145,31 @@ public class OrdreConditionnel
     }
 
     [JsonProperty("createdAt")]
-    public DateTime DateCreation
+    public DateTimeOffset DateCreation
     {
         get => dateCreation;
         set => dateCreation = value;
     }
 
     [JsonProperty("expiresAt")]
-    public DateTime? DateExpiration
+    public DateTimeOffset? DateExpiration
     {
         get => dateExpiration;
         set => dateExpiration = value;
+    }
+
+    [JsonProperty("executedAt")]
+    public DateTimeOffset? DateExecution
+    {
+        get => dateExecution;
+        set => dateExecution = value;
+    }
+
+    [JsonProperty("transactionId")]
+    public string? IdentifiantTransaction
+    {
+        get => identifiantTransaction;
+        set => identifiantTransaction = value;
     }
 
     [JsonProperty("result")]
@@ -146,74 +183,78 @@ public class OrdreConditionnel
 
     #region Methodes
 
-    /// <summary>
-    /// Indique s'il s'agit d'un ordre d'achat automatique (cours inférieur ou égal au seuil)
-    /// </summary>
     public bool EstOrdreAchat => string.Equals(typeOrdre, "buy", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Indique si l'ordre est encore actif et peut être modifié ou annulé
+    /// RM007 et EF043 : un ordre n'est modifiable ou annulable que dans l'état actif autorisé par le serveur
     /// </summary>
-    public bool EstActif => string.Equals(statut, "active", StringComparison.OrdinalIgnoreCase);
+    public bool EstActif => string.Equals(statut, "active", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(statut, "pending", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Libellé lisible du type d'ordre avec condition de déclenchement
-    /// </summary>
+    public string NomCarteAffichee => Carte != null && !string.IsNullOrWhiteSpace(Carte.Marque)
+        ? Carte.NomComplet
+        : $"Carte #{IdentifiantCarte}";
+
     public string TypeLibelle => EstOrdreAchat
-        ? "🛒 ACHAT AUTO (Cours ≤ Seuil)"
-        : "🏷 VENTE AUTO (Cours ≥ Seuil)";
+        ? $"🛒 ACHAT AUTO (Cours ≤ Seuil · Qté {Quantite})"
+        : $"🏷 VENTE AUTO (Cours ≥ Seuil · Qté {Quantite})";
+
+    public string SeuilCompletFormate => $"Seuil déclencheur : {Carte.FormaterMontant(SeuilPrix, Devise)}";
 
     /// <summary>
-    /// Seuil converti en Jetons (1 Jeton = 1 000 €)
-    /// </summary>
-    public decimal SeuilJetons => Math.Round(SeuilPrix / Carte.TauxConversionJeton, 2);
-
-    /// <summary>
-    /// Affichage formaté du seuil en Jetons et en Euros
-    /// </summary>
-    public string SeuilCompletFormate
-    {
-        get
-        {
-            var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
-            string euros = string.Format(cultureFr, "{0:N0} €", SeuilPrix);
-            return $"Seuil : {Carte.FormaterMontantJetons(SeuilJetons)} ({euros})";
-        }
-    }
-
-    /// <summary>
-    /// Statut traduit en français avec icône pour ne pas dépendre uniquement de la couleur
+    /// EF042 et UX003 : distingue clairement les états actif, en cours, exécuté, annulé, expiré et rejeté
     /// </summary>
     public string StatutLibelle
     {
         get
         {
             string s = (statut ?? "").Trim().ToLowerInvariant();
-            if (s == "active")
+            if (s == "active" || s == "pending")
                 return "⏳ ACTIF";
-            if (s == "executed")
+            if (s == "executing" || s == "processing")
+                return "⚙️ EN COURS";
+            if (s == "executed" || s == "filled" || s == "completed")
                 return "✅ EXÉCUTÉ";
-            if (s == "cancelled")
+            if (s == "cancelled" || s == "canceled")
                 return "✕ ANNULÉ";
             if (s == "expired")
                 return "⌛ EXPIRÉ";
-            if (s == "rejected")
+            if (s == "rejected" || s == "failed")
                 return "⚠️ REJETÉ";
-            return (statut ?? "").ToUpperInvariant();
+            return s.ToUpperInvariant();
         }
     }
 
     /// <summary>
-    /// Date de création et résultat éventuel formatés en heure locale
+    /// RM011 et EF042 : affiche la date en heure locale ainsi que le résultat ou l'identifiant de transaction serveur
     /// </summary>
     public string DateEtResultatFormate
     {
         get
         {
-            string baseDate = $"Créé le {dateCreation.ToLocalTime():dd/MM/yyyy à HH:mm}";
-            if (!string.IsNullOrWhiteSpace(resultatExecution))
-                return $"{baseDate} · {resultatExecution}";
-            return baseDate;
+            var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
+            string texteBase = $"Créé le {dateCreation.ToLocalTime().ToString("dd/MM/yyyy à HH:mm", cultureFr)}";
+
+            if (dateExecution.HasValue)
+            {
+                texteBase += $" · Exécuté le {dateExecution.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm", cultureFr)}";
+            }
+            else if (dateExpiration.HasValue)
+            {
+                texteBase += $" · Expire le {dateExpiration.Value.ToLocalTime().ToString("dd/MM/yyyy à HH:mm", cultureFr)}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(identifiantTransaction))
+            {
+                string idCourt = identifiantTransaction.Length > 8 ? identifiantTransaction.Substring(0, 8) : identifiantTransaction;
+                texteBase += $" · Transaction #{idCourt}";
+            }
+            else if (!string.IsNullOrWhiteSpace(resultatExecution))
+            {
+                texteBase += $" · {resultatExecution}";
+            }
+
+            return texteBase;
         }
     }
 

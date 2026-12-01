@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Page permettant de mettre en vente aux enchères une voiture de son garage sur le marché -->
-<!-- x:DataType="vm:CreationOffreVueModele" : relie la page à CreationOffreVueModele pour les Bindings -->
+<!-- Vue XAML de création d'une offre de vente sur le marché officiel via POST /offers (EF031, RM003) -->
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
@@ -9,51 +8,53 @@
     x:Class="AutoMasters.Vues.CreationOffrePage"
     x:DataType="vm:CreationOffreVueModele"
     BackgroundColor="#10080B"
-    Title="Vendre un véhicule"
+    Title="Publier une offre de vente"
     Shell.NavBarIsVisible="False">
 
     <ScrollView>
-        <!-- Padding="20,24" : marge intérieure de la page / Spacing="20" : espace vertical entre chaque section -->
         <VerticalStackLayout Padding="20,24" Spacing="20">
-            
+
             <!-- En-tête de la page -->
-            <!-- ColumnDefinitions="*,Auto" : la colonne 0 (*) prend toute la largeur disponible, la colonne 1 (Auto) s'adapte au bouton fermer -->
             <Grid ColumnDefinitions="*,Auto">
                 <VerticalStackLayout Grid.Column="0" Spacing="2">
                     <Label
-                        Text="LANCER UNE ENCHÈRE"
-                        FontSize="22"
+                        Text="PUBLIER UNE OFFRE DE VENTE"
+                        FontSize="21"
                         FontAttributes="Bold"
                         TextColor="#FFFFFF" />
                     <Label
-                        Text="Fixez votre mise de départ et la durée de l'enchère"
+                        Text="Proposez un exemplaire libre de votre portefeuille sur le marché officiel"
                         FontSize="13"
                         TextColor="#9CA3AF" />
                 </VerticalStackLayout>
-                <!-- Bouton X en haut à droite pour fermer la page et revenir en arrière -->
                 <Button
                     Grid.Column="1"
                     Text="✕"
                     FontSize="18"
                     TextColor="#FFFFFF"
                     BackgroundColor="#221215"
-                    CornerRadius="16"
-                    WidthRequest="36"
-                    HeightRequest="36"
+                    CornerRadius="18"
+                    WidthRequest="40"
+                    HeightRequest="40"
                     Padding="0"
                     Command="{Binding AnnulerCommand}" />
             </Grid>
 
-            <!-- Étape 1 : Sélection de la voiture dans le garage -->
+            <ActivityIndicator
+                Color="#E63946"
+                IsRunning="{Binding EstOccupe}"
+                IsVisible="{Binding EstOccupe}"
+                HorizontalOptions="Center" />
+
+            <!-- Étape 1 : Sélection d'un exemplaire possédé libre -->
             <VerticalStackLayout Spacing="8">
                 <Label
-                    Text="1. CHOISIR UN VÉHICULE DU GARAGE"
+                    Text="1. SÉLECTIONNER UN EXEMPLAIRE ÉLIGIBLE (GET /PORTFOLIO)"
                     FontSize="11"
                     FontAttributes="Bold"
                     TextColor="#E63946"
                     CharacterSpacing="1" />
 
-                <!-- Message affiché uniquement si le garage ne contient aucune voiture libre -->
                 <Border
                     IsVisible="{Binding GarageEstVide}"
                     Stroke="#331A20"
@@ -62,21 +63,18 @@
                     StrokeShape="RoundRectangle 10"
                     Padding="16">
                     <Label
-                        Text="Aucun véhicule disponible à la vente dans votre garage."
+                        Text="Aucun exemplaire libre disponible à la vente dans votre portefeuille."
                         TextColor="#9CA3AF"
                         FontSize="13"
                         HorizontalTextAlignment="Center" />
                 </Border>
 
-                <!-- BindableLayout.ItemsSource génère chaque voiture directement dans le VerticalStackLayout (évite les bugs de CollectionView dans ScrollView) -->
                 <VerticalStackLayout
                     IsVisible="{Binding ADesCartes}"
                     BindableLayout.ItemsSource="{Binding CartesPossedees}"
                     Spacing="8">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="m:CartePossedee">
-                            <!-- Stroke : couleur de bordure / StrokeShape="RoundRectangle 10" : coins arrondis -->
-                            <!-- DataTrigger met automatiquement le cadre en rouge (#E63946) quand EstSelectionnee vaut True -->
                             <Border
                                 Stroke="#2A1E24"
                                 StrokeThickness="1.5"
@@ -90,14 +88,12 @@
                                     </DataTrigger>
                                 </Border.Triggers>
 
-                                <!-- TapGestureRecognizer rend toute la ligne cliquable pour choisir la voiture -->
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CreationOffreVueModele}}, Path=SelectionnerCarteCommand}"
                                         CommandParameter="{Binding .}" />
                                 </Border.GestureRecognizers>
 
-                                <!-- Grille à 3 colonnes : photo de 64px à gauche, infos au milieu (*), badge sélectionné à droite (Auto) -->
                                 <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="12">
                                     <Border
                                         Grid.Column="0"
@@ -106,20 +102,15 @@
                                         HeightRequest="50"
                                         WidthRequest="64"
                                         BackgroundColor="#242426">
-                                        <!-- Aspect="AspectFill" : remplit tout le cadre photo sans déformer la voiture -->
                                         <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
                                     </Border>
 
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                        <Label Text="{Binding Carte.Marque}" FontAttributes="Bold" TextColor="#FFFFFF" FontSize="14" />
-                                        <Label Text="{Binding Carte.Modele}" TextColor="#9CA3AF" FontSize="12" />
-                                        <HorizontalStackLayout Spacing="6">
-                                            <Label Text="{Binding ValeurJetonsFormatee, StringFormat='🪙 {0}'}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="11" />
-                                            <Label Text="{Binding ValeurActuelleFormatee, StringFormat='({0})'}" TextColor="#D1D5DB" FontSize="11" />
-                                        </HorizontalStackLayout>
+                                        <Label Text="{Binding Carte.NomComplet}" FontAttributes="Bold" TextColor="#FFFFFF" FontSize="14" LineBreakMode="TailTruncation" />
+                                        <Label Text="{Binding CoutAcquisitionFormate}" TextColor="#9CA3AF" FontSize="11" />
+                                        <Label Text="{Binding ValeurActuelleFormatee, StringFormat='Cours actuel : {0}'}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="12" />
                                     </VerticalStackLayout>
 
-                                    <!-- Badge rouge affiché uniquement sur la voiture sélectionnée -->
                                     <Border
                                         Grid.Column="2"
                                         IsVisible="{Binding EstSelectionnee}"
@@ -141,14 +132,31 @@
                 </VerticalStackLayout>
             </VerticalStackLayout>
 
-            <!-- Étape 2 : Saisie de la mise de départ en Jetons -->
+            <!-- Étape 2 : Saisie du prix de vente dans la devise officielle -->
             <VerticalStackLayout Spacing="8">
-                <Label
-                    Text="2. PRIX DE DÉPART DE L'ENCHÈRE (EN JETONS)"
-                    FontSize="11"
-                    FontAttributes="Bold"
-                    TextColor="#E63946"
-                    CharacterSpacing="1" />
+                <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                    <Label
+                        Grid.Column="0"
+                        Text="2. PRIX DEMANDÉ SUR LE MARCHÉ (EUR)"
+                        FontSize="11"
+                        FontAttributes="Bold"
+                        TextColor="#E63946"
+                        CharacterSpacing="1"
+                        VerticalOptions="Center" />
+                    <Button
+                        Grid.Column="1"
+                        Text="Appliquer le cours"
+                        Command="{Binding AppliquerCoursOfficielCommand}"
+                        BackgroundColor="#241317"
+                        BorderColor="#E63946"
+                        BorderWidth="1"
+                        TextColor="#FFFFFF"
+                        FontSize="11"
+                        FontAttributes="Bold"
+                        CornerRadius="6"
+                        HeightRequest="30"
+                        Padding="10,0" />
+                </Grid>
 
                 <Border
                     Stroke="#331A20"
@@ -156,9 +164,8 @@
                     BackgroundColor="#1E1014"
                     StrokeShape="RoundRectangle 10"
                     Padding="14,4">
-                    <!-- Keyboard="Numeric" : affiche un clavier numérique pour saisir le prix en jetons -->
                     <Entry
-                        Placeholder="Mise de départ en Jetons"
+                        Placeholder="Ex : 2450.00"
                         PlaceholderColor="#888888"
                         TextColor="#FFFFFF"
                         Keyboard="Numeric"
@@ -166,172 +173,39 @@
                         Text="{Binding PrixSaisi}" />
                 </Border>
                 <Label
-                    Text="Montant en Jetons (1 Jeton = 1 000 €)."
-                    FontSize="11"
-                    TextColor="#6B7280" />
-            </VerticalStackLayout>
-
-            <!-- Étape 3 : Choix de la durée de l'enchère (5min / 10min / 30min / 1h / 12h) -->
-            <VerticalStackLayout Spacing="8">
-                <Label
-                    Text="3. DURÉE DE L'ENCHÈRE"
-                    FontSize="11"
-                    FontAttributes="Bold"
-                    TextColor="#E63946"
-                    CharacterSpacing="1" />
-
-                <!-- ColumnDefinitions="*,*,*,*,*" : partage la ligne en 5 colonnes de largeur identique pour les 5 durées -->
-                <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
-                    <!-- Bouton 5 minutes -->
-                    <Button
-                        Grid.Column="0"
-                        Text="5 min"
-                        Command="{Binding ChoisirDureeCommand}"
-                        CommandParameter="5"
-                        HeightRequest="40"
-                        CornerRadius="8"
-                        Padding="0"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        BackgroundColor="#1E1014"
-                        BorderColor="#331A20"
-                        BorderWidth="1"
-                        TextColor="#D1D5DB">
-                        <!-- DataTrigger : colore le bouton en rouge (#E63946) si DureeSelectionneeMinutes vaut 5 -->
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding DureeSelectionneeMinutes}" Value="5">
-                                <Setter Property="BackgroundColor" Value="#E63946" />
-                                <Setter Property="BorderColor" Value="#E63946" />
-                                <Setter Property="TextColor" Value="#FFFFFF" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-
-                    <!-- Bouton 10 minutes -->
-                    <Button
-                        Grid.Column="1"
-                        Text="10 min"
-                        Command="{Binding ChoisirDureeCommand}"
-                        CommandParameter="10"
-                        HeightRequest="40"
-                        CornerRadius="8"
-                        Padding="0"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        BackgroundColor="#1E1014"
-                        BorderColor="#331A20"
-                        BorderWidth="1"
-                        TextColor="#D1D5DB">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding DureeSelectionneeMinutes}" Value="10">
-                                <Setter Property="BackgroundColor" Value="#E63946" />
-                                <Setter Property="BorderColor" Value="#E63946" />
-                                <Setter Property="TextColor" Value="#FFFFFF" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-
-                    <!-- Bouton 30 minutes -->
-                    <Button
-                        Grid.Column="2"
-                        Text="30 min"
-                        Command="{Binding ChoisirDureeCommand}"
-                        CommandParameter="30"
-                        HeightRequest="40"
-                        CornerRadius="8"
-                        Padding="0"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        BackgroundColor="#1E1014"
-                        BorderColor="#331A20"
-                        BorderWidth="1"
-                        TextColor="#D1D5DB">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding DureeSelectionneeMinutes}" Value="30">
-                                <Setter Property="BackgroundColor" Value="#E63946" />
-                                <Setter Property="BorderColor" Value="#E63946" />
-                                <Setter Property="TextColor" Value="#FFFFFF" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-
-                    <!-- Bouton 1 heure (60 minutes) -->
-                    <Button
-                        Grid.Column="3"
-                        Text="1 h"
-                        Command="{Binding ChoisirDureeCommand}"
-                        CommandParameter="60"
-                        HeightRequest="40"
-                        CornerRadius="8"
-                        Padding="0"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        BackgroundColor="#1E1014"
-                        BorderColor="#331A20"
-                        BorderWidth="1"
-                        TextColor="#D1D5DB">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding DureeSelectionneeMinutes}" Value="60">
-                                <Setter Property="BackgroundColor" Value="#E63946" />
-                                <Setter Property="BorderColor" Value="#E63946" />
-                                <Setter Property="TextColor" Value="#FFFFFF" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-
-                    <!-- Bouton 12 heures (720 minutes) -->
-                    <Button
-                        Grid.Column="4"
-                        Text="12 h"
-                        Command="{Binding ChoisirDureeCommand}"
-                        CommandParameter="720"
-                        HeightRequest="40"
-                        CornerRadius="8"
-                        Padding="0"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        BackgroundColor="#1E1014"
-                        BorderColor="#331A20"
-                        BorderWidth="1"
-                        TextColor="#D1D5DB">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding DureeSelectionneeMinutes}" Value="720">
-                                <Setter Property="BackgroundColor" Value="#E63946" />
-                                <Setter Property="BorderColor" Value="#E63946" />
-                                <Setter Property="TextColor" Value="#FFFFFF" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                </Grid>
-
-                <!-- Explication claire du fonctionnement de l'enchère et de la règle des +30 secondes -->
-                <Label
-                    Text="⏳ Le plus offrant à la fin du chronomètre remporte la voiture. Toute surenchère placée dans les 30 dernières secondes rajoute automatiquement +30 secondes au compteur."
+                    Text="{Binding CoursConseilleFormate}"
                     FontSize="11"
                     TextColor="#9CA3AF" />
             </VerticalStackLayout>
 
-            <!-- Message d'erreur si aucun véhicule n'est choisi ou si le prix est invalide -->
-            <Label
-                Text="{Binding MessageErreur}"
-                TextColor="#EF4444"
-                FontSize="13"
-                HorizontalTextAlignment="Center" />
+            <!-- Message d'erreur éventuel -->
+            <Border
+                IsVisible="{Binding AUnMessageErreur}"
+                Stroke="#EF4444"
+                StrokeThickness="1"
+                BackgroundColor="#2A1215"
+                StrokeShape="RoundRectangle 8"
+                Padding="12,8">
+                <Label
+                    Text="{Binding MessageErreur}"
+                    TextColor="#FCA5A5"
+                    FontSize="13"
+                    HorizontalTextAlignment="Center" />
+            </Border>
 
-            <!-- Boutons pour lancer l'enchère ou annuler -->
+            <!-- Boutons d'action -->
             <VerticalStackLayout Spacing="10" Margin="0,8,0,0">
                 <Button
-                    Text="🔨 LANCER L'ENCHÈRE SUR LE MARCHÉ"
+                    Text="🏷 PUBLIER L'OFFRE DE VENTE"
                     FontAttributes="Bold"
                     FontSize="14"
                     TextColor="#FFFFFF"
                     BackgroundColor="#E63946"
-                    HeightRequest="48"
+                    HeightRequest="50"
                     CornerRadius="10"
                     IsEnabled="{Binding EstDisponible}"
                     Command="{Binding CreerOffreCommand}" />
 
-                <!-- BackgroundColor="Transparent" avec BorderColor et BorderWidth="1" crée un bouton secondaire avec contour -->
                 <Button
                     Text="ANNULER"
                     FontSize="13"

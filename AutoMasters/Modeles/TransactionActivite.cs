@@ -1,10 +1,11 @@
 using System;
+using System.Globalization;
 using Newtonsoft.Json;
 
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente une ligne dans l'historique des activités du joueur
+/// Classe qui représente une opération issue de GET /transactions ou une alerte issue de GET /notifications
 /// </summary>
 public class TransactionActivite
 {
@@ -12,12 +13,16 @@ public class TransactionActivite
 
     private string identifiant = "";
     private string utilisateur = "";
+    private string identifiantCarte = "";
     private string typeOperation = "TRANSACTION";
     private string titre = "";
     private string description = "";
+    private string statut = "confirmée";
     private decimal montant;
-    private DateTime dateOperation = DateTime.Now;
-    private string icone = "⚡";
+    private string devise = "EUR";
+    private DateTimeOffset dateOperation = DateTimeOffset.UtcNow;
+    private bool estNotification;
+    private bool estLue = true;
 
     #endregion
 
@@ -27,16 +32,32 @@ public class TransactionActivite
     {
     }
 
-    public TransactionActivite(string identifiant, string typeOperation, string titre, string description, decimal montant, string icone = "⚡", DateTime? dateOperation = null, string utilisateur = "")
+    public TransactionActivite(
+        string identifiant,
+        string typeOperation,
+        string titre,
+        string description,
+        decimal montant,
+        string statut = "confirmée",
+        DateTimeOffset? dateOperation = null,
+        string utilisateur = "",
+        string identifiantCarte = "",
+        string devise = "EUR",
+        bool estNotification = false,
+        bool estLue = true)
     {
-        this.identifiant = identifiant;
-        this.typeOperation = typeOperation;
-        this.titre = titre;
-        this.description = description;
+        this.identifiant = identifiant ?? "";
+        this.typeOperation = NormaliserCategorieOperation(typeOperation);
+        this.titre = titre ?? "";
+        this.description = description ?? "";
         this.montant = montant;
-        this.icone = icone;
-        this.dateOperation = dateOperation ?? DateTime.Now;
+        this.statut = string.IsNullOrWhiteSpace(statut) ? "confirmée" : statut;
+        this.dateOperation = dateOperation ?? DateTimeOffset.UtcNow;
         this.utilisateur = utilisateur ?? "";
+        this.identifiantCarte = identifiantCarte ?? "";
+        this.devise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise;
+        this.estNotification = estNotification;
+        this.estLue = estLue;
     }
 
     #endregion
@@ -50,18 +71,25 @@ public class TransactionActivite
         set => identifiant = value ?? "";
     }
 
-    [JsonProperty("user")]
+    [JsonProperty("username")]
     public string Utilisateur
     {
         get => utilisateur;
         set => utilisateur = value ?? "";
     }
 
+    [JsonProperty("cardId")]
+    public string IdentifiantCarte
+    {
+        get => identifiantCarte;
+        set => identifiantCarte = value ?? "";
+    }
+
     [JsonProperty("type")]
     public string TypeOperation
     {
         get => typeOperation;
-        set => typeOperation = value ?? "TRANSACTION";
+        set => typeOperation = NormaliserCategorieOperation(value);
     }
 
     [JsonProperty("title")]
@@ -78,6 +106,23 @@ public class TransactionActivite
         set => description = value ?? "";
     }
 
+    [JsonProperty("message")]
+    private string? MessageAlternatif
+    {
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(description))
+                description = value;
+        }
+    }
+
+    [JsonProperty("status")]
+    public string Statut
+    {
+        get => statut;
+        set => statut = string.IsNullOrWhiteSpace(value) ? "confirmée" : value;
+    }
+
     [JsonProperty("amount")]
     public decimal Montant
     {
@@ -85,49 +130,113 @@ public class TransactionActivite
         set => montant = value;
     }
 
+    [JsonProperty("price")]
+    private decimal? PrixAlternatif
+    {
+        set
+        {
+            if (value.HasValue && montant == 0m)
+                montant = value.Value;
+        }
+    }
+
+    [JsonProperty("currency")]
+    public string Devise
+    {
+        get => devise;
+        set => devise = string.IsNullOrWhiteSpace(value) ? "EUR" : value;
+    }
+
     [JsonProperty("createdAt")]
-    public DateTime DateOperation
+    public DateTimeOffset DateOperation
     {
         get => dateOperation;
         set => dateOperation = value;
     }
 
-    public string Icone
+    public bool EstNotification
     {
-        get => icone;
-        set => icone = value ?? "⚡";
+        get => estNotification;
+        set => estNotification = value;
+    }
+
+    [JsonProperty("isRead")]
+    public bool EstLue
+    {
+        get => estLue;
+        set => estLue = value;
     }
 
     #endregion
 
     #region Methodes
 
-    public string SousTitre => description;
+    public static string NormaliserCategorieOperation(string? typeBrut)
+    {
+        string t = (typeBrut ?? "").Trim().ToUpperInvariant();
+        if (t.Contains("BUY") || t.Contains("ACHAT") || t.Contains("PURCHASE"))
+            return "ACHAT";
+        if (t.Contains("SELL") || t.Contains("SALE") || t.Contains("VENTE") || t.Contains("OFFER"))
+            return "VENTE";
+        if (t.Contains("RESERV"))
+            return "RÉSERVATION";
+        if (t.Contains("ORDER") || t.Contains("ORDRE") || t.Contains("CONDITIONAL"))
+            return "ORDRE AUTO";
+        if (t.Contains("GIFT") || t.Contains("CADEAU") || t.Contains("DON"))
+            return "CADEAU";
+        if (t.Contains("NOTIF"))
+            return "NOTIFICATION";
+        return string.IsNullOrWhiteSpace(t) ? "TRANSACTION" : t;
+    }
 
-    public bool EstPositif => montant >= 0;
+    public string SousTitre => string.IsNullOrWhiteSpace(description)
+        ? $"Statut : {StatutLibelle}"
+        : $"{description} · Statut : {StatutLibelle}";
 
-    public string MontantFormate => montant != 0
-        ? $"{(montant > 0 ? "+" : "")}{montant:N0} €"
-        : "Opération confirmée";
-
-    public string MontantJetonsFormate
+    public string StatutLibelle
     {
         get
         {
-            if (montant == 0)
-                return "Opération confirmée";
-
-            decimal jetons = System.Math.Round(montant / Carte.TauxConversionJeton, 2);
-            string signe = montant > 0 ? "+" : "";
-            return $"{signe}{Carte.FormaterMontantJetons(jetons)}";
+            string s = (statut ?? "").Trim().ToLowerInvariant();
+            if (s == "completed" || s == "succeeded" || s == "executed" || s == "confirmée" || s == "ok")
+                return "Confirmée";
+            if (s == "pending" || s == "active")
+                return "En cours";
+            if (s == "cancelled" || s == "canceled")
+                return "Annulée";
+            if (s == "expired")
+                return "Expirée";
+            if (s == "rejected" || s == "failed")
+                return "Refusée";
+            return statut ?? "Confirmée";
         }
     }
 
-    public string DateFormatee => dateOperation.ToString("dd/MM/yyyy HH:mm");
+    public bool EstPositif => montant >= 0m;
+
+    /// <summary>
+    /// EF064 : indique si cette entrée est une notification serveur non lue pouvant être marquée comme lue
+    /// </summary>
+    public bool PeutMarquerCommeLue => estNotification && !estLue && !string.IsNullOrWhiteSpace(identifiant);
+
+    public string MontantFormate
+    {
+        get
+        {
+            if (montant == 0m)
+                return StatutLibelle;
+
+            string signe = montant > 0m ? "+" : "";
+            return $"{signe}{Carte.FormaterMontant(montant, devise)}";
+        }
+    }
+
+    // RM011 : affichage dans le fuseau horaire local de l'appareil
+    public string DateFormatee => dateOperation.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss", CultureInfo.GetCultureInfo("fr-FR"));
 
     public override string ToString()
     {
-        return $"[{TypeOperation}] {Titre} - {MontantJetonsFormate}";
+        return $"[{TypeOperation}] {Titre} - {MontantFormate} ({DateFormatee})";
     }
 
     #endregion

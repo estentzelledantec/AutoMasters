@@ -13,19 +13,20 @@ using Microsoft.Maui.Controls;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel permettant de mettre en vente aux enchères une voiture du garage sur le marché
+/// ViewModel permettant de publier une offre de vente officielle sur le marché via POST /offers (EF031, RM003, RM005)
 /// </summary>
 [QueryProperty(nameof(ExemplairePreselectionne), "exemplaire")]
 public partial class CreationOffreVueModele : ObservableObject
 {
     #region Attributs
 
-    private readonly ServiceAPI serviceApi;
+    private readonly IServiceAPI serviceApi;
 
     [ObservableProperty]
     private ObservableCollection<CartePossedee> cartesPossedees = new ObservableCollection<CartePossedee>();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CoursConseilleFormate))]
     private CartePossedee? carteSelectionnee;
 
     [ObservableProperty]
@@ -34,12 +35,8 @@ public partial class CreationOffreVueModele : ObservableObject
     [ObservableProperty]
     private string prixSaisi = "";
 
-    // Durée de l'enchère choisie en minutes (par défaut 5 minutes : 5, 10, 30, 60 pour 1h, ou 720 pour 12h)
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LibelleDureeSelectionnee))]
-    private int dureeSelectionneeMinutes = 5;
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnMessageErreur))]
     private string messageErreur = "";
 
     [ObservableProperty]
@@ -54,23 +51,17 @@ public partial class CreationOffreVueModele : ObservableObject
 
     #region Constructeurs
 
-    /// <summary>
-    /// Constructeur par défaut utilisant l'instance Singleton de ServiceAPI.
-    /// </summary>
     public CreationOffreVueModele() : this(ServiceAPI.Instance)
     {
     }
 
-    /// <summary>
-    /// Constructeur avec injection du service HTTP.
-    /// </summary>
-    public CreationOffreVueModele(ServiceAPI? serviceApi)
+    public CreationOffreVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = true)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
-
-        // On charge tout de suite les voitures déjà présentes dans le garage pour qu'elles s'affichent immédiatement sans attendre le réseau
-        AfficherListeEligibles(this.serviceApi.ObtenirGarageUtilisateurCourant());
-        _ = ChargerVehiculesGarageAsync();
+        if (chargerAuDemarrage)
+        {
+            _ = ChargerVehiculesGarageAsync();
+        }
     }
 
     #endregion
@@ -81,26 +72,16 @@ public partial class CreationOffreVueModele : ObservableObject
 
     public bool ADesCartes => !GarageEstVide;
 
-    /// <summary>
-    /// Texte lisible correspondant à la durée d'enchère sélectionnée
-    /// </summary>
-    public string LibelleDureeSelectionnee
-    {
-        get
-        {
-            if (DureeSelectionneeMinutes == 60)
-                return "1 heure";
-            if (DureeSelectionneeMinutes == 720)
-                return "12 heures";
-            return $"{DureeSelectionneeMinutes} minutes";
-        }
-    }
+    public bool AUnMessageErreur => !string.IsNullOrWhiteSpace(MessageErreur);
+
+    public string CoursConseilleFormate => CarteSelectionnee?.Carte != null
+        ? $"Cours officiel actuel : {CarteSelectionnee.Carte.PrixReelFormate} (cliquez sur 'Appliquer le cours' ou saisissez votre prix libre en {CarteSelectionnee.Devise})."
+        : "Sélectionnez un exemplaire libre de votre portefeuille pour afficher son cours officiel.";
 
     #endregion
 
     #region Methodes
 
-    // Quand on arrive depuis le bouton "Enchère" d'une voiture précise du Garage, on la sélectionne dans la liste
     partial void OnExemplairePreselectionneChanged(CartePossedee? value)
     {
         if (value != null)
@@ -110,7 +91,7 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Sélectionne une voiture quand le joueur clique dessus dans la liste
+    /// Sélectionne un exemplaire possédé dans la liste et pré-remplit le prix avec le cours officiel si le champ est vide
     /// </summary>
     [RelayCommand]
     public void SelectionnerCarte(CartePossedee? carte)
@@ -118,22 +99,34 @@ public partial class CreationOffreVueModele : ObservableObject
         if (carte == null)
             return;
 
-        // On désélectionne toutes les autres voitures puis on active la bordure rouge sur celle cliquée
         foreach (var element in CartesPossedees)
         {
             element.EstSelectionnee = ReferenceEquals(element, carte);
         }
 
-        // On rafraîchit la collection pour mettre à jour le cadre rouge à l'écran
         CartesPossedees = new ObservableCollection<CartePossedee>(CartesPossedees);
-
         CarteSelectionnee = carte;
+
+        if (string.IsNullOrWhiteSpace(PrixSaisi) && carte.Carte != null && carte.Carte.PrixOfficiel > 0m)
+        {
+            PrixSaisi = Math.Round(carte.Carte.PrixOfficiel, 2).ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
         MessageErreur = "";
     }
 
     /// <summary>
-    /// Retrouve et sélectionne une voiture dans la liste par son identifiant d'exemplaire
+    /// Remplit le champ de prix avec la cotation officielle actuelle du serveur
     /// </summary>
+    [RelayCommand]
+    public void AppliquerCoursOfficiel()
+    {
+        if (CarteSelectionnee?.Carte != null && CarteSelectionnee.Carte.PrixOfficiel > 0m)
+        {
+            PrixSaisi = Math.Round(CarteSelectionnee.Carte.PrixOfficiel, 2).ToString("0.##", CultureInfo.InvariantCulture);
+        }
+    }
+
     private void SelectionnerParIdentifiant(string? identifiantCible)
     {
         if (string.IsNullOrWhiteSpace(identifiantCible) || CartesPossedees.Count == 0)
@@ -148,9 +141,6 @@ public partial class CreationOffreVueModele : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Filtre les voitures libres du garage (non déjà en enchère) et les affiche dans la liste
-    /// </summary>
     private void AfficherListeEligibles(IEnumerable<CartePossedee>? source)
     {
         string? idDejaChoisi = CarteSelectionnee?.IdentifiantExemplaire
@@ -158,8 +148,9 @@ public partial class CreationOffreVueModele : ObservableObject
             ?? ExemplairePreselectionne?.IdentifiantExemplaire
             ?? ExemplairePreselectionne?.Identifiant;
 
+        // RM003 et EF031 : seuls les exemplaires possédés non engagés dans une autre opération sont éligibles
         var eligibles = (source ?? Enumerable.Empty<CartePossedee>())
-            .Where(c => c != null && !serviceApi.ExemplaireEstEnVente(c))
+            .Where(c => c != null && !c.EstEngageeDansOperation)
             .ToList();
 
         foreach (var c in eligibles)
@@ -173,13 +164,12 @@ public partial class CreationOffreVueModele : ObservableObject
         if (GarageEstVide)
         {
             CarteSelectionnee = null;
-            MessageErreur = "Aucun véhicule disponible à mettre aux enchères dans votre garage.";
+            MessageErreur = "Aucun exemplaire libre disponible à la vente dans votre portefeuille.";
             return;
         }
 
         MessageErreur = "";
 
-        // On garde la voiture pré-sélectionnée (ou la 1ère voiture de la liste par défaut)
         var aSelectionner = !string.IsNullOrWhiteSpace(idDejaChoisi)
             ? CartesPossedees.FirstOrDefault(c =>
                 string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, idDejaChoisi, StringComparison.OrdinalIgnoreCase))
@@ -189,19 +179,7 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Change la durée de l'enchère lorsque le joueur clique sur l'un des 5 boutons (5min, 10min, 30min, 1h, 12h)
-    /// </summary>
-    [RelayCommand]
-    public void ChoisirDuree(string? minutesTexte)
-    {
-        if (int.TryParse(minutesTexte, out int minutes) && minutes > 0)
-        {
-            DureeSelectionneeMinutes = minutes;
-        }
-    }
-
-    /// <summary>
-    /// Synchronise les véhicules possédés du garage éligibles à la mise aux enchères.
+    /// Charge les exemplaires libres depuis GET /portfolio
     /// </summary>
     [RelayCommand]
     public async Task ChargerVehiculesGarageAsync()
@@ -210,7 +188,6 @@ public partial class CreationOffreVueModele : ObservableObject
             return;
 
         EstOccupe = true;
-
         try
         {
             var portefeuille = await serviceApi.RecupererPortefeuilleAsync();
@@ -218,15 +195,8 @@ public partial class CreationOffreVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            // En cas de coupure réseau, on conserve les voitures déjà chargées depuis le garage local
-            if (CartesPossedees.Count == 0)
-            {
-                AfficherListeEligibles(serviceApi.ObtenirGarageUtilisateurCourant());
-            }
-            if (CartesPossedees.Count == 0)
-            {
-                MessageErreur = $"Impossible d'accéder au garage : {ex.Message}";
-            }
+            GarageEstVide = CartesPossedees.Count == 0;
+            MessageErreur = ex.Message;
         }
         finally
         {
@@ -235,7 +205,7 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Vérifie le prix de départ saisi en jetons, la durée choisie et lance l'enchère sur le marché
+    /// Valide le montant decimal saisi et publie l'offre sur le serveur via POST /offers (EF031, RM005, RM012)
     /// </summary>
     [RelayCommand]
     public async Task CreerOffreAsync()
@@ -247,21 +217,42 @@ public partial class CreationOffreVueModele : ObservableObject
 
         if (CarteSelectionnee == null)
         {
-            MessageErreur = "Veuillez sélectionner un véhicule de votre garage.";
+            MessageErreur = "Veuillez sélectionner un exemplaire libre de votre portefeuille.";
+            return;
+        }
+
+        if (CarteSelectionnee.EstEngageeDansOperation)
+        {
+            MessageErreur = "Cet exemplaire est déjà engagé dans une offre ou un ordre incompatible.";
             return;
         }
 
         string prixNettoye = (PrixSaisi ?? string.Empty).Replace(" ", string.Empty).Replace(',', '.');
         if (!decimal.TryParse(prixNettoye, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal prixFinal))
         {
-            MessageErreur = "Veuillez saisir un montant numérique valide.";
+            MessageErreur = "Veuillez saisir un montant numérique valide (ex : 1250.50).";
             return;
         }
 
-        if (prixFinal <= 0)
+        prixFinal = Math.Round(prixFinal, 2);
+        if (prixFinal <= 0m)
         {
-            MessageErreur = "Le prix de départ doit être strictement supérieur à zéro.";
+            MessageErreur = "Le prix de vente doit être strictement supérieur à zéro.";
             return;
+        }
+
+        Page? pageActive = Application.Current?.Windows.Count > 0 ? Application.Current.Windows[0].Page : null;
+        if (pageActive != null)
+        {
+            // UX006 : confirmation explicite avant publication de l'offre
+            bool confirmer = await pageActive.DisplayAlertAsync(
+                "Confirmation de mise en vente",
+                $"Confirmez-vous la publication de cette offre sur le marché ?\n\n• Carte : {CarteSelectionnee.Carte.NomComplet}\n• Prix demandé : {Carte.FormaterMontant(prixFinal, CarteSelectionnee.Devise)}\n• Cours officiel : {CarteSelectionnee.Carte.PrixReelFormate}",
+                "Publier l'offre",
+                "Annuler");
+
+            if (!confirmer)
+                return;
         }
 
         EstOccupe = true;
@@ -269,17 +260,17 @@ public partial class CreationOffreVueModele : ObservableObject
         try
         {
             string identifiantExemplaire = !string.IsNullOrWhiteSpace(CarteSelectionnee.IdentifiantExemplaire)
-                ? CarteSelectionnee.IdentifiantExemplaire
+                ? CarteSelectionnee.IdentifiantExemplaire!
                 : CarteSelectionnee.Identifiant;
 
-            // On lance l'enchère avec le prix de départ en Jetons et la durée choisie (5min, 10min, 30min, 1h ou 12h)
-            var offre = await serviceApi.CreerOffreAsync(identifiantExemplaire, prixFinal, DureeSelectionneeMinutes);
+            // RM005 : seul le retour 2xx de POST /offers valide la création
+            Offre offreCreee = await serviceApi.CreerOffreAsync(identifiantExemplaire, prixFinal);
 
-            if (Application.Current?.Windows.Count > 0 && Application.Current.Windows[0].Page != null)
+            if (pageActive != null)
             {
-                await Application.Current.Windows[0].Page!.DisplayAlertAsync(
-                    "Enchère lancée !",
-                    $"Votre {CarteSelectionnee.Carte.Marque} {CarteSelectionnee.Carte.Modele} est aux enchères pendant {LibelleDureeSelectionnee} (mise de départ : {offre.ValeurJetonsFormatee} / {offre.PrixReelFormate}).\n\nLe plus offrant à la fin du compteur remportera la voiture (+30s ajoutées en cas de surenchère dans les 30 dernières secondes).",
+                await pageActive.DisplayAlertAsync(
+                    "Offre publiée sur le marché",
+                    $"✅ Votre {CarteSelectionnee.Carte.NomComplet} est désormais en vente au prix de {offreCreee.PrixReelFormate}.",
                     "OK");
             }
 
@@ -298,9 +289,6 @@ public partial class CreationOffreVueModele : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Annule la mise en vente et ferme la page.
-    /// </summary>
     [RelayCommand]
     public async Task AnnulerAsync()
     {

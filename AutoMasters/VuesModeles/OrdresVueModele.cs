@@ -14,22 +14,21 @@ using AutoMasters.Vues;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel de la page Mes Ordres (ventes en cours, réservations et ordres automatiques par seuil)
+/// ViewModel de la page Mes Ordres : offres de vente actives, réservations temporaires et ordres conditionnels gérés par le serveur (EF032, EF033, EF040 à EF044, RM004, RM007, RM008, REC08 à REC10)
 /// </summary>
 public partial class OrdresVueModele : ObservableObject
 {
     #region Attributs
 
-    private readonly ServiceAPI serviceApi;
+    private readonly IServiceAPI serviceApi;
+    private readonly Dictionary<string, string> clesIdempotenceReservations = new(StringComparer.OrdinalIgnoreCase);
     private bool minuteurOrdresActif;
     private bool rechargementEnAttente;
+    private bool resynchronisationExpirationEnCours;
     private List<Offre> toutesMesVentes = new();
     private List<Offre> toutesMesReservations = new();
     private List<OrdreConditionnel> tousMesOrdresAuto = new();
 
-    /// <summary>
-    /// Nombre d'éléments affichés par page
-    /// </summary>
     public const int TaillePage = 14;
 
     [ObservableProperty]
@@ -57,18 +56,19 @@ public partial class OrdresVueModele : ObservableObject
     [ObservableProperty]
     private string saisiePage = "1";
 
-    // 0 = Mes Ventes, 1 = Réservations, 2 = Ordres Auto
+    // 0 = Mes Offres, 1 = Mes Réservations, 2 = Ordres Auto
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AfficherMesVentes))]
     [NotifyPropertyChangedFor(nameof(AfficherMesReservations))]
     [NotifyPropertyChangedFor(nameof(AfficherOrdresAuto))]
-    private int ongletActifIndex = 0;
+    private int ongletActifIndex;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstDisponible))]
     private bool estOccupe;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnMessage))]
     private string message = "";
 
     #endregion
@@ -79,11 +79,16 @@ public partial class OrdresVueModele : ObservableObject
     {
     }
 
-    public OrdresVueModele(ServiceAPI? serviceApi)
+    public OrdresVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = true)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
         this.serviceApi.DonneesMarcheModifiees += () => _ = ChargerDonneesAsync();
-        _ = ChargerDonneesAsync();
+
+        if (chargerAuDemarrage)
+        {
+            _ = ChargerDonneesAsync();
+        }
+
         DemarrerMinuteurOrdres();
     }
 
@@ -92,6 +97,8 @@ public partial class OrdresVueModele : ObservableObject
     #region Getter/Setter
 
     public bool EstDisponible => !EstOccupe;
+
+    public bool AUnMessage => !string.IsNullOrWhiteSpace(Message);
 
     public bool AfficherMesVentes => OngletActifIndex == 0;
 
@@ -112,7 +119,7 @@ public partial class OrdresVueModele : ObservableObject
     #region Methodes
 
     /// <summary>
-    /// Rafraîchit chaque seconde le compte à rebours des ventes aux enchères et des mises en cours
+    /// RM004 et REC08 : actualise chaque seconde le délai restant sur les réservations et resynchronise à l'expiration
     /// </summary>
     private void DemarrerMinuteurOrdres()
     {
@@ -129,40 +136,55 @@ public partial class OrdresVueModele : ObservableObject
                 {
                     if (Application.Current?.Dispatcher != null)
                     {
-                        Application.Current.Dispatcher.Dispatch(() =>
-                        {
-                            bool finDetectee = false;
-                            foreach (var v in MesVentes.ToList())
-                            {
-                                v.ActualiserAffichageEnchere();
-                                if (v.EstEnchereTerminee)
-                                    finDetectee = true;
-                            }
-
-                            foreach (var r in MesReservations.ToList())
-                            {
-                                r.ActualiserAffichageEnchere();
-                                if (r.EstEnchereTerminee)
-                                    finDetectee = true;
-                            }
-
-                            if (finDetectee && serviceApi.CloturerEncheresTerminees())
-                            {
-                                _ = ChargerDonneesAsync();
-                            }
-                        });
+                        Application.Current.Dispatcher.Dispatch(VerifierCompteursReservations);
                     }
                 }
                 catch
                 {
-                    // Ignore les accès simultanés pendant le rechargement
+                    // Ignore les accès concurrents pendant un rafraîchissement
                 }
             }
         });
     }
 
+    public void VerifierCompteursReservations()
+    {
+        bool expirationDetectee = false;
+        foreach (var v in MesVentes.ToList())
+        {
+            v.ActualiserAffichageOffre();
+            if (v.ReservationEstExpiree)
+                expirationDetectee = true;
+        }
+
+        foreach (var r in MesReservations.ToList())
+        {
+            r.ActualiserAffichageOffre();
+            if (r.ReservationEstExpiree)
+                expirationDetectee = true;
+        }
+
+        if (expirationDetectee && !resynchronisationExpirationEnCours)
+        {
+            resynchronisationExpirationEnCours = true;
+            _ = ResynchroniserApresExpirationAsync();
+        }
+    }
+
+    private async Task ResynchroniserApresExpirationAsync()
+    {
+        try
+        {
+            await ChargerDonneesAsync();
+        }
+        finally
+        {
+            resynchronisationExpirationEnCours = false;
+        }
+    }
+
     /// <summary>
-    /// Charge les ventes aux enchères du joueur, ses enchères menées / réservations et ses ordres automatiques
+    /// Synchronise les offres du vendeur, les réservations actives de l'acheteur et les ordres conditionnels serveur
     /// </summary>
     [RelayCommand]
     public async Task ChargerDonneesAsync()
@@ -175,25 +197,22 @@ public partial class OrdresVueModele : ObservableObject
 
         EstOccupe = true;
         rechargementEnAttente = false;
-        Message = "";
 
         try
         {
             var toutesLesOffres = await serviceApi.RecupererOffresAsync();
 
-            // Mes Ventes : enchères publiées par le joueur connecté
             toutesMesVentes = toutesLesOffres
                 .Where(o => o.EstMonOffre &&
                     (string.Equals(o.Statut, "active", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(o.Statut, "reserved", StringComparison.OrdinalIgnoreCase)))
                 .ToList();
 
-            // Mes Enchères & Réservations : voitures sur lesquelles le joueur détient la meilleure mise ou une réservation
             toutesMesReservations = toutesLesOffres
-                .Where(o => o.EstMeneeParMoi || o.EstReserveeParMoi)
+                .Where(o => o.EstReserveeParMoi)
                 .ToList();
 
-            // Mes Ordres Automatiques (achat / vente par seuil)
+            // RM007 et RM008 : lecture directe de GET /conditional-orders sans aucun moteur d'exécution local
             tousMesOrdresAuto = await serviceApi.RecupererOrdresConditionnelsAsync();
 
             PageActuelle = 1;
@@ -202,7 +221,7 @@ public partial class OrdresVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            Message = $"Erreur lors du chargement des ordres : {ex.Message}";
+            Message = $"Impossible de synchroniser vos ordres : {ex.Message}";
         }
         finally
         {
@@ -215,13 +234,13 @@ public partial class OrdresVueModele : ObservableObject
         }
     }
 
-    private Page? ObtenirPageActive()
+    private static Page? ObtenirPageActive()
     {
         return Application.Current?.Windows.Count > 0 ? Application.Current.Windows[0].Page : null;
     }
 
     /// <summary>
-    /// Permet au vendeur de modifier le prix en Jetons d'une annonce active
+    /// Modifie le prix d'une offre active du vendeur via PATCH /offers/{id} (EF032)
     /// </summary>
     [RelayCommand]
     public async Task ModifierPrixVenteAsync(Offre? offre)
@@ -232,11 +251,11 @@ public partial class OrdresVueModele : ObservableObject
 
         string? saisie = await page.DisplayPromptAsync(
             "Modifier le prix de vente",
-            $"Saisissez le nouveau prix souhaité en Jetons pour {offre.Carte?.NomComplet ?? "votre voiture"} :",
-            "Valider",
+            $"Prix actuel : {offre.PrixReelFormate}\nNouveau prix souhaité ({offre.Devise}) pour {offre.Carte?.NomComplet ?? "votre carte"} :",
+            "Enregistrer",
             "Annuler",
-            placeholder: "Nouveau prix en Jetons",
-            initialValue: offre.ValeurJetons.ToString(CultureInfo.InvariantCulture),
+            placeholder: "Ex : 1850.00",
+            initialValue: Math.Round(offre.Prix, 2).ToString("0.##", CultureInfo.InvariantCulture),
             keyboard: Keyboard.Numeric);
 
         if (string.IsNullOrWhiteSpace(saisie))
@@ -245,23 +264,26 @@ public partial class OrdresVueModele : ObservableObject
         string propre = saisie.Replace(" ", "").Replace(',', '.');
         if (!decimal.TryParse(propre, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal nouveauPrix) || nouveauPrix <= 0m)
         {
-            await page.DisplayAlertAsync("Prix invalide", "Veuillez saisir un nombre de Jetons supérieur à zéro.", "OK");
+            await page.DisplayAlertAsync("Prix invalide", "Veuillez saisir un montant strictement supérieur à zéro.", "OK");
             return;
         }
 
         try
         {
-            await serviceApi.ModifierOffreAsync(offre.Identifiant, nouveauPrix);
+            await serviceApi.ModifierOffreAsync(offre.Identifiant, Math.Round(nouveauPrix, 2));
+            Message = "Prix de l'offre mis à jour après confirmation du serveur.";
             await ChargerDonneesAsync();
         }
         catch (Exception ex)
         {
+            Message = ex.Message;
+            await ChargerDonneesAsync();
             await page.DisplayAlertAsync("Modification refusée", ex.Message, "OK");
         }
     }
 
     /// <summary>
-    /// Permet au vendeur de retirer son enchère (uniquement si aucun joueur n'a encore misé)
+    /// Retire une offre active du vendeur via DELETE /offers/{id} (EF032)
     /// </summary>
     [RelayCommand]
     public async Task RetirerMaVenteAsync(Offre? offre)
@@ -269,54 +291,94 @@ public partial class OrdresVueModele : ObservableObject
         if (offre == null)
             return;
 
+        var page = ObtenirPageActive();
+        if (page != null)
+        {
+            bool confirmer = await page.DisplayAlertAsync(
+                "Retirer l'offre",
+                $"Confirmez-vous le retrait de votre offre sur {offre.Carte?.NomComplet} ({offre.PrixReelFormate}) ?",
+                "Retirer",
+                "Conserver");
+            if (!confirmer)
+                return;
+        }
+
         try
         {
             await serviceApi.RetirerOffreAsync(offre.Identifiant);
+            Message = "Offre retirée du marché.";
             await ChargerDonneesAsync();
         }
         catch (Exception ex)
         {
-            var page = ObtenirPageActive();
+            Message = ex.Message;
+            await ChargerDonneesAsync();
             if (page != null)
-            {
-                await page.DisplayAlertAsync("Retrait impossible", ex.Message, "OK");
-            }
+                await page.DisplayAlertAsync("Retrait refusé", ex.Message, "OK");
         }
     }
 
     /// <summary>
-    /// Transforme une réservation en première mise sur l'enchère (la voiture sera livrée à la fin du compteur si personne ne surenchérit)
+    /// Finalise l'achat immédiat d'une offre réservée via POST /orders/buy avant expiration (EF030, EF033, RM004, RM005, RM006)
     /// </summary>
     [RelayCommand]
     public async Task AcheterMaReservationAsync(Offre? offre)
     {
+        if (offre == null)
+            return;
+
         var page = ObtenirPageActive();
-        if (offre == null || page == null)
+        if (offre.ReservationEstExpiree)
+        {
+            Message = "Cette réservation a expiré. Resynchronisation en cours...";
+            await ChargerDonneesAsync();
             return;
+        }
 
-        bool confirmer = await page.DisplayAlertAsync(
-            "Placer ma mise sur l'enchère",
-            $"Voulez-vous miser {offre.ValeurJetonsFormatee} ({offre.PrixReelFormate}) sur {offre.Carte?.NomComplet} ?\n\nVous remporterez la voiture à la fin du compte à rebours si aucun autre joueur ne surenchérit.",
-            "Miser",
-            "Annuler");
+        if (page != null)
+        {
+            bool confirmer = await page.DisplayAlertAsync(
+                "Confirmer l'achat réservé",
+                $"Confirmez-vous l'acquisition immédiate de {offre.Carte?.NomComplet} ?\n\n• Vendeur : {offre.VendeurFormate}\n• Montant : {offre.PrixReelFormate}",
+                "Confirmer l'achat",
+                "Annuler");
 
-        if (!confirmer)
-            return;
+            if (!confirmer)
+                return;
+        }
+
+        if (!clesIdempotenceReservations.TryGetValue(offre.Identifiant, out string? cleIdempotence))
+        {
+            cleIdempotence = Guid.NewGuid().ToString();
+            clesIdempotenceReservations[offre.Identifiant] = cleIdempotence;
+        }
 
         try
         {
-            await serviceApi.EncherirSurOffreAsync(offre.Identifiant, offre.ValeurJetons);
+            RecuTransaction recu = await serviceApi.AcheterOffreAsync(offre.Identifiant, cleIdempotence);
+            clesIdempotenceReservations.Remove(offre.Identifiant);
+            Message = $"Achat réservé confirmé (Transaction #{recu.IdentifiantTransaction} · {recu.MontantFormate}).";
             await ChargerDonneesAsync();
-            await page.DisplayAlertAsync("Mise validée", $"Vous menez maintenant l'enchère sur {offre.Carte?.NomComplet} !", "OK");
+
+            if (page != null)
+            {
+                await page.DisplayAlertAsync(
+                    "Reçu d'achat confirmé",
+                    $"✅ Transaction #{recu.IdentifiantTransaction}\nMontant : {recu.MontantFormate}\nDate : {recu.DateLocaleFormatee}",
+                    "OK");
+            }
         }
         catch (Exception ex)
         {
-            await page.DisplayAlertAsync("Erreur", ex.Message, "OK");
+            Message = ex.Message;
+            await ChargerDonneesAsync();
+            if (page != null)
+                await page.DisplayAlertAsync("Achat refusé", ex.Message, "OK");
         }
     }
 
     /// <summary>
-    /// Annule une réservation active et libère l'offre sur le marché uniquement après validation du serveur
+    /// Annule une réservation active via DELETE /reservations/{id} uniquement après validation du serveur (EF033)
     /// </summary>
     [RelayCommand]
     public async Task AnnulerMaReservationAsync(Offre? offre)
@@ -324,23 +386,48 @@ public partial class OrdresVueModele : ObservableObject
         if (offre == null)
             return;
 
+        string idCible = !string.IsNullOrWhiteSpace(offre.IdentifiantReservation)
+            ? offre.IdentifiantReservation!
+            : offre.Identifiant;
+
         try
         {
-            await serviceApi.AnnulerReservationAsync(offre.Identifiant);
+            await serviceApi.AnnulerReservationAsync(idCible);
+            Message = "Réservation annulée et offre libérée sur le serveur.";
             await ChargerDonneesAsync();
         }
         catch (Exception ex)
         {
+            Message = ex.Message;
+            await ChargerDonneesAsync();
             var page = ObtenirPageActive();
             if (page != null)
-            {
                 await page.DisplayAlertAsync("Annulation refusée", ex.Message, "OK");
-            }
         }
     }
 
+    private static async Task<DateTime?> DemanderValiditeOrdreUtcAsync(Page page)
+    {
+        string choixValidite = await page.DisplayActionSheetAsync(
+            "Durée de validité de l'ordre automatique :",
+            "Annuler",
+            null,
+            "24 heures",
+            "7 jours",
+            "30 jours");
+
+        if (string.IsNullOrWhiteSpace(choixValidite) || choixValidite == "Annuler")
+            return null;
+
+        if (choixValidite == "24 heures")
+            return DateTime.UtcNow.AddDays(1);
+        if (choixValidite == "30 jours")
+            return DateTime.UtcNow.AddDays(30);
+        return DateTime.UtcNow.AddDays(7);
+    }
+
     /// <summary>
-    /// Crée un ordre automatique d'achat déclenché dès que le prix d'un modèle descend sous le seuil choisi
+    /// Crée un ordre d'achat automatique sur le serveur via POST /conditional-orders (EF040, RM007, REC09)
     /// </summary>
     [RelayCommand]
     public async Task CreerOrdreAchatAutoAsync()
@@ -354,21 +441,31 @@ public partial class OrdresVueModele : ObservableObject
             "Saisissez la marque ou le modèle recherché :",
             "Rechercher",
             "Annuler",
-            placeholder: "Marque ou modèle");
+            placeholder: "Ex : Porsche, Ferrari, Supra...");
 
         if (string.IsNullOrWhiteSpace(terme))
             return;
 
-        var resultats = await serviceApi.RecupererCatalogueAsync(terme.Trim());
-        if (resultats == null || resultats.Count == 0)
+        List<Carte> resultats;
+        try
         {
-            await page.DisplayAlertAsync("Aucun résultat", "Aucune voiture du catalogue ne correspond à cette recherche.", "OK");
+            resultats = await serviceApi.RecupererCatalogueAsync(terme.Trim());
+        }
+        catch (Exception ex)
+        {
+            await page.DisplayAlertAsync("Catalogue indisponible", ex.Message, "OK");
+            return;
+        }
+
+        if (resultats.Count == 0)
+        {
+            await page.DisplayAlertAsync("Aucun résultat", "Aucune carte officielle ne correspond à cette recherche.", "OK");
             return;
         }
 
         var premiersChoix = resultats.Take(6).ToList();
-        var libelles = premiersChoix.Select(c => $"{c.NomComplet} ({c.ValeurJetonsFormatee})").ToArray();
-        string choix = await page.DisplayActionSheetAsync("Choisissez la voiture à surveiller :", "Annuler", null, libelles);
+        var libelles = premiersChoix.Select(c => $"{c.NomComplet} ({c.PrixReelFormate})").ToArray();
+        string choix = await page.DisplayActionSheetAsync("Choisissez la carte cible :", "Annuler", null, libelles);
         if (string.IsNullOrWhiteSpace(choix) || choix == "Annuler")
             return;
 
@@ -378,41 +475,43 @@ public partial class OrdresVueModele : ObservableObject
 
         Carte carteChoisie = premiersChoix[indexChoisi];
         string? texteSeuil = await page.DisplayPromptAsync(
-            "Seuil maximum d'achat (en Jetons)",
-            $"Cours actuel de {carteChoisie.NomComplet} : {carteChoisie.ValeurJetonsFormatee}.\nÀ quel prix maximum (en Jetons) souhaitez-vous acheter automatiquement ?",
-            "Créer l'ordre",
+            $"Seuil maximum d'achat ({carteChoisie.DeviseCours})",
+            $"Cours actuel de {carteChoisie.NomComplet} : {carteChoisie.PrixReelFormate}.\nÀ quel prix maximum souhaitez-vous déclencher l'achat côté serveur ?",
+            "Continuer",
             "Annuler",
-            placeholder: "Seuil maximum en Jetons",
+            placeholder: "Ex : 1500.00",
             keyboard: Keyboard.Numeric);
 
         if (string.IsNullOrWhiteSpace(texteSeuil))
             return;
 
         string propre = texteSeuil.Replace(" ", "").Replace(',', '.');
-        if (!decimal.TryParse(propre, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal seuilJetons) || seuilJetons <= 0m)
+        if (!decimal.TryParse(propre, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal seuilPrix) || seuilPrix <= 0m)
         {
-            await page.DisplayAlertAsync("Seuil invalide", "Veuillez saisir un seuil en Jetons strictement supérieur à zéro.", "OK");
+            await page.DisplayAlertAsync("Seuil invalide", "Veuillez saisir un montant strictement supérieur à zéro.", "OK");
             return;
         }
 
+        DateTime? dateExpirationUtc = await DemanderValiditeOrdreUtcAsync(page);
+        if (!dateExpirationUtc.HasValue)
+            return;
+
         try
         {
-            await serviceApi.CreerOrdreConditionnelAsync("buy", carteChoisie, seuilJetons);
-            OngletActifIndex = 2;
-            await ChargerDonneesAsync();
+            await EnregistrerOrdreConditionnelDirectAsync("buy", carteChoisie, Math.Round(seuilPrix, 2), null, 1, dateExpirationUtc.Value);
             await page.DisplayAlertAsync(
-                "Ordre enregistré",
-                $"Votre ordre d'achat automatique pour {carteChoisie.NomComplet} (≤ {Carte.FormaterMontantJetons(seuilJetons)}) est actif.",
+                "Ordre enregistré sur le serveur",
+                $"✅ Votre ordre d'achat automatique sur {carteChoisie.NomComplet} (cours ≤ {Carte.FormaterMontant(seuilPrix, carteChoisie.DeviseCours)}) est actif.",
                 "OK");
         }
         catch (Exception ex)
         {
-            await page.DisplayAlertAsync("Erreur", ex.Message, "OK");
+            await page.DisplayAlertAsync("Création refusée", ex.Message, "OK");
         }
     }
 
     /// <summary>
-    /// Crée un ordre automatique de vente sur une voiture libre du garage lorsque le cours atteint le seuil choisi
+    /// Crée un ordre de vente automatique sur un exemplaire possédé éligible via POST /conditional-orders (EF041, RM003, RM007)
     /// </summary>
     [RelayCommand]
     public async Task CreerOrdreVenteAutoAsync()
@@ -421,23 +520,33 @@ public partial class OrdresVueModele : ObservableObject
         if (page == null)
             return;
 
-        var portefeuille = await serviceApi.RecupererPortefeuilleAsync();
-        var eligibles = (portefeuille.CartesPossedees ?? new ObservableCollection<CartePossedee>())
-            .Where(c => !serviceApi.ExemplaireEstEnVente(c))
+        Portefeuille portefeuille;
+        try
+        {
+            portefeuille = await serviceApi.RecupererPortefeuilleAsync();
+        }
+        catch (Exception ex)
+        {
+            await page.DisplayAlertAsync("Portefeuille indisponible", ex.Message, "OK");
+            return;
+        }
+
+        var eligibles = portefeuille.CartesPossedees
+            .Where(c => !c.EstEngageeDansOperation)
             .ToList();
 
         if (eligibles.Count == 0)
         {
             await page.DisplayAlertAsync(
-                "Aucune voiture éligible",
-                "Vous ne possédez aucune voiture libre dans votre garage (les voitures déjà en vente ne sont pas éligibles).",
+                "Aucun exemplaire éligible",
+                "Vous ne possédez aucun exemplaire libre dans votre portefeuille (les exemplaires déjà engagés sur le marché ne sont pas éligibles).",
                 "OK");
             return;
         }
 
         var choixCartes = eligibles.Take(8).ToList();
-        var libelles = choixCartes.Select(c => $"{c.Carte.NomComplet} (Valeur : {c.ValeurJetonsFormatee})").ToArray();
-        string choix = await page.DisplayActionSheetAsync("Choisissez la voiture de votre garage :", "Annuler", null, libelles);
+        var libelles = choixCartes.Select(c => $"{c.Carte.NomComplet} (Cours : {c.ValeurActuelleFormatee})").ToArray();
+        string choix = await page.DisplayActionSheetAsync("Choisissez l'exemplaire à vendre sous condition :", "Annuler", null, libelles);
         if (string.IsNullOrWhiteSpace(choix) || choix == "Annuler")
             return;
 
@@ -447,42 +556,69 @@ public partial class OrdresVueModele : ObservableObject
 
         CartePossedee exemplaire = choixCartes[indexCarte];
         string? texteSeuil = await page.DisplayPromptAsync(
-            "Seuil minimum de vente (en Jetons)",
-            $"Valeur actuelle de {exemplaire.Carte.NomComplet} : {exemplaire.ValeurJetonsFormatee}.\nÀ partir de quel cours (en Jetons) souhaitez-vous la mettre en vente automatiquement ?",
-            "Créer l'ordre",
+            $"Seuil minimum de vente ({exemplaire.Devise})",
+            $"Cours actuel de {exemplaire.Carte.NomComplet} : {exemplaire.ValeurActuelleFormatee}.\nÀ partir de quel cours souhaitez-vous déclencher la vente côté serveur ?",
+            "Continuer",
             "Annuler",
-            placeholder: "Seuil minimum en Jetons",
+            placeholder: "Ex : 3200.00",
             keyboard: Keyboard.Numeric);
 
         if (string.IsNullOrWhiteSpace(texteSeuil))
             return;
 
         string propre = texteSeuil.Replace(" ", "").Replace(',', '.');
-        if (!decimal.TryParse(propre, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal seuilJetons) || seuilJetons <= 0m)
+        if (!decimal.TryParse(propre, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal seuilPrix) || seuilPrix <= 0m)
         {
-            await page.DisplayAlertAsync("Seuil invalide", "Veuillez saisir un seuil en Jetons strictement supérieur à zéro.", "OK");
+            await page.DisplayAlertAsync("Seuil invalide", "Veuillez saisir un montant strictement supérieur à zéro.", "OK");
             return;
         }
 
+        DateTime? dateExpirationUtc = await DemanderValiditeOrdreUtcAsync(page);
+        if (!dateExpirationUtc.HasValue)
+            return;
+
         try
         {
-            string identifiantExemplaire = exemplaire.IdentifiantExemplaire ?? exemplaire.Identifiant;
-            await serviceApi.CreerOrdreConditionnelAsync("sell", exemplaire.Carte, seuilJetons, identifiantExemplaire);
-            OngletActifIndex = 2;
-            await ChargerDonneesAsync();
+            string idExemplaire = exemplaire.IdentifiantExemplaire ?? exemplaire.Identifiant;
+            await EnregistrerOrdreConditionnelDirectAsync("sell", exemplaire.Carte, Math.Round(seuilPrix, 2), idExemplaire, 1, dateExpirationUtc.Value);
             await page.DisplayAlertAsync(
-                "Ordre enregistré",
-                $"Votre ordre de vente automatique pour {exemplaire.Carte.NomComplet} (≥ {Carte.FormaterMontantJetons(seuilJetons)}) est actif.",
+                "Ordre enregistré sur le serveur",
+                $"✅ Votre ordre de vente automatique sur {exemplaire.Carte.NomComplet} (cours ≥ {Carte.FormaterMontant(seuilPrix, exemplaire.Devise)}) est actif.",
                 "OK");
         }
         catch (Exception ex)
         {
-            await page.DisplayAlertAsync("Erreur", ex.Message, "OK");
+            await page.DisplayAlertAsync("Création refusée", ex.Message, "OK");
         }
     }
 
     /// <summary>
-    /// Modifie le seuil en Jetons d'un ordre automatique actif
+    /// Méthode directe utilisée par les commandes UI et les tests automatisés pour créer un ordre serveur et rafraîchir l'onglet (REC09)
+    /// </summary>
+    public async Task<OrdreConditionnel> EnregistrerOrdreConditionnelDirectAsync(
+        string typeOrdre,
+        Carte carte,
+        decimal seuilPrix,
+        string? identifiantExemplaire = null,
+        int quantite = 1,
+        DateTime? dateExpirationUtc = null)
+    {
+        OrdreConditionnel cree = await serviceApi.CreerOrdreConditionnelAsync(
+            typeOrdre,
+            carte,
+            seuilPrix,
+            identifiantExemplaire,
+            quantite,
+            dateExpirationUtc);
+
+        OngletActifIndex = 2;
+        await ChargerDonneesAsync();
+        Message = $"Ordre automatique créé (#{cree.Identifiant}) et pris en charge par le serveur.";
+        return cree;
+    }
+
+    /// <summary>
+    /// Modifie le seuil d'un ordre actif via PATCH /conditional-orders/{id} avec resynchronisation en cas de conflit 409 (EF043, REC10)
     /// </summary>
     [RelayCommand]
     public async Task ModifierSeuilOrdreAutoAsync(OrdreConditionnel? ordre)
@@ -492,11 +628,11 @@ public partial class OrdresVueModele : ObservableObject
             return;
 
         string? saisie = await page.DisplayPromptAsync(
-            "Modifier le seuil (en Jetons)",
-            $"Nouveau seuil en Jetons pour {ordre.Carte?.NomComplet ?? "cet ordre"} :",
-            "Valider",
+            $"Modifier le seuil ({ordre.Devise})",
+            $"Nouveau seuil déclencheur pour {ordre.NomCarteAffichee} :",
+            "Enregistrer",
             "Annuler",
-            initialValue: ordre.SeuilJetons.ToString(CultureInfo.InvariantCulture),
+            initialValue: Math.Round(ordre.SeuilPrix, 2).ToString("0.##", CultureInfo.InvariantCulture),
             keyboard: Keyboard.Numeric);
 
         if (string.IsNullOrWhiteSpace(saisie))
@@ -505,49 +641,66 @@ public partial class OrdresVueModele : ObservableObject
         string propre = saisie.Replace(" ", "").Replace(',', '.');
         if (!decimal.TryParse(propre, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal nouveauSeuil) || nouveauSeuil <= 0m)
         {
-            await page.DisplayAlertAsync("Seuil invalide", "Veuillez saisir un nombre de Jetons supérieur à zéro.", "OK");
+            await page.DisplayAlertAsync("Seuil invalide", "Veuillez saisir un montant strictement supérieur à zéro.", "OK");
             return;
         }
 
+        await ModifierSeuilOrdreDirectAsync(ordre, Math.Round(nouveauSeuil, 2), page);
+    }
+
+    public async Task ModifierSeuilOrdreDirectAsync(OrdreConditionnel ordre, decimal nouveauSeuil, Page? page = null)
+    {
         try
         {
-            await serviceApi.ModifierOrdreConditionnelAsync(ordre.Identifiant, nouveauSeuil);
+            await serviceApi.ModifierOrdreConditionnelAsync(ordre.Identifiant, nouveauSeuil, ordre.DateExpiration?.UtcDateTime);
+            Message = "Seuil de l'ordre automatique mis à jour sur le serveur.";
             await ChargerDonneesAsync();
         }
         catch (Exception ex)
         {
-            await page.DisplayAlertAsync("Modification impossible", ex.Message, "OK");
+            // REC10 : resynchronise immédiatement l'état réel de l'ordre si le serveur signale qu'il vient d'être exécuté
+            Message = ex.Message;
+            await ChargerDonneesAsync();
+            if (page != null)
+                await page.DisplayAlertAsync("Modification refusée", ex.Message, "OK");
         }
     }
 
     /// <summary>
-    /// Annule un ordre automatique actif après confirmation
+    /// Annule un ordre actif via DELETE /conditional-orders/{id} et resynchronise proprement en cas d'exécution concurrente 409 (EF043, REC10)
     /// </summary>
     [RelayCommand]
     public async Task AnnulerOrdreAutoAsync(OrdreConditionnel? ordre)
     {
+        if (ordre == null)
+            return;
+
         var page = ObtenirPageActive();
-        if (ordre == null || page == null)
-            return;
+        if (page != null)
+        {
+            bool confirmer = await page.DisplayAlertAsync(
+                "Annuler l'ordre automatique",
+                $"Confirmez-vous l'annulation de votre ordre sur {ordre.NomCarteAffichee} ({ordre.SeuilCompletFormate}) ?",
+                "Annuler l'ordre",
+                "Conserver");
 
-        bool confirmer = await page.DisplayAlertAsync(
-            "Annuler l'ordre automatique",
-            $"Voulez-vous annuler votre consigne sur {ordre.Carte?.NomComplet} ({ordre.SeuilCompletFormate}) ?",
-            "Oui, annuler",
-            "Conserver");
-
-        if (!confirmer)
-            return;
+            if (!confirmer)
+                return;
+        }
 
         try
         {
             await serviceApi.AnnulerOrdreConditionnelAsync(ordre.Identifiant);
+            Message = "Ordre automatique annulé sur le serveur.";
             await ChargerDonneesAsync();
         }
         catch (Exception ex)
         {
+            // REC10 : si l'ordre s'est exécuté juste avant l'annulation (409), on recharge immédiatement son statut réel sans corruption locale
+            Message = ex.Message;
             await ChargerDonneesAsync();
-            await page.DisplayAlertAsync("Annulation refusée", ex.Message, "OK");
+            if (page != null)
+                await page.DisplayAlertAsync("Annulation impossible", ex.Message, "OK");
         }
     }
 
@@ -568,12 +721,7 @@ public partial class OrdresVueModele : ObservableObject
     {
         if (int.TryParse(SaisiePage?.Trim(), out int numeroPage))
         {
-            if (numeroPage < 1)
-                numeroPage = 1;
-            if (numeroPage > NombreTotalPages)
-                numeroPage = NombreTotalPages;
-
-            PageActuelle = numeroPage;
+            PageActuelle = Math.Clamp(numeroPage, 1, NombreTotalPages);
             SaisiePage = PageActuelle.ToString();
             MettreAJourPageOrdres();
         }
@@ -598,9 +746,9 @@ public partial class OrdresVueModele : ObservableObject
         var reservationsPage = toutesMesReservations.Skip(indexDepart).Take(TaillePage).ToList();
 
         foreach (var v in ventesPage)
-            v.ActualiserAffichageEnchere();
+            v.ActualiserAffichageOffre();
         foreach (var r in reservationsPage)
-            r.ActualiserAffichageEnchere();
+            r.ActualiserAffichageOffre();
 
         MesVentes = new ObservableCollection<Offre>(ventesPage);
         MesReservations = new ObservableCollection<Offre>(reservationsPage);
@@ -612,7 +760,7 @@ public partial class OrdresVueModele : ObservableObject
     {
         if (PageActuelle < NombreTotalPages)
         {
-            PageActuelle = PageActuelle + 1;
+            PageActuelle += 1;
             SaisiePage = PageActuelle.ToString();
             MettreAJourPageOrdres();
         }
@@ -623,7 +771,7 @@ public partial class OrdresVueModele : ObservableObject
     {
         if (PageActuelle > 1)
         {
-            PageActuelle = PageActuelle - 1;
+            PageActuelle -= 1;
             SaisiePage = PageActuelle.ToString();
             MettreAJourPageOrdres();
         }
@@ -644,7 +792,7 @@ public partial class OrdresVueModele : ObservableObject
     [RelayCommand]
     public async Task VoirDetailsCarteAsync(Offre? offre)
     {
-        if (offre == null || offre.Carte == null)
+        if (offre?.Carte == null)
             return;
 
         if (Shell.Current != null)

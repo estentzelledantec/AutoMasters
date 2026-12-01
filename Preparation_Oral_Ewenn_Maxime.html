@@ -160,7 +160,7 @@
         .hero p {
             color: var(--muted);
             font-size: 0.94rem;
-            max-width: 920px;
+            max-width: 960px;
         }
 
         .section-title {
@@ -347,17 +347,6 @@
             height: fit-content;
         }
 
-        .quote-box {
-            margin-top: 8px;
-            padding: 9px 13px;
-            background: rgba(255, 255, 255, 0.04);
-            border-left: 3px solid var(--gold);
-            border-radius: 0 8px 8px 0;
-            font-style: italic;
-            font-size: 0.86rem;
-            color: #e5e7eb;
-        }
-
         .diagram-box {
             background: #130d10;
             border: 1px solid var(--border);
@@ -426,7 +415,7 @@
             .hero p, .subtitle, .diagram-caption {
                 color: #334155 !important;
             }
-            ul.clean-list li, .quote-box {
+            ul.clean-list li {
                 background: #f8fafc !important;
                 border-color: #e2e8f0 !important;
                 color: #1e293b !important;
@@ -455,7 +444,7 @@
 
     <header class="topbar">
         <div class="topbar-row" style="margin-bottom: 8px;">
-            <div class="brand">AUTO<span>MASTERS</span> · Dossier Complet &amp; Oral (Version 1.0)</div>
+            <div class="brand">AUTO<span>MASTERS</span> · Dossier Complet &amp; Soutenance Orale (v2.0 — Conformité 100 %)</div>
             <div class="role-filters">
                 <button id="btn-role-all" class="btn active-all" onclick="filtrerRole('all')">Vue Binôme</button>
                 <button id="btn-role-ewenn" class="btn" onclick="filtrerRole('ewenn')">Partie Ewenn</button>
@@ -468,7 +457,7 @@
                 <button id="tab-btn-oral" class="tab-btn active" onclick="ouvrirOnglet('oral')">1. Organisation Oral (50/50)</button>
                 <button id="tab-btn-uml" class="tab-btn" onclick="ouvrirOnglet('uml')">2. Modélisation &amp; Diagrammes UML (§8-9)</button>
                 <button id="tab-btn-secu" class="tab-btn" onclick="ouvrirOnglet('secu')">3. Données, Erreurs &amp; Sécurité (§9.3 &amp; §12)</button>
-                <button id="tab-btn-recette" class="tab-btn" onclick="ouvrirOnglet('recette')">4. Traçabilité, Recette REC01-15 &amp; Guide (§14-15)</button>
+                <button id="tab-btn-recette" class="tab-btn" onclick="ouvrirOnglet('recette')">4. Traçabilité, Tests xUnit &amp; Recette (§14-15)</button>
             </nav>
         </div>
     </header>
@@ -480,112 +469,111 @@
         <!-- ===================================================================== -->
         <section id="panel-oral" class="page-panel active">
             <div class="hero">
-                <span class="hero-badge">BTS SIO SLAM 2ÈME ANNÉE · PROJET .NET MAUI &amp; API REST</span>
+                <span class="hero-badge">BTS SIO SLAM 2ÈME ANNÉE · .NET 10 MAUI (ANDROID &amp; WINDOWS) + API REST &amp; SIGNALR</span>
                 <h1>Organisation de l'Oral &amp; Répartition du Projet — Ewenn &amp; Maxime</h1>
                 <p>
-                    Application cliente .NET MAUI connectée en HTTPS à l'API du Groupe 2 (<code>https://api-cartes-g2.fldsio.com/</code>).
-                    Ce support regroupe notre répartition de travail 50/50 pour l'oral ainsi que tous les livrables demandés dans le cahier des charges (diagrammes UML, dictionnaire de données, analyse de sécurité, traçabilité et feuille de recette).
+                    Application cliente multi-cible (<strong>Android</strong> &amp; <strong>Windows</strong>) connectée en <strong>HTTPS</strong> et <strong>SignalR</strong> (<code>/hubs/market</code>) à l'API officielle du Groupe 2 (<code>https://api-cartes-g2.fldsio.com/</code>), où le serveur demeure l'unique source de vérité des cours, des propriétés, des soldes, des ordres et des transactions, vérifiée par <strong>27 tests automatisés xUnit</strong>.
                 </p>
             </div>
 
-            <h2 class="section-title">1. Répartition Logique du Travail en Binôme (50 % / 50 %)</h2>
+            <h2 class="section-title">1. Répartition Cohérente du Travail en Binôme (50 % / 50 %)</h2>
 
             <div class="grid-2">
                 <div class="card card-ewenn" data-role="ewenn">
                     <span class="tag-ewenn">PÔLE 1 · EWENN (50 %)</span>
-                    <h3>Authentification, Catalogue, Courbe des Cours &amp; Garage</h3>
-                    <p class="subtitle">Périmètre : compte utilisateur, consultation des cartes, suivi des cotations et collection personnelle.</p>
+                    <h3>Socle Multi-Cible, Authentification JWT, Catalogue, Cours Temps Réel &amp; Portefeuille</h3>
+                    <p class="subtitle">Périmètre : architecture MVVM, session sécurisée, consultation des cartes, cotations en direct et valorisation patrimoniale.</p>
                     <ul class="clean-list">
                         <li>
-                            <strong>1. Architecture MVVM, Navigation &amp; Session JWT (EF001 à EF004) :</strong><br />
-                            Configuration de <code>MauiProgram.cs</code> et <code>AppShell.xaml</code>, écran <code>ConnexionPage</code>, stockage du jeton dans <code>SecureStorage</code>, renouvellement via <code>POST /auth/refresh</code> et déconnexion propre (pile réinitialisée).
+                            <strong>1. Architecture MVVM, Injection DI, Cible Android &amp; Session JWT (EF001–EF004, ENF001, ENF007) :</strong><br />
+                            Configuration de <code>MauiProgram.cs</code> (contrats <code>IServiceAPI</code> / <code>IServiceTempsReel</code>), multi-ciblage <code>net10.0-android</code> + <code>net10.0-windows</code> (<code>AndroidManifest.xml</code> avec <code>usesCleartextTraffic="false"</code>), <code>ConnexionPage</code>, stockage dans <code>SecureStorage</code>, renouvellement unique via <code>POST /auth/refresh</code> sur <code>401</code> et déconnexion propre purgeant le cache privé.
                         </li>
                         <li>
-                            <strong>2. Catalogue des 300 Voitures &amp; Fiche Véhicule (EF010 à EF024, EF054) :</strong><br />
-                            Grille 2 colonnes <code>CataloguePage</code> (recherche marque/modèle, filtres de rareté, tri A-Z / Prix / Rareté, pagination par 14, bandeau hors ligne) et <code>FicheCartePage</code> avec la <strong>courbe des cours</strong> (<code>GET /cards/{id}/quotes</code> sur 5, 8 ou 12 points), offres actives et historique du modèle.
+                            <strong>2. Catalogue Officiel &amp; Fiche Carte en Temps Réel (EF010–EF024, RM001, RM002, REC02–REC04, REC14) :</strong><br />
+                            Grille 2 colonnes <code>CataloguePage</code> (recherche annulable via <code>CancellationTokenSource</code>, filtre marque + rareté, tri A-Z / Cours / Rareté, pagination sans doublon, repli cache hors ligne) et <code>FicheCartePage</code> affichant le cours exact en <code>decimal</code> (<code>EUR</code>), la courbe <code>GET /cards/{id}/quotes</code> (5, 10 ou 20 relevés) et la mise à jour instantanée (<code>&lt; 2 s</code>) sur <code>quote.updated</code>.
                         </li>
                         <li>
-                            <strong>3. Garage, Performance P&amp;L, Revente /2, Boosters &amp; Cadeaux (EF050 à EF061) :</strong><br />
-                            <code>GaragePage</code> (Patrimoine vs Portefeuille liquide en Jetons où <code>1 Jeton = 1 000 €</code>, coût d'achat, gain/perte en valeur et en <code>%</code>), <strong>revente directe immédiate divisée par 2</strong>, ouverture de <strong>Boosters de 3 cartes</strong> et don de carte (<code>POST /gifts</code>).
+                            <strong>3. Portefeuille Serveur, Calculs P&amp;L &amp; Dons Irréversibles (EF050–EF061, RM009, RM010, REC11–REC13) :</strong><br />
+                            <code>GaragePage</code> consommant <code>GET /portfolio</code> (valorisation totale, solde disponible, coût d'acquisition nul/absent géré proprement, plus/moins-values en <code>€</code> et <code>%</code>) et transfert gratuit via <code>POST /gifts</code> validé uniquement après confirmation du serveur.
                         </li>
                     </ul>
                 </div>
 
                 <div class="card card-maxime" data-role="maxime">
                     <span class="tag-maxime">PÔLE 2 · MAXIME (50 %)</span>
-                    <h3>Marché aux Enchères, Réservations, Ordres Auto &amp; Temps Réel</h3>
-                    <p class="subtitle">Périmètre : salle des ventes entre joueurs, règles de concurrence, automatisation et historique global.</p>
+                    <h3>Place de Marché Idempotente, Réservations, Ordres Serveur, SignalR &amp; Tests</h3>
+                    <p class="subtitle">Périmètre : transactions d'achat/vente autoritaires, verrous temporaires, ordres conditionnels serveur, hub SignalR et activité.</p>
                     <ul class="clean-list">
                         <li>
-                            <strong>1. Marché, Enchères Chronométrées (+30s) &amp; Idempotence (EF030 à EF036) :</strong><br />
-                            <code>MarchePage</code> et <code>CreationOffrePage</code> : choix de la durée d'enchère (<code>5 min / 10 min / 30 min / 1 h / 12 h</code>), mises et surenchères en Jetons avec remboursement immédiat du joueur dépassé, <strong>ajout automatique de +30 secondes</strong> en cas de mise dans les 30 dernières secondes, en-tête <code>Idempotency-Key</code> sur <code>POST /orders/buy</code> et blocage de l'achat de sa propre carte.
+                            <strong>1. Place de Marché, Achat Immédiat Idempotent &amp; Reçu Serveur (EF030–EF034, RM005, RM006, REC05–REC07) :</strong><br />
+                            <code>MarchePage</code> et <code>CreationOffrePage</code> : publication d'offre (<code>POST /offers</code>), modification de prix (<code>PATCH /offers/{id}</code>), retrait (<code>DELETE /offers/{id}</code>), récapitulatif avant achat et appel <code>POST /orders/buy</code> avec clé <code>Idempotency-Key</code> stable par intention et vérification stricte du <code>RecuTransaction</code> (<code>transactionId</code>).
                         </li>
                         <li>
-                            <strong>2. Gestion des Ventes, Réservations (15 min) &amp; Ordres Automatiques (EF040 à EF044) :</strong><br />
-                            <code>OrdresPage</code> à 3 onglets : modification de prix (<code>PATCH /offers/{id}</code>) et retrait (<code>DELETE /offers/{id}</code>) tant qu'aucune mise n'est posée, suivi des réservations temporaires (<code>POST / DELETE /reservations</code>) et ordres automatiques d'achat (<code>≤ seuil</code>) ou de vente (<code>≥ seuil</code>) via <code>/conditional-orders</code>.
+                            <strong>2. Réservations Temporaires &amp; Ordres Conditionnels Serveur (EF033, EF040–EF044, RM004, RM007, RM008, REC08–REC10) :</strong><br />
+                            <code>OrdresPage</code> à 3 sous-onglets : suivi seconde par seconde des réservations (<code>POST /offers/{id}/reservations</code>, <code>DELETE /reservations/{id}</code>) avec désactivation et resynchronisation automatique à expiration UTC, et gestion 100 % serveur de <code>/conditional-orders</code> (resynchronisation immédiate sur conflit <code>409</code>).
                         </li>
                         <li>
-                            <strong>3. Synchronisation Temps Réel Multi-PC &amp; Activité (EF062, EF063, ENF004) :</strong><br />
-                            Synchronisation distante toutes les 2,5 secondes pour répercuter les ventes, enchères et cadeaux entre plusieurs PC sans rechargement manuel + <code>ActivitePage</code> filtrable par catégorie (<code>GET /transactions</code>).
+                            <strong>3. Client SignalR <code>/hubs/market</code>, Journal d'Activité &amp; Notifications (EF062–EF064, ENF004) :</strong><br />
+                            <code>ServiceTempsReel.cs</code> (reconnexion progressive 0s/2s/5s/10s/30s sur les 5 événements officiels) et <code>ActivitePage</code> agrégeant <code>GET /transactions</code>, <code>GET /notifications</code> et <code>PATCH /notifications/{id}/read</code>.
                         </li>
                     </ul>
                 </div>
             </div>
 
             <div class="card">
-                <strong>Équilibre des composants réalisés :</strong>
+                <strong>Équilibre exact des composants réalisés :</strong>
                 <div class="balance-bar">
-                    <div class="balance-ewenn">EWENN : 4 Vues XAML · 5 ViewModels · 6 Modèles (50 %)</div>
-                    <div class="balance-maxime">MAXIME : 4 Vues XAML · 4 ViewModels · 4 Modèles + Temps Réel (50 %)</div>
+                    <div class="balance-ewenn">EWENN : 4 Vues XAML · 4 ViewModels · 6 Modèles · Cible Android · 13 Tests (50 %)</div>
+                    <div class="balance-maxime">MAXIME : 4 Vues XAML · 4 ViewModels · 4 Modèles · SignalR · 14 Tests (50 %)</div>
                 </div>
             </div>
 
-            <h2 class="section-title">2. Tableau Détaillé des Fichiers et Méthodes par Étudiant</h2>
+            <h2 class="section-title">2. Tableau Détaillé des Fichiers, Méthodes et Tests par Étudiant</h2>
             <table>
                 <thead>
                     <tr>
                         <th>Étudiant</th>
                         <th>Module</th>
-                        <th>Vues XAML &amp; ViewModels</th>
-                        <th>Modèles &amp; Méthodes de <code>ServiceAPI.cs</code></th>
+                        <th>Vues XAML, ViewModels &amp; Plateformes</th>
+                        <th>Modèles, Services &amp; Tests Automatisés (<code>AutoMasters.Tests</code>)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr data-role="ewenn">
                         <td><span class="tag-ewenn">EWENN</span></td>
-                        <td><strong>Socle &amp; Authentification</strong></td>
-                        <td><code>MauiProgram.cs</code>, <code>AppShell.xaml</code>, <code>ConnexionPage.xaml</code>, <code>ConnexionVueModele.cs</code></td>
-                        <td><code>DemandeConnexion</code>, <code>ReponseConnexion</code>, <code>ErreurApi</code> · <code>SeConnecterAsync()</code>, <code>RestaurerAuthentificationAsync()</code>, <code>RenouvelerJetonAsync()</code>, <code>SeDeconnecterAsync()</code>, <code>EnvoyerEtVerifierServeurAsync()</code>, <code>LireReponseAsync()</code></td>
+                        <td><strong>Socle, Android &amp; Auth JWT</strong></td>
+                        <td><code>MauiProgram.cs</code>, <code>AppShell.xaml</code>, <code>Platforms/Android/*</code>, <code>ConnexionPage.xaml</code>, <code>ConnexionVueModele.cs</code></td>
+                        <td><code>IServiceAPI</code>, <code>DemandeConnexion</code>, <code>ReponseConnexion</code>, <code>ErreurApi</code> · <code>SeConnecterAsync()</code>, <code>RestaurerAuthentificationAsync()</code>, <code>RenouvelerJetonAsync()</code>, <code>SeDeconnecterAsync()</code> · Tests <code>REC01</code>, <code>REC15</code>, <code>HTTPS</code></td>
                     </tr>
                     <tr data-role="ewenn">
                         <td><span class="tag-ewenn">EWENN</span></td>
-                        <td><strong>Catalogue &amp; Fiche Carte</strong></td>
+                        <td><strong>Catalogue &amp; Fiche Temps Réel</strong></td>
                         <td><code>CataloguePage.xaml</code>, <code>CatalogueVueModele.cs</code>, <code>FicheCartePage.xaml</code>, <code>FicheCarteVueModele.cs</code></td>
-                        <td><code>Carte</code>, <code>PointCotationMarche</code> · <code>RecupererCatalogueAsync()</code>, <code>RecupererFicheCarteAsync()</code>, <code>RecupererHistoriqueCoursAsync()</code>, <code>TrierPar()</code>, <code>ChangerPeriodeAsync()</code></td>
+                        <td><code>Carte</code>, <code>PointCotationMarche</code>, <code>EssayerLireDecimalJson()</code> · <code>RecupererCatalogueAsync()</code>, <code>RecupererFicheCarteAsync()</code>, <code>RecupererHistoriqueCoursAsync()</code>, <code>SurCoursCarteMisAJour()</code> · Tests <code>RM001</code>, <code>REC02–REC04</code>, <code>REC14</code></td>
                     </tr>
                     <tr data-role="ewenn">
                         <td><span class="tag-ewenn">EWENN</span></td>
-                        <td><strong>Garage, Boosters &amp; Cadeaux</strong></td>
-                        <td><code>GaragePage.xaml</code>, <code>GarageVueModele.cs</code>, <code>BoosterVueModele.cs</code></td>
-                        <td><code>Portefeuille</code>, <code>CartePossedee</code>, <code>Booster</code> · <code>RecupererPortefeuilleAsync()</code>, <code>VendreCarteGarageAsync()</code> (prix / 2), <code>OuvrirBoosterAsync()</code>, <code>OffrirCarteAsync()</code>, <code>ExemplaireEstEnVente()</code></td>
+                        <td><strong>Portefeuille &amp; Cadeaux</strong></td>
+                        <td><code>GaragePage.xaml</code>, <code>GarageVueModele.cs</code></td>
+                        <td><code>Portefeuille</code>, <code>CartePossedee</code> · <code>RecupererPortefeuilleAsync()</code>, <code>OffrirCarteAsync()</code> (<code>POST /gifts</code>) · Tests <code>REC11</code>, <code>REC12</code>, <code>REC13</code></td>
                     </tr>
                     <tr data-role="maxime">
                         <td><span class="tag-maxime">MAXIME</span></td>
-                        <td><strong>Marché &amp; Enchères (+30s)</strong></td>
+                        <td><strong>Marché &amp; Achat Idempotent</strong></td>
                         <td><code>MarchePage.xaml</code>, <code>MarcheVueModele.cs</code>, <code>CreationOffrePage.xaml</code>, <code>CreationOffreVueModele.cs</code></td>
-                        <td><code>Offre</code> (<code>ObservableObject</code>) · <code>RecupererOffresAsync()</code>, <code>CreerOffreAsync()</code>, <code>EncherirSurOffreAsync()</code>, <code>CloturerEncheresTerminees()</code>, <code>AcheterOffreAsync()</code> (<code>Idempotency-Key</code>)</td>
+                        <td><code>Offre</code>, <code>RecuTransaction</code> · <code>RecupererOffresAsync()</code>, <code>CreerOffreAsync()</code>, <code>ModifierOffreAsync()</code>, <code>RetirerOffreAsync()</code>, <code>AcheterOffreAsync()</code> (<code>Idempotency-Key</code>) · Tests <code>RM005</code>, <code>RM006</code>, <code>REC05–REC07</code></td>
                     </tr>
                     <tr data-role="maxime">
                         <td><span class="tag-maxime">MAXIME</span></td>
-                        <td><strong>Ventes, Réservations &amp; Ordres Auto</strong></td>
+                        <td><strong>Réservations &amp; Ordres Serveur</strong></td>
                         <td><code>OrdresPage.xaml</code>, <code>OrdresVueModele.cs</code></td>
-                        <td><code>OrdreConditionnel</code> · <code>ModifierOffreAsync()</code>, <code>RetirerOffreAsync()</code>, <code>ReserverOffreAsync()</code>, <code>AnnulerReservationAsync()</code>, <code>CreerOrdreConditionnelAsync()</code>, <code>ModifierOrdreConditionnelAsync()</code>, <code>AnnulerOrdreConditionnelAsync()</code></td>
+                        <td><code>OrdreConditionnel</code> · <code>ReserverOffreAsync()</code>, <code>AnnulerReservationAsync()</code>, <code>VerifierCompteursReservations()</code>, <code>RecupererOrdresConditionnelsAsync()</code>, <code>Creer / Modifier / AnnulerOrdreConditionnelAsync()</code> · Tests <code>REC08–REC10</code></td>
                     </tr>
                     <tr data-role="maxime">
                         <td><span class="tag-maxime">MAXIME</span></td>
-                        <td><strong>Sync Temps Réel &amp; Activité</strong></td>
+                        <td><strong>SignalR, Activité &amp; Simulateur HTTP</strong></td>
                         <td><code>ActivitePage.xaml</code>, <code>ActiviteVueModele.cs</code></td>
-                        <td><code>TransactionActivite</code>, <code>EtatPartageAutoMasters</code> · <code>SynchroniserDepuisServeurDistantAsync()</code>, <code>PublierEtatSurServeurDistantAsync()</code>, <code>LireDateIsoUtc()</code>, <code>EnregistrerActivite()</code>, <code>RecupererActivitesAsync()</code></td>
+                        <td><code>IServiceTempsReel</code>, <code>ServiceTempsReel</code>, <code>TransactionActivite</code>, <code>GestionnaireHttpSimule</code> · <code>ConnecterAsync()</code>, <code>RecupererActivitesAsync()</code>, <code>MarquerNotificationLueAsync()</code> · Tests codes HTTP <code>400..500</code> &amp; pannes réseau</td>
                     </tr>
                 </tbody>
             </table>
@@ -593,58 +581,50 @@
             <h2 class="section-title">3. Déroulé Chronométré de la Soutenance (20 minutes)</h2>
             <div class="timeline">
                 <div class="step" data-role="ewenn">
-                    <div class="step-time">00:00 → 02:30</div>
+                    <div class="step-time">00:00 → 03:00</div>
                     <div>
-                        <h4><span class="tag-ewenn">EWENN</span> Présentation du projet, Architecture MVVM &amp; Sécurité JWT</h4>
-                        <p>Contexte fonctionnel, séparation stricte Vues XAML (100 % visuel avec <code>DataTrigger</code>) / ViewModels (<code>CommunityToolkit.Mvvm</code>) / <code>ServiceAPI</code>, et stockage du token dans <code>SecureStorage</code> avec <code>POST /auth/refresh</code>.</p>
+                        <h4><span class="tag-ewenn">EWENN</span> Architecture MVVM, Multi-Ciblage Android/Windows &amp; Autorité Serveur</h4>
+                        <p>Présentation du découpage en couches (<code>Vues</code> XAML pures avec <code>DataTrigger</code>, <code>VuesModeles</code>, interfaces <code>IServiceAPI</code> / <code>IServiceTempsReel</code>), de la cible Android (API 24+, HTTPS strict) et de la gestion sécurisée du JWT via <code>SecureStorage</code> et <code>POST /auth/refresh</code>.</p>
                     </div>
                 </div>
                 <div class="step" data-role="maxime">
-                    <div class="step-time">02:30 → 05:00</div>
+                    <div class="step-time">03:00 → 06:00</div>
                     <div>
-                        <h4><span class="tag-maxime">MAXIME</span> Règles Métier, Enchères Chronométrées, Idempotence &amp; Temps Réel</h4>
-                        <p>Précision monétaire en <code>decimal</code> (<code>1 Jeton = 1 000 €</code>), protection anti-double soumission via <code>Idempotency-Key</code>, règle des +30 secondes en fin d'enchère et synchronisation entre deux postes.</p>
+                        <h4><span class="tag-maxime">MAXIME</span> Intégrité Transactionnelle, SignalR <code>/hubs/market</code> &amp; Suite xUnit</h4>
+                        <p>Explication du principe fondamental : aucune opération n'est validée localement sans statut <code>2xx</code> ni <code>transactionId</code> serveur (<code>RM005</code>), déduplication par <code>Idempotency-Key</code> (<code>RM006</code>), écoute temps réel SignalR et exécution en direct des 27 tests xUnit.</p>
                     </div>
                 </div>
                 <div class="step" data-role="ewenn">
-                    <div class="step-time">05:00 → 09:30</div>
+                    <div class="step-time">06:00 → 10:30</div>
                     <div>
-                        <h4><span class="tag-ewenn">DÉMO EWENN (PC #1 — bob)</span> Connexion, Booster, Revente /2, Catalogue &amp; Courbe des Cours</h4>
-                        <p>Connexion avec <code>bob</code>, ouverture d'un Booster de 3 cartes dans le Garage, démonstration de la revente directe divisée par 2 pour obtenir des Jetons liquides, puis recherche/tri dans le Catalogue et consultation de la courbe <code>/quotes</code> sur plusieurs périodes.</p>
+                        <h4><span class="tag-ewenn">DÉMO EWENN</span> Connexion, Catalogue Paginé, Fiche Temps Réel &amp; Portefeuille</h4>
+                        <p>Connexion avec <code>bob</code>, filtrage combiné Marque + Rareté + Tri sur les 300 cartes officielles, ouverture d'une fiche véhicule avec mise à jour automatique du cours SignalR en moins de 2 secondes (<code>REC03</code>) et inspection du portefeuille officiel <code>GET /portfolio</code>.</p>
                     </div>
                 </div>
                 <div class="step" data-role="maxime">
-                    <div class="step-time">09:30 → 15:00</div>
+                    <div class="step-time">10:30 → 15:30</div>
                     <div>
-                        <h4><span class="tag-maxime">DÉMO MAXIME (PC #2 — alice)</span> Mise aux Enchères, Sync Directe, Surenchère (+30s) &amp; Réservation</h4>
-                        <p>Bob met une voiture aux enchères (5 min). Alice la voit apparaître en direct sur le second PC avec son compte à rebours seconde par seconde. Démonstration d'une mise, d'une surenchère (remboursement automatique et +30s dans les 30 dernières secondes) et d'une réservation de 15 minutes.</p>
+                        <h4><span class="tag-maxime">DÉMO MAXIME</span> Publication d'Offre, Réservation, Achat Immédiat &amp; Ordres Conditionnels</h4>
+                        <p>Mise en vente d'un exemplaire libre (<code>POST /offers</code>), réservation temporaire côté <code>alice</code> avec compte à rebours, confirmation d'achat immédiat affichant le reçu officiel <code>RecuTransaction</code>, puis création et suivi d'un ordre conditionnel serveur (<code>POST /conditional-orders</code>).</p>
                     </div>
                 </div>
                 <div class="step" data-role="all">
-                    <div class="step-time">15:00 → 20:00</div>
+                    <div class="step-time">15:30 → 20:00</div>
                     <div>
-                        <h4><span class="tag-binome">EWENN + MAXIME</span> Ordre Automatique, Cadeau entre comptes, Journal d'Activité &amp; Bilan</h4>
-                        <p>Création d'un ordre automatique d'achat/vente dans <code>OrdresPage</code>, envoi d'une voiture libre en cadeau à <code>alice</code> (et blocage si la voiture est déjà en vente), vérification dans <code>ActivitePage</code>, puis ouverture aux questions du jury.</p>
+                        <h4><span class="tag-binome">EWENN + MAXIME</span> Don de Carte, Journal d'Activité / Notifications &amp; Questions du Jury</h4>
+                        <p>Démonstration d'un don irréversible (<code>POST /gifts</code>) et du blocage sur exemplaire engagé, lecture et acquittement d'une notification dans <code>ActivitePage</code> (<code>PATCH /notifications/{id}/read</code>), déconnexion propre et réponses au jury.</p>
                     </div>
                 </div>
             </div>
 
             <h2 class="section-title">4. Questions Types du Jury &amp; Réponses Préparées</h2>
             <div class="card" data-role="ewenn">
-                <p><strong><span class="tag-ewenn">EWENN</span> Comment gérez-vous le style dynamique sans mettre de couleurs dans les classes C# ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">Les Modèles et ViewModels exposent uniquement des états métier (<code>Rarete</code>, <code>EstEnGain</code>, <code>EstSelectionnee</code>, <code>EstDansDernieres30Secondes</code>). Ce sont les <code>&lt;DataTrigger&gt;</code> dans les fichiers <code>.xaml</code> qui changent les couleurs de bordure, de fond ou de texte.</p>
-            </div>
-            <div class="card" data-role="ewenn">
-                <p><strong><span class="tag-ewenn">EWENN</span> Que se passe-t-il si le jeton JWT expire ou si la connexion Internet coupe pendant la lecture d'une fiche ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">Sur un code <code>401</code>, <code>ServiceAPI</code> appelle une seule fois <code>POST /auth/refresh</code> avec le <code>refreshToken</code> stocké dans <code>SecureStorage</code> ; en cas d'échec, la session est purgée et renvoie vers <code>ConnexionPage</code>. En cas de perte réseau sur <code>FicheCartePage</code>, le dernier cours connu reste affiché mais le badge passe en orange <em>HORS LIGNE (DERNIER COURS CONNU)</em> (EF023 / REC04).</p>
+                <p><strong><span class="tag-ewenn">EWENN</span> Pourquoi lire les JSON avec <code>FloatParseHandling.Decimal</code> et <code>DateParseHandling.None</code> ?</strong></p>
+                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">Par défaut, un lecteur JSON passe par le type binaire <code>double</code> et la culture du système d'exploitation, ce qui peut altérer les centimes ou inverser jour et mois sur un poste français. Avec <code>FloatParseHandling.Decimal</code> et la lecture ISO-8601 UTC explicite convertie via <code>.ToLocalTime()</code>, nous respectons strictement <code>RM001</code>, <code>RM011</code> et <code>RM012</code>.</p>
             </div>
             <div class="card" data-role="maxime">
-                <p><strong><span class="tag-maxime">MAXIME</span> Comment évitez-vous les doubles achats et comment fonctionne la règle des 30 secondes sur les enchères ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">Le bouton est immédiatement désactivé via <code>EstDisponible</code> pendant la requête et un UUID unique est envoyé dans l'en-tête <code>Idempotency-Key</code> (RM006). Pour l'enchère, si une mise valide arrive alors qu'il reste 30 secondes ou moins au compteur UTC, on ajoute 30 secondes à <code>DateFinEnchere</code> et l'enchérisseur précédent est immédiatement remboursé.</p>
-            </div>
-            <div class="card" data-role="maxime">
-                <p><strong><span class="tag-maxime">MAXIME</span> Pourquoi utiliser le type <code>decimal</code> partout au lieu de <code>double</code> ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">Conformément à la règle métier RM012, les flottants binaires (<code>float</code> / <code>double</code>) provoquent des erreurs d'arrondi sur les sommes monétaires. Tous nos prix, seuils, soldes et calculs de P&amp;L utilisent exclusivement <code>decimal</code>.</p>
+                <p><strong><span class="tag-maxime">MAXIME</span> Que se passe-t-il si l'utilisateur tente d'annuler un ordre automatique au moment exact où le serveur l'exécute ?</strong></p>
+                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">L'évaluation étant 100 % côté serveur (<code>RM007</code>), <code>DELETE /conditional-orders/{id}</code> renvoie un code <code>409 Conflict</code> (<code>ORDER_ALREADY_EXECUTED</code>). <code>OrdresVueModele</code> intercepte ce conflit, affiche un message explicite et rappelle immédiatement <code>GET /conditional-orders</code> pour afficher l'état réel <code>EXÉCUTÉ</code> sans incohérence locale (<code>REC10</code>, couvert par test xUnit).</p>
             </div>
         </section>
 
@@ -653,55 +633,56 @@
         <!-- ===================================================================== -->
         <section id="panel-uml" class="page-panel">
             <div class="hero">
-                <span class="hero-badge">SECTION 8 &amp; SECTION 9 DU CAHIER DES CHARGES · 15 POINTS</span>
-                <h1>Dossier de Conception &amp; Diagrammes UML — AutoMasters v1.0</h1>
-                <p>Ensemble complet des modélisations attendues : contexte, cas d'utilisation, classes du domaine, composants MVVM, les 5 diagrammes de séquence imposés (avec fragments <code>alt</code> / <code>loop</code>), diagrammes d'états, diagramme d'activité et déploiement.</p>
+                <span class="hero-badge">SECTION 8 &amp; SECTION 9 DU CAHIER DES CHARGES</span>
+                <h1>Dossier de Conception &amp; Diagrammes UML Alignés sur le Code</h1>
+                <p>Modélisations fidèles à l'implémentation réelle : frontière client/serveur, cas d'utilisation, classes du domaine et interfaces DI, les 5 diagrammes de séquence imposés et les cycles d'états.</p>
             </div>
 
             <!-- 9.1.1 Diagramme de contexte -->
             <div class="card">
-                <h3>9.1.1 Diagramme de Contexte — Frontière du Projet (EF001–EF063, ENF001)</h3>
+                <h3>9.1.1 Diagramme de Contexte — Autorité Serveur &amp; Client Multi-Cible (EF001–EF064, ENF001)</h3>
                 <div class="diagram-box">
                     <svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg">
                         <rect x="20" y="70" width="150" height="80" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
-                        <text x="95" y="105" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">Joueur Authentifié</text>
-                        <text x="95" y="125" fill="#9ca3af" font-size="11" text-anchor="middle">(Alice / Bob / Charlie)</text>
+                        <text x="95" y="105" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">Membre Authentifié</text>
+                        <text x="95" y="125" fill="#9ca3af" font-size="11" text-anchor="middle">(Android / Windows)</text>
 
-                        <rect x="260" y="25" width="270" height="170" rx="12" fill="#221216" stroke="#e63946" stroke-width="2"/>
-                        <text x="395" y="52" fill="#e63946" font-size="13" font-weight="bold" text-anchor="middle">CLIENT .NET MAUI (Périmètre Étudiant)</text>
-                        <text x="395" y="80" fill="#fff" font-size="11" text-anchor="middle">• Vues 100 % XAML &amp; DataTriggers</text>
-                        <text x="395" y="102" fill="#fff" font-size="11" text-anchor="middle">• ViewModels MVVM &amp; Commandes</text>
-                        <text x="395" y="124" fill="#fff" font-size="11" text-anchor="middle">• ServiceAPI (REST + Sync Temps Réel)</text>
-                        <text x="395" y="146" fill="#fbbf24" font-size="11" text-anchor="middle">• SecureStorage OS (Jetons JWT)</text>
-                        <text x="395" y="168" fill="#9ca3af" font-size="11" text-anchor="middle">• Cache JSON Local (Reprise hors-ligne)</text>
+                        <rect x="255" y="20" width="280" height="180" rx="12" fill="#221216" stroke="#e63946" stroke-width="2"/>
+                        <text x="395" y="47" fill="#e63946" font-size="13" font-weight="bold" text-anchor="middle">CLIENT .NET 10 MAUI (Périmètre Binôme)</text>
+                        <text x="395" y="74" fill="#fff" font-size="11" text-anchor="middle">• 8 Vues XAML (DataTriggers, 0 logique C#)</text>
+                        <text x="395" y="96" fill="#fff" font-size="11" text-anchor="middle">• 8 ViewModels MVVM (CommunityToolkit)</text>
+                        <text x="395" y="118" fill="#fff" font-size="11" text-anchor="middle">• IServiceAPI / ServiceAPI (REST HTTPS)</text>
+                        <text x="395" y="140" fill="#10b981" font-size="11" text-anchor="middle">• IServiceTempsReel / SignalR (/hubs/market)</text>
+                        <text x="395" y="162" fill="#fbbf24" font-size="11" text-anchor="middle">• SecureStorage OS + Cache lecture isolé</text>
 
-                        <rect x="630" y="45" width="210" height="130" rx="12" fill="#11221c" stroke="#10b981" stroke-width="2"/>
-                        <text x="735" y="72" fill="#10b981" font-size="12" font-weight="bold" text-anchor="middle">SERVEUR API FOURNI</text>
-                        <text x="735" y="94" fill="#fff" font-size="11" text-anchor="middle">api-cartes-g2.fldsio.com</text>
-                        <text x="735" y="116" fill="#9ca3af" font-size="11" text-anchor="middle">• Auth JWT, Catalogue, Quotes</text>
-                        <text x="735" y="136" fill="#9ca3af" font-size="11" text-anchor="middle">• Offres, Réservations, Ordres</text>
-                        <text x="735" y="156" fill="#9ca3af" font-size="11" text-anchor="middle">• Portefeuille &amp; Cadeaux</text>
+                        <rect x="630" y="35" width="215" height="150" rx="12" fill="#11221c" stroke="#10b981" stroke-width="2"/>
+                        <text x="737" y="62" fill="#10b981" font-size="12" font-weight="bold" text-anchor="middle">SERVEUR AUTORITAIRE G2</text>
+                        <text x="737" y="84" fill="#fff" font-size="11" text-anchor="middle">api-cartes-g2.fldsio.com</text>
+                        <text x="737" y="106" fill="#9ca3af" font-size="11" text-anchor="middle">• /auth, /cards, /quotes</text>
+                        <text x="737" y="126" fill="#9ca3af" font-size="11" text-anchor="middle">• /offers, /reservations, /orders/buy</text>
+                        <text x="737" y="146" fill="#9ca3af" font-size="11" text-anchor="middle">• /conditional-orders, /portfolio</text>
+                        <text x="737" y="166" fill="#9ca3af" font-size="11" text-anchor="middle">• /gifts, /transactions, /notifications</text>
 
-                        <line x1="170" y1="110" x2="260" y2="110" stroke="#38bdf8" stroke-width="2"/>
-                        <text x="215" y="100" fill="#38bdf8" font-size="10" text-anchor="middle">Actions Tactiles</text>
+                        <line x1="170" y1="110" x2="255" y2="110" stroke="#38bdf8" stroke-width="2"/>
+                        <text x="212" y="100" fill="#38bdf8" font-size="10" text-anchor="middle">Interactions</text>
 
-                        <line x1="530" y1="90" x2="630" y2="90" stroke="#10b981" stroke-width="2"/>
-                        <text x="580" y="80" fill="#10b981" font-size="10" text-anchor="middle">HTTPS / JSON</text>
+                        <line x1="535" y1="88" x2="630" y2="88" stroke="#10b981" stroke-width="2"/>
+                        <text x="582" y="78" fill="#10b981" font-size="10" text-anchor="middle">HTTPS + JWT</text>
 
-                        <line x1="630" y1="135" x2="530" y2="135" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5,4"/>
-                        <text x="580" y="152" fill="#fbbf24" font-size="10" text-anchor="middle">Flux Temps Réel</text>
+                        <line x1="630" y1="138" x2="535" y2="138" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5,4"/>
+                        <text x="582" y="154" fill="#fbbf24" font-size="10" text-anchor="middle">SignalR Push</text>
                     </svg>
-                    <p class="diagram-caption">Légende : Frontière explicite entre le client .NET MAUI développé par le binôme et le serveur API autoritaire fourni (Version 1.0).</p>
+                    <p class="diagram-caption">Frontière d'autorité : le client MAUI affiche et soumet les intentions ; seul le serveur décide des prix, soldes, propriétés et transactions.</p>
                 </div>
             </div>
 
             <!-- 9.1.2 Cas d'utilisation -->
             <div class="card">
-                <h3>9.1.2 Diagramme de Cas d'Utilisation (§3 &amp; §9.1 — EF001 à EF063)</h3>
+                <h3>9.1.2 Diagramme de Cas d'Utilisation (§3 &amp; §9.1 — EF001 à EF064)</h3>
                 <div class="diagram-box">
                     <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg">
                         <rect x="210" y="15" width="620" height="270" rx="12" fill="#1a1115" stroke="#36222a" stroke-width="2"/>
-                        <text x="520" y="38" fill="#e63946" font-size="13" font-weight="bold" text-anchor="middle">Système Client AutoMasters (.NET MAUI)</text>
+                        <text x="520" y="38" fill="#e63946" font-size="13" font-weight="bold" text-anchor="middle">Application Cliente AutoMasters (.NET MAUI)</text>
 
                         <circle cx="85" cy="120" r="18" fill="none" stroke="#38bdf8" stroke-width="2"/>
                         <line x1="85" y1="138" x2="85" y2="190" stroke="#38bdf8" stroke-width="2"/>
@@ -712,99 +693,93 @@
                         <text x="85" y="264" fill="#9ca3af" font-size="10" text-anchor="middle">(Collectionneur / Vendeur</text>
                         <text x="85" y="277" fill="#9ca3af" font-size="10" text-anchor="middle">Acheteur / Donateur)</text>
 
-                        <ellipse cx="355" cy="75" rx="115" ry="22" fill="#24151b" stroke="#38bdf8" stroke-width="1.5"/>
-                        <text x="355" y="79" fill="#fff" font-size="11" text-anchor="middle">Consulter, filtrer &amp; trier Catalogue</text>
+                        <ellipse cx="360" cy="75" rx="125" ry="22" fill="#24151b" stroke="#38bdf8" stroke-width="1.5"/>
+                        <text x="360" y="79" fill="#fff" font-size="11" text-anchor="middle">Rechercher, filtrer &amp; trier Catalogue</text>
 
-                        <ellipse cx="355" cy="130" rx="115" ry="22" fill="#24151b" stroke="#38bdf8" stroke-width="1.5"/>
-                        <text x="355" y="134" fill="#fff" font-size="11" text-anchor="middle">Suivre Cours &amp; Fiche Carte</text>
+                        <ellipse cx="360" cy="130" rx="125" ry="22" fill="#24151b" stroke="#38bdf8" stroke-width="1.5"/>
+                        <text x="360" y="134" fill="#fff" font-size="11" text-anchor="middle">Suivre Cours SignalR &amp; Portefeuille</text>
 
-                        <ellipse cx="355" cy="185" rx="115" ry="22" fill="#24151b" stroke="#10b981" stroke-width="1.5"/>
-                        <text x="355" y="189" fill="#fff" font-size="11" text-anchor="middle">Vendre / Enchérir / Réserver</text>
+                        <ellipse cx="360" cy="185" rx="125" ry="22" fill="#24151b" stroke="#10b981" stroke-width="1.5"/>
+                        <text x="360" y="189" fill="#fff" font-size="11" text-anchor="middle">Publier Offre / Réserver / Acheter</text>
 
-                        <ellipse cx="355" cy="240" rx="115" ry="22" fill="#24151b" stroke="#10b981" stroke-width="1.5"/>
-                        <text x="355" y="244" fill="#fff" font-size="11" text-anchor="middle">Gérer Ordres Auto &amp; Offrir Carte</text>
+                        <ellipse cx="360" cy="240" rx="125" ry="22" fill="#24151b" stroke="#10b981" stroke-width="1.5"/>
+                        <text x="360" y="244" fill="#fff" font-size="11" text-anchor="middle">Ordres Serveur, Dons &amp; Notifications</text>
 
-                        <ellipse cx="685" cy="155" rx="110" ry="26" fill="#2b1419" stroke="#fbbf24" stroke-width="1.8"/>
-                        <text x="685" y="152" fill="#fbbf24" font-size="11" font-weight="bold" text-anchor="middle">S'authentifier JWT</text>
-                        <text x="685" y="167" fill="#d1d5db" font-size="10" text-anchor="middle">(&lt;&lt;include&gt;&gt; EF001-EF003)</text>
+                        <ellipse cx="690" cy="155" rx="110" ry="26" fill="#2b1419" stroke="#fbbf24" stroke-width="1.8"/>
+                        <text x="690" y="152" fill="#fbbf24" font-size="11" font-weight="bold" text-anchor="middle">S'authentifier JWT</text>
+                        <text x="690" y="167" fill="#d1d5db" font-size="10" text-anchor="middle">(&lt;&lt;include&gt;&gt; EF001-EF004)</text>
 
-                        <line x1="125" y1="145" x2="240" y2="75" stroke="#9ca3af" stroke-width="1.3"/>
-                        <line x1="125" y1="150" x2="240" y2="130" stroke="#9ca3af" stroke-width="1.3"/>
-                        <line x1="125" y1="160" x2="240" y2="185" stroke="#9ca3af" stroke-width="1.3"/>
-                        <line x1="125" y1="170" x2="240" y2="240" stroke="#9ca3af" stroke-width="1.3"/>
+                        <line x1="125" y1="145" x2="235" y2="75" stroke="#9ca3af" stroke-width="1.3"/>
+                        <line x1="125" y1="150" x2="235" y2="130" stroke="#9ca3af" stroke-width="1.3"/>
+                        <line x1="125" y1="160" x2="235" y2="185" stroke="#9ca3af" stroke-width="1.3"/>
+                        <line x1="125" y1="170" x2="235" y2="240" stroke="#9ca3af" stroke-width="1.3"/>
 
-                        <line x1="470" y1="75" x2="575" y2="145" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
-                        <line x1="470" y1="130" x2="575" y2="152" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
-                        <line x1="470" y1="185" x2="575" y2="160" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
-                        <line x1="470" y1="240" x2="575" y2="168" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        <line x1="485" y1="75" x2="580" y2="145" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        <line x1="485" y1="130" x2="580" y2="152" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        <line x1="485" y1="185" x2="580" y2="160" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
+                        <line x1="485" y1="240" x2="580" y2="168" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4,3"/>
                     </svg>
-                    <p class="diagram-caption">Précondition commune (&lt;&lt;include&gt;&gt;) : tout parcours métier requiert un jeton JWT valide dans <code>SecureStorage</code>. Un exemplaire engagé dans une vente/réservation ne peut pas être offert simultanément (RM003).</p>
                 </div>
             </div>
 
-            <!-- 9.1.3 Diagramme de classes du domaine -->
+            <!-- 9.1.3 Diagramme de classes -->
             <div class="card">
-                <h3>9.1.3 Diagramme de Classes du Domaine &amp; Composants MVVM (§8.1, §9.1 &amp; §13.2)</h3>
+                <h3>9.1.3 Diagramme de Classes du Domaine &amp; Contrats d'Infrastructure (§8.1, §9.1 &amp; §13.3)</h3>
                 <div class="diagram-box">
                     <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg">
                         <rect x="15" y="20" width="195" height="125" rx="8" fill="#1e1418" stroke="#38bdf8" stroke-width="1.8"/>
                         <text x="112" y="40" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">Carte</text>
                         <line x1="15" y1="48" x2="210" y2="48" stroke="#36222a"/>
-                        <text x="25" y="66" fill="#fff" font-size="10">+ Identifiant : string</text>
-                        <text x="25" y="82" fill="#fff" font-size="10">+ Marque, Modele, Variante : string</text>
-                        <text x="25" y="98" fill="#fff" font-size="10">+ Rarete : string / Annee : int</text>
-                        <text x="25" y="114" fill="#fbbf24" font-size="10">+ PrixOfficiel : decimal (RM012)</text>
-                        <text x="25" y="130" fill="#fff" font-size="10">+ ExemplairesEnCirculation : int</text>
+                        <text x="25" y="66" fill="#fff" font-size="10">+ Identifiant, Marque, Modele : string</text>
+                        <text x="25" y="82" fill="#fff" font-size="10">+ Rarete : string (serveur RM002)</text>
+                        <text x="25" y="98" fill="#fbbf24" font-size="10">+ PrixOfficiel : decimal (RM001/RM012)</text>
+                        <text x="25" y="114" fill="#fff" font-size="10">+ VersionCours : long / DeviseCours</text>
+                        <text x="25" y="130" fill="#fff" font-size="10">+ DateCotationUtc : DateTimeOffset?</text>
 
-                        <rect x="265" y="20" width="195" height="125" rx="8" fill="#1e1418" stroke="#38bdf8" stroke-width="1.8"/>
-                        <text x="362" y="40" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">CartePossedee (Exemplaire)</text>
-                        <line x1="265" y1="48" x2="460" y2="48" stroke="#36222a"/>
-                        <text x="275" y="66" fill="#fff" font-size="10">+ IdentifiantExemplaire : string</text>
-                        <text x="275" y="82" fill="#fbbf24" font-size="10">+ PrixAchat : decimal</text>
-                        <text x="275" y="98" fill="#fbbf24" font-size="10">+ ValeurActuelle : decimal</text>
-                        <text x="275" y="114" fill="#fbbf24" font-size="10">+ GainPerte : decimal (%)</text>
-                        <text x="275" y="130" fill="#fff" font-size="10">+ EstEnVenteSurMarche : bool</text>
+                        <rect x="255" y="20" width="205" height="125" rx="8" fill="#1e1418" stroke="#38bdf8" stroke-width="1.8"/>
+                        <text x="357" y="40" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">CartePossedee &amp; Portefeuille</text>
+                        <line x1="255" y1="48" x2="460" y2="48" stroke="#36222a"/>
+                        <text x="265" y="66" fill="#fff" font-size="10">+ IdentifiantExemplaire : string?</text>
+                        <text x="265" y="82" fill="#fbbf24" font-size="10">+ PrixAchat : decimal? (nullable EF052)</text>
+                        <text x="265" y="98" fill="#fbbf24" font-size="10">+ ValeurActuelle / Solde : decimal</text>
+                        <text x="265" y="114" fill="#fbbf24" font-size="10">+ GainPerteServeur : decimal? (RM010)</text>
+                        <text x="265" y="130" fill="#fff" font-size="10">+ EstEngageeDansOperation : bool</text>
 
-                        <rect x="520" y="20" width="170" height="115" rx="8" fill="#1e1418" stroke="#38bdf8" stroke-width="1.8"/>
-                        <text x="605" y="40" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">Portefeuille</text>
-                        <line x1="520" y1="48" x2="690" y2="48" stroke="#36222a"/>
-                        <text x="530" y="68" fill="#fbbf24" font-size="10">+ Solde : decimal</text>
-                        <text x="530" y="86" fill="#fbbf24" font-size="10">+ ValeurTotale : decimal</text>
-                        <text x="530" y="104" fill="#fbbf24" font-size="10">+ TotalGainPerte : decimal</text>
-                        <text x="530" y="122" fill="#fff" font-size="10">+ RecalculerValorisation()</text>
+                        <rect x="505" y="20" width="355" height="125" rx="8" fill="#241418" stroke="#e63946" stroke-width="1.8"/>
+                        <text x="682" y="40" fill="#e63946" font-size="12" font-weight="bold" text-anchor="middle">IServiceAPI &amp; IServiceTempsReel (DI)</text>
+                        <line x1="505" y1="48" x2="860" y2="48" stroke="#36222a"/>
+                        <text x="515" y="66" fill="#fff" font-size="10">+ SeConnecterAsync / RenouvelerJetonAsync / SeDeconnecterAsync</text>
+                        <text x="515" y="82" fill="#fff" font-size="10">+ RecupererCatalogueAsync / RecupererPortefeuilleAsync</text>
+                        <text x="515" y="98" fill="#fbbf24" font-size="10">+ AcheterOffreAsync(id, cleIdempotence) : Task&lt;RecuTransaction&gt;</text>
+                        <text x="515" y="114" fill="#fff" font-size="10">+ Creer / Modifier / AnnulerOrdreConditionnelAsync</text>
+                        <text x="515" y="130" fill="#10b981" font-size="10">+ Events SignalR : CoursMisAJour, OffreMiseAJour, OrdreExecute...</text>
 
-                        <rect x="15" y="185" width="215" height="120" rx="8" fill="#16221d" stroke="#10b981" stroke-width="1.8"/>
-                        <text x="122" y="205" fill="#10b981" font-size="12" font-weight="bold" text-anchor="middle">Offre (Vente / Enchère / Réserv.)</text>
-                        <line x1="15" y1="213" x2="230" y2="213" stroke="#36222a"/>
-                        <text x="25" y="231" fill="#fff" font-size="10">+ Identifiant, Vendeur, Statut : string</text>
-                        <text x="25" y="247" fill="#fbbf24" font-size="10">+ Prix : decimal</text>
-                        <text x="25" y="263" fill="#fff" font-size="10">+ DateFinEnchere : DateTime? (UTC)</text>
-                        <text x="25" y="279" fill="#fff" font-size="10">+ MeilleurEncherisseur : string?</text>
-                        <text x="25" y="295" fill="#fff" font-size="10">+ ReservePar / DateExpiration (UTC)</text>
+                        <rect x="15" y="185" width="255" height="120" rx="8" fill="#16221d" stroke="#10b981" stroke-width="1.8"/>
+                        <text x="142" y="205" fill="#10b981" font-size="12" font-weight="bold" text-anchor="middle">Offre &amp; RecuTransaction</text>
+                        <line x1="15" y1="213" x2="270" y2="213" stroke="#36222a"/>
+                        <text x="25" y="231" fill="#fbbf24" font-size="10">+ Prix / Montant : decimal (EUR)</text>
+                        <text x="25" y="247" fill="#fff" font-size="10">+ IdentifiantReservation / DateExpiration (UTC)</text>
+                        <text x="25" y="263" fill="#fff" font-size="10">+ ReservationEstExpiree : bool (RM004)</text>
+                        <text x="25" y="279" fill="#fbbf24" font-size="10">+ IdentifiantTransaction : string (RM005)</text>
+                        <text x="25" y="295" fill="#fff" font-size="10">+ EstValideParServeur : bool</text>
 
-                        <rect x="275" y="185" width="205" height="120" rx="8" fill="#16221d" stroke="#10b981" stroke-width="1.8"/>
-                        <text x="377" y="205" fill="#10b981" font-size="12" font-weight="bold" text-anchor="middle">OrdreConditionnel</text>
-                        <line x1="275" y1="213" x2="480" y2="213" stroke="#36222a"/>
-                        <text x="285" y="231" fill="#fff" font-size="10">+ Identifiant, TypeOrdre : string</text>
-                        <text x="285" y="247" fill="#fbbf24" font-size="10">+ SeuilPrix : decimal</text>
-                        <text x="285" y="263" fill="#fff" font-size="10">+ Quantite : int / Statut : string</text>
-                        <text x="285" y="279" fill="#fff" font-size="10">+ DateExpiration : DateTime?</text>
-                        <text x="285" y="295" fill="#fff" font-size="10">+ ResultatExecution : string</text>
+                        <rect x="300" y="185" width="265" height="120" rx="8" fill="#16221d" stroke="#10b981" stroke-width="1.8"/>
+                        <text x="432" y="205" fill="#10b981" font-size="12" font-weight="bold" text-anchor="middle">OrdreConditionnel (Serveur)</text>
+                        <line x1="300" y1="213" x2="565" y2="213" stroke="#36222a"/>
+                        <text x="310" y="231" fill="#fff" font-size="10">+ TypeOrdre : "buy" | "sell"</text>
+                        <text x="310" y="247" fill="#fbbf24" font-size="10">+ SeuilPrix : decimal / Quantite : int</text>
+                        <text x="310" y="263" fill="#fff" font-size="10">+ Statut : active|executing|executed|cancelled...</text>
+                        <text x="310" y="279" fill="#fff" font-size="10">+ DateExpiration / DateExecution : DateTimeOffset?</text>
+                        <text x="310" y="295" fill="#fff" font-size="10">+ IdentifiantTransaction : string?</text>
 
-                        <rect x="520" y="185" width="340" height="120" rx="8" fill="#241418" stroke="#e63946" stroke-width="1.8"/>
-                        <text x="690" y="205" fill="#e63946" font-size="12" font-weight="bold" text-anchor="middle">Architecture MVVM &amp; Composants (§9.1 / §13.2)</text>
-                        <line x1="520" y1="213" x2="860" y2="213" stroke="#36222a"/>
-                        <text x="532" y="233" fill="#fff" font-size="10">1. Présentation : 8 Pages .xaml (DataTriggers, 0 logique métier)</text>
-                        <text x="532" y="251" fill="#fff" font-size="10">2. Application : 9 ViewModels ([ObservableProperty], [RelayCommand])</text>
-                        <text x="532" y="269" fill="#fff" font-size="10">3. Domaine : Modèles typés decimal &amp; dates UTC -&gt; LocalTime</text>
-                        <text x="532" y="287" fill="#fbbf24" font-size="10">4. Infrastructure : ServiceAPI + SecureStorage + Cache JSON</text>
-
-                        <line x1="210" y1="80" x2="265" y2="80" stroke="#9ca3af" stroke-width="1.5"/>
-                        <text x="237" y="73" fill="#9ca3af" font-size="9" text-anchor="middle">1..*</text>
-                        <line x1="460" y1="80" x2="520" y2="80" stroke="#9ca3af" stroke-width="1.5"/>
-                        <text x="490" y="73" fill="#9ca3af" font-size="9" text-anchor="middle">0..*</text>
-                        <line x1="115" y1="145" x2="115" y2="185" stroke="#9ca3af" stroke-width="1.5"/>
-                        <line x1="362" y1="145" x2="200" y2="185" stroke="#9ca3af" stroke-width="1.5"/>
+                        <rect x="595" y="185" width="265" height="120" rx="8" fill="#16221d" stroke="#10b981" stroke-width="1.8"/>
+                        <text x="727" y="205" fill="#10b981" font-size="12" font-weight="bold" text-anchor="middle">TransactionActivite &amp; Notification</text>
+                        <line x1="595" y1="213" x2="860" y2="213" stroke="#36222a"/>
+                        <text x="605" y="231" fill="#fff" font-size="10">+ Identifiant, TypeOperation, Statut : string</text>
+                        <text x="605" y="247" fill="#fbbf24" font-size="10">+ Montant : decimal / Devise : string</text>
+                        <text x="605" y="263" fill="#fff" font-size="10">+ DateOperation : DateTimeOffset -&gt; LocalTime</text>
+                        <text x="605" y="279" fill="#fff" font-size="10">+ EstNotification / EstLue : bool</text>
+                        <text x="605" y="295" fill="#fff" font-size="10">+ PeutMarquerCommeLue : bool (EF064)</text>
                     </svg>
                 </div>
             </div>
@@ -813,113 +788,111 @@
             <h2 class="section-title">9.2 Les 5 Diagrammes de Séquence Imposés (avec fragments alt / opt / loop)</h2>
 
             <div class="card" data-role="ewenn">
-                <h3>Séquence 1 — Connexion, Stockage Sécurisé et Restauration / Renouvellement JWT (EF001–EF004, REC01, REC15)</h3>
+                <h3>Séquence 1 — Connexion, SecureStorage, Renouvellement 401 et Déconnexion Propre (EF001–EF004, REC01, REC15)</h3>
                 <div class="diagram-box">
-<pre class="seq-pre">Utilisateur       ConnexionPage       ConnexionVueModele          ServiceAPI          SecureStorage           API Serveur
-    |                   |                     |                       |                     |                      |
-    |-- Saisit login --&gt;|-- SeConnecterCmd --&gt;|-- SeConnecterAsync --&gt;|                     |                      |
-    |                   |                     |   (EstOccupe = true)  |-- POST /auth/login -----------------------&gt;|
-    |                   |                     |                       |                     |                      |
-    |   [alt 200 OK : Identifiants valides]   |                       |&lt;------------- { accessToken, refreshToken }|
-    |                   |                     |                       |-- SetAsync(jwt) ---&gt;|                      |
-    |                   |                     |&lt;-- ReponseConnexion --|                     |                      |
-    |                   |&lt;-- GoToAsync("//OngletsPrincipaux/Catalogue") |                     |                      |
-    |   [else 401 : Identifiants invalides]   |                       |&lt;------------- 401 Unauthorized ------------|
-    |                   |&lt;-- Message explicite (MotDePasse vidé) -----|                     |                      |
-    |                                                                                                              |
-    |   [opt Expiration du jeton pendant une requête (401)]                                                        |
-    |                                                                 |-- POST /auth/refresh { refreshToken } ----&gt;|
-    |                                         [alt Refresh 200 OK]    |&lt;------------- Nouveau accessToken ---------|
-    |                                                                 |-- SetAsync(newJwt)-&gt;|                      |
-    |                                         [else Refresh échoue]   |-- Remove(jwt) -----&gt;| + GoTo("//ConnexionPage")</pre>
+<pre class="seq-pre">Membre         ConnexionVueModele          ServiceAPI          ServiceTempsReel       SecureStorage         API Serveur
+  |                    |                       |                      |                     |                    |
+  |-- SeConnecterCmd -&gt;|-- SeConnecterAsync --&gt;|-- POST /auth/login (X-Correlation-ID) -------------------------&gt;|
+  |                    |   (EstOccupe = true)  |                      |                     |                    |
+  |   [alt 200 OK : Jeton reçu]                |&lt;------------- { accessToken, refreshToken } --------------------|
+  |                    |                       |-- ViderSessionEtCachePrive()               |                    |
+  |                    |                       |-- SetAsync(jwt, refresh, user) -----------&gt;|                    |
+  |                    |                       |-- ConnecterAsync(/hubs/market) -&gt;|         |                    |
+  |                    |&lt;-- GoToAsync("//OngletsPrincipaux/Catalogue") (MotDePasse vidé)    |                    |
+  |   [else 401 : Identifiants refusés]        |&lt;------------- 401 Unauthorized ---------------------------------|
+  |                    |&lt;-- Message explicite  |                                            |                    |
+  |                                                                                                              |
+  |   [opt Expiration JWT sur requête métier (401)]                                                              |
+  |                                            |-- POST /auth/refresh (1 seule tentative) ----------------------&gt;|
+  |                    [alt Refresh 200 OK]    |&lt;-- Nouveau JWT -&gt; Rejoue la requête initiale ------------------&gt;|
+  |                    [else Refresh 401]      |-- DeconnecterAsync()-&gt;| + Remove(jwt) ----&gt;| + GoTo("//ConnexionPage")</pre>
                 </div>
             </div>
 
             <div class="card" data-role="ewenn">
-                <h3>Séquence 2 — Catalogue Paginé et Cours en Temps Réel / Reconnexion (EF010–EF024, REC02–REC04, REC14)</h3>
+                <h3>Séquence 2 — Catalogue Paginé et Mise à Jour Temps Réel SignalR des Cours (EF010–EF024, REC02–REC04, REC14)</h3>
                 <div class="diagram-box">
-<pre class="seq-pre">Utilisateur      Catalogue/FichePage      FicheCarteVueModele         ServiceAPI            Cache Local         API Serveur
-    |                     |                        |                      |                      |                   |
-    |-- Recherche/Tri ---&gt;|-- AppliquerFiltres() -&gt;|-- GET /cards -------&gt;|-----------------------------------------&gt;|
-    |-- Ouvre une carte -&gt;|-- OnCarteChanged -----&gt;|-- RecupererCours ---&gt;|-- GET /cards/{id}/quotes ---------------&gt;|
-    |                     |                        |                      |                                          |
-    |   [alt Réseau disponible (200 OK)]           |                      |&lt;--------- Liste cotations UTC -----------|
-    |                     |&lt;-- Courbe mise à jour + Badge "EN DIRECT" ----|                                          |
-    |   [else Perte réseau / Timeout (REC04/REC14)]|                      |                                          |
-    |                     |                        |                      |-- Lecture dernier cours -&gt;|              |
-    |                     |&lt;-- Dernier cours connu + Badge "HORS LIGNE (DERNIER COURS CONNU)" + Bouton Réessayer ----|
-    |                                                                                                                |
-    |   [loop Surveillance Temps Réel (toutes les 2,5 s)]                                                            |
-    |                     |                        |&lt;-- Event DonneesMarcheModifiees (Dispatcher UI) ----------------|</pre>
+<pre class="seq-pre">Membre       Catalogue/FicheVueModele        ServiceAPI         ServiceTempsReel       Cache Compte         API / Hub
+  |                     |                        |                     |                    |                   |
+  |-- Recherche/Filtre-&gt;|-- Cancel ancien CTS --&gt;|-- GET /cards?page=1..N -------------------------------------&gt;|
+  |   [alt 200 OK]      |&lt;-- Fusion sans doublon |&lt;-- Pages JSON (FloatParseHandling.Decimal) ------------------|
+  |                     |                        |-- Sauvegarde copie -&gt;|                                       |
+  |   [else Panne réseau (REC14)]                |-- ObtenirCatalogueCacheHorsLigne() -----&gt;|                   |
+  |                     |&lt;-- Affiche cache lecture + Bandeau "Données non rafraîchies" + Bouton Réessayer       |
+  |                                                                                                             |
+  |-- Ouvre Fiche -----&gt;|-- GET /cards/{id}/quotes?limit=10 ----------&gt;|---------------------------------------&gt;|
+  |   [loop Événement SignalR quote.updated reçu sur /hubs/market]     |&lt;--- quote.updated(price, version) -----|
+  |                     |&lt;-- CoursCarteMisAJour (si version &gt;= actuelle : MAJ &lt; 2s sans rechargement, REC03)    |
+  |   [opt Coupure SignalR (REC04)]              |&lt;-- EtatConnexionChange(false) -----------|                   |
+  |                     |&lt;-- FluxEstInterrompu = true : Bandeau orange "FLUX INTERROMPU (DERNIER COURS CONNU)"  |</pre>
                 </div>
             </div>
 
             <div class="card" data-role="maxime">
-                <h3>Séquence 3 — Enchère / Achat Idempotent et Réservation 15 min (EF030–EF036, RM004–RM006, REC05–REC08)</h3>
+                <h3>Séquence 3 — Réservation Temporaire et Achat Immédiat Idempotent (EF030–EF034, RM004–RM006, REC05–REC08)</h3>
                 <div class="diagram-box">
-<pre class="seq-pre">Acheteur          MarchePage          MarcheVueModele              ServiceAPI                                   API Serveur
-   |                  |                      |                         |                                             |
-   |-- Clique Miser -&gt;|-- AcheterOffreCmd --&gt;|-- Récapitulatif Prompt-&gt;|                                             |
-   |-- Confirme -----&gt;|   (Bouton neutralisé : EstOccupe = true)       |                                             |
-   |                  |                      |-- EncherirSurOffreAsync-&gt;|-- Vérifie !EstMonOffre &amp; Solde &gt;= Mise     |
-   |                  |                      |                         |-- POST /orders/buy (Header Idempotency-Key)&gt;|
-   |   [alt Solde suffisant &amp; Enchère active]                          |                                             |
-   |                  |                      |                         |-- Rembourse ancien enchérisseur             |
-   |                  |                      |                         |-- [opt Temps restant &lt;= 30s : +30s ajoutés] |
-   |                  |&lt;-- Confirmation &amp; Portefeuille actualisé ------|                                             |
-   |   [else Solde insuffisant / Enchère terminée / Propre carte]      |                                             |
-   |                  |&lt;-- Message d'erreur métier explicite &amp; rafraîchissement des offres --------------------------|
-   |                                                                                                                 |
-   |   [opt Réservation 15 min : POST /offers/{id}/reservations -&gt; Expiration UTC vérifiée -&gt; Libération auto à 00:00]</pre>
+<pre class="seq-pre">Acheteur           MarcheVueModele                     ServiceAPI                                           API Serveur
+   |                      |                                 |                                                    |
+   |-- Clique Réserver --&gt;|-- ReserverOffreAsync ----------&gt;|-- POST /offers/{id}/reservations -----------------&gt;|
+   |                      |&lt;-- Offre verrouillée + Compte à rebours UTC -&gt; LocalTime                             |
+   |   [opt Expiration atteinte à 00:00 (REC08)]            |                                                    |
+   |                      |-- VerifierCompteursReservations : PeutConfirmerReservation = false + GET /offers ---&gt;|
+   |                                                                                                             |
+   |-- Clique Acheter ---&gt;|-- Affiche récapitulatif (Carte, Vendeur, Prix EUR, Solde après achat)                |
+   |-- Confirme l'achat -&gt;|-- ObtenirCleIdempotenceOffre()  |                                                    |
+   |                      |-- AcheterOffreAsync -----------&gt;|-- POST /orders/buy (Header Idempotency-Key) ------&gt;|
+   |   [alt 200 OK + transactionId présent (RM005 / REC05)] |&lt;-- { transactionId, status: "completed", amount } -|
+   |                      |&lt;-- Affiche RecuTransaction officiel + Resynchronise Marché &amp; Portefeuille            |
+   |   [else 409 OFFER_NOT_AVAILABLE (REC06) ou 422 INSUFFICIENT_FUNDS (REC07)]                                  |
+   |                      |&lt;-- Aucun succès annoncé : affiche message métier clair + recharge les offres --------|</pre>
                 </div>
             </div>
 
             <div class="card" data-role="maxime">
-                <h3>Séquence 4 — Ordre Automatique Conditionnel (EF040–EF044, RM007, RM008, REC09, REC10)</h3>
+                <h3>Séquence 4 — Ordre Conditionnel Géré et Exécuté par le Serveur (EF040–EF044, RM007, RM008, REC09, REC10)</h3>
                 <div class="diagram-box">
-<pre class="seq-pre">Joueur            OrdresPage          OrdresVueModele              ServiceAPI                                   API Serveur
-  |                   |                      |                         |                                             |
-  |-- Crée Ordre ----&gt;|-- CreerOrdreAutoCmd-&gt;|-- Valide seuil &gt; 0 ----&gt;|-- Vérifie éligibilité carte (si vente)      |
-  |                   |                      |                         |-- POST /conditional-orders ----------------&gt;|
-  |                   |&lt;-- Ordre affiché à l'état "ACTIF" -------------|                                             |
-  |                                                                                                                  |
-  |   [loop Surveillance du cours par rapport au seuil]                                                              |
-  |                   |                      |                         |-- [opt Cours franchit seuil : Exécution]    |
-  |                   |&lt;-- Statut "EXÉCUTÉ" + Journal Activité + Garage mis à jour ----------------------------------|
-  |                                                                                                                  |
-  |-- Annuler Ordre -&gt;|-- AnnulerOrdreCmd --&gt;|-- Confirmation --------&gt;|                                             |
-  |   [alt Ordre encore ACTIF]               |                         |-- DELETE /conditional-orders/{id} ---------&gt;|
-  |                   |&lt;-- Statut "ANNULÉ" ----------------------------|                                             |
-  |   [else Déjà EXÉCUTÉ côté serveur (REC10)]                         |                                             |
-  |                   |&lt;-- Refus explicite : conserve l'état "EXÉCUTÉ" sans annoncer d'annulation -------------------|</pre>
+<pre class="seq-pre">Membre             OrdresVueModele                     ServiceAPI              ServiceTempsReel             API Serveur
+  |                       |                                 |                         |                          |
+  |-- Crée Ordre Auto ---&gt;|-- Valide seuil &gt; 0 &amp; validité -&gt;|-- POST /conditional-orders -----------------------&gt;|
+  |                       |&lt;-- 201 Created : affiché "⏳ ACTIF" (aucune évaluation locale côté client)           |
+  |                                                                                                              |
+  |   [opt Serveur détecte le franchissement du seuil (REC09)]                        |&lt;-- order.executed -------|
+  |                       |&lt;-- DonneesMarcheModifiees : GET /conditional-orders -&gt; Statut "✅ EXÉCUTÉ" + #Tx     |
+  |                                                                                                              |
+  |-- Annuler Ordre -----&gt;|-- Confirmation utilisateur ----&gt;|-- DELETE /conditional-orders/{id} ----------------&gt;|
+  |   [alt 200/204 : Ordre encore actif]                    |&lt;-- Confirmation serveur ---------------------------|
+  |                       |&lt;-- Statut mis à jour "✕ ANNULÉ" |                                                    |
+  |   [else 409 ORDER_ALREADY_EXECUTED (REC10)]             |&lt;-- 409 Conflict -----------------------------------|
+  |                       |-- ChargerDonneesAsync() -------&gt;|-- GET /conditional-orders ------------------------&gt;|
+  |                       |&lt;-- Affiche message de conflit + statut réel "✅ EXÉCUTÉ" sans corruption locale -----|</pre>
                 </div>
             </div>
 
             <div class="card" data-role="ewenn">
-                <h3>Séquence 5 — Offrir une Carte en Cadeau (EF060, EF061, RM003, RM009, REC12, REC13)</h3>
+                <h3>Séquence 5 — Don Irréversible d'une Carte à un Autre Membre (EF060, EF061, RM003, RM005, RM009, REC12, REC13)</h3>
                 <div class="diagram-box">
-<pre class="seq-pre">Donateur          GaragePage          GarageVueModele              ServiceAPI                                   API Serveur
-   |                  |                      |                         |                                             |
-   |-- Clique Offrir-&gt;|-- OffrirCarteCmd ---&gt;|-- ExemplaireEstEnVente? |                                             |
-   |   [alt Carte déjà engagée dans une vente / enchère (REC13)]       |                                             |
-   |                  |&lt;-- Alerte blocante : "Retirez d'abord votre annonce avant d'offrir cette voiture"            |
-   |   [else Carte libre dans le Garage (REC12)]                       |                                             |
-   |                  |-- Choix bénéficiaire + Confirmation nommant carte &amp; destinataire                             |
-   |                  |                      |-- OffrirCarteAsync ----&gt;|-- POST /gifts { cardId, recipient } -------&gt;|
-   |                  |                      |                         |-- Retire du donateur / Ajoute au receveur   |
-   |                  |                      |                         |   (Coût d'acquisition = 0 Jeton, RM009)     |
-   |                  |&lt;-- Garage et Journal d'Activité mis à jour chez les deux joueurs ----------------------------|</pre>
+<pre class="seq-pre">Donateur           GarageVueModele                     ServiceAPI                                           API Serveur
+   |                      |                                 |                                                    |
+   |-- Clique Offrir ----&gt;|-- Vérifie !EstEngageeDansOperation                                                   |
+   |   [alt Exemplaire déjà engagé sur le marché (RM003)]   |                                                    |
+   |                      |&lt;-- Alerte blocante immédiate    |                                                    |
+   |   [else Exemplaire libre]                              |                                                    |
+   |                      |-- Saisie destinataire + Confirmation irréversible (Carte, Bénéficiaire, 0,00 €)      |
+   |                      |-- OffrirCarteAsync ------------&gt;|-- POST /gifts (Header Idempotency-Key) -----------&gt;|
+   |   [alt 200 OK + identifiant de transfert (REC12)]      |&lt;-- { giftId, status: "completed" } ----------------|
+   |                      |-- ChargerGarageAsync() --------&gt;|-- GET /portfolio (retrait confirmé côté serveur) -&gt;|
+   |   [else 404 USER_NOT_FOUND ou Panne réseau (REC13)]    |&lt;-- Erreur HTTP / Exception réseau -----------------|
+   |                      |&lt;-- Aucun retrait local : la carte demeure intacte dans le portefeuille du donateur --|</pre>
                 </div>
             </div>
 
-            <!-- 8.2 Diagrammes d'états + Activité + Déploiement -->
+            <!-- 8.2 Diagrammes d'états -->
             <div class="card">
-                <h3>8.2 &amp; 9.1.6 Diagrammes d'États, d'Activité Transactionnelle et de Déploiement</h3>
+                <h3>8.2 &amp; 9.1.6 Cycles d'États Officiels &amp; Déploiement Multi-Plateforme</h3>
                 <ul class="clean-list">
-                    <li><strong>Cycle d'état d'une Offre / Enchère :</strong> <code>Saisie (Brouillon)</code> → <em>[Validation prix &gt; 0 &amp; durée]</em> → <code>Active (En enchère)</code> → <em>[Réservation sans mise]</em> → <code>Réservée (15 min)</code> → <em>[Annulation ou Expiration 15 min]</em> → <code>Active</code>. Depuis <code>Active</code> : <em>[Retrait vendeur si 0 mise]</em> → <code>Retirée (Cancelled)</code> | <em>[Fin compteur avec mise(s)]</em> → <code>Vendue (Sold)</code> | <em>[Fin compteur sans mise]</em> → <code>Expirée (Expired)</code>.</li>
-                    <li><strong>Cycle d'état d'un Ordre Conditionnel :</strong> <code>Actif</code> → <em>[Seuil franchi &amp; solde/carte valide]</em> → <code>Exécuté</code> | <em>[Action joueur tant qu'Actif]</em> → <code>Annulé</code> | <em>[Date limite atteinte]</em> → <code>Expiré</code> | <em>[Conflit/Solde insuffisant]</em> → <code>Rejeté</code>.</li>
-                    <li><strong>Cycle d'état Connexion Temps Réel :</strong> <code>Déconnectée</code> → <em>[Login JWT réussi]</em> → <code>Connectée (EN DIRECT)</code> → <em>[Erreur HTTP / Timeout]</em> → <code>Hors ligne (Dernier cours connu)</code> → <em>[Reprise réseau + resync REST]</em> → <code>Connectée (EN DIRECT)</code> → <em>[Logout]</em> → <code>Arrêtée</code>.</li>
-                    <li><strong>Déploiement (§9.1) :</strong> Poste Windows / Appareil Android exécutant le binaire <code>.NET 10 MAUI</code> → Stockage chiffré OS (<code>SecureStorage</code> : Windows Data Protection / Android Keystore) + Fichier cache local <code>AppData\Local\AutoMasters</code> → Canal TLS 1.2/1.3 <code>HTTPS</code> vers <code>https://api-cartes-g2.fldsio.com/</code>.</li>
+                    <li><strong>Cycle d'état d'une Offre (Serveur) :</strong> <code>active (🟢 DISPONIBLE)</code> → <em>[POST /reservations]</em> → <code>reserved (🔒 RÉSERVÉE)</code> → <em>[DELETE /reservations ou Expiration UTC]</em> → <code>active</code>. Depuis <code>active</code> ou <code>reserved</code> : <em>[POST /orders/buy validé]</em> → <code>sold (✅ VENDUE)</code> | <em>[DELETE /offers par vendeur si non réservée]</em> → <code>cancelled (✕ RETIRÉE)</code>.</li>
+                    <li><strong>Cycle d'état d'un Ordre Conditionnel (Serveur) :</strong> <code>active (⏳ ACTIF)</code> → <code>executing (⚙️ EN COURS)</code> → <code>executed (✅ EXÉCUTÉ)</code> | <code>cancelled (✕ ANNULÉ)</code> | <code>expired (⌛ EXPIRÉ)</code> | <code>rejected (⚠️ REJETÉ)</code>.</li>
+                    <li><strong>Déploiement (§9.1 / ENF001) :</strong> Application compilée en <code>net10.0-android</code> (APK API 24+, Keystore Android, trafic clair désactivé) et <code>net10.0-windows10.0.19041.0</code> (DPAPI Windows) dialoguant en TLS HTTPS et WebSockets sécurisés (WSS SignalR) avec <code>https://api-cartes-g2.fldsio.com/</code>.</li>
                 </ul>
             </div>
         </section>
@@ -930,63 +903,63 @@
         <section id="panel-secu" class="page-panel">
             <div class="hero">
                 <span class="hero-badge">SECTION 9.3 &amp; SECTION 12 DU CAHIER DES CHARGES</span>
-                <h1>Dictionnaire des Données, Erreurs API &amp; Sécurité Client</h1>
-                <p>Spécification précise des types échangés, traitement des erreurs serveur, décisions d'architecture et analyse des 6 menaces exigées par la section 12.</p>
+                <h1>Dictionnaire des Données, Catalogue d'Erreurs &amp; Sécurité Client</h1>
+                <p>Types financiers exacts, gestion normalisée des erreurs HTTP/réseau avec identifiant de corrélation et couverture des menaces de la section 12.</p>
             </div>
 
-            <h2 class="section-title">1. Dictionnaire des Données Principales (§9.3, RM011, RM012)</h2>
+            <h2 class="section-title">1. Dictionnaire des Données Principales (§9.3, RM001, RM011, RM012)</h2>
             <table>
                 <thead>
                     <tr>
-                        <th>Entité / Champ JSON</th>
+                        <th>Champ JSON Serveur</th>
                         <th>Propriété C#</th>
                         <th>Type &amp; Nullabilité</th>
-                        <th>Unité / Format</th>
-                        <th>Règle de validation côté client</th>
+                        <th>Format / Unité</th>
+                        <th>Règle d'intégrité appliquée</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td><code>Card.officialPrice</code> / <code>quote.price</code></td>
+                        <td><code>quote.price</code> / <code>price</code></td>
                         <td><code>Carte.PrixOfficiel</code></td>
                         <td><code>decimal</code> (non null)</td>
-                        <td>Euros &amp; Jetons (<code>/ 1000m</code>)</td>
-                        <td>Strictement <code>decimal</code> (jamais <code>double</code>, RM012), positif.</td>
+                        <td><code>EUR</code> (<code>€</code>)</td>
+                        <td>Lu avec <code>FloatParseHandling.Decimal</code> sans aucune conversion ni recalcul local (<code>RM001</code>, <code>RM012</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>Quote.timestamp</code></td>
-                        <td><code>Carte.HorodatageCours</code></td>
-                        <td><code>DateTimeOffset</code> → <code>string</code></td>
+                        <td><code>quote.timestamp</code> / <code>createdAt</code></td>
+                        <td><code>DateCotationUtc</code> / <code>DateOperation</code></td>
+                        <td><code>DateTimeOffset</code></td>
                         <td>ISO-8601 UTC → Heure locale</td>
-                        <td>Reçu en UTC, converti via <code>.ToLocalTime()</code> (RM011).</td>
+                        <td>Analysé avec <code>DateParseHandling.None</code> en UTC puis converti via <code>.ToLocalTime()</code> (<code>RM011</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>Offer.price</code></td>
-                        <td><code>Offre.Prix</code></td>
-                        <td><code>decimal</code> (non null)</td>
-                        <td>Saisie en Jetons</td>
-                        <td><code>prix &gt; 0</code> ; 1ère mise <code>&gt;= Prix</code>, surenchère <code>&gt; Prix</code>.</td>
+                        <td><code>portfolio.acquisitionCost</code></td>
+                        <td><code>CartePossedee.PrixAchat</code></td>
+                        <td><code>decimal?</code> (nullable)</td>
+                        <td><code>EUR</code> ou <code>null / 0</code></td>
+                        <td>Gère explicitement un coût nul ou absent (don / dotation) sans division par zéro (<code>EF052</code>, <code>RM009</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>Offer.auctionEndsAt</code> / <code>expiresAt</code></td>
-                        <td><code>DateFinEnchere</code> / <code>DateExpiration</code></td>
-                        <td><code>DateTime?</code> (nullable)</td>
-                        <td>UTC</td>
-                        <td>Comparaison en <code>DateTime.UtcNow</code> (+30s si mise à <code>&lt;= 30s</code>).</td>
+                        <td><code>portfolio.totalValuation</code></td>
+                        <td><code>Portefeuille.ValeurTotaleServeur</code></td>
+                        <td><code>decimal?</code></td>
+                        <td><code>EUR</code></td>
+                        <td>Privilégie systématiquement la valorisation et l'arrondi renvoyés par le serveur (<code>RM010</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>ConditionalOrder.threshold</code></td>
-                        <td><code>OrdreConditionnel.SeuilPrix</code></td>
-                        <td><code>decimal</code> (non null)</td>
-                        <td>Jetons / Euros</td>
-                        <td><code>seuil &gt; 0</code>, carte libre obligatoire pour un ordre de vente.</td>
+                        <td><code>BuyResponse.transactionId</code></td>
+                        <td><code>RecuTransaction.IdentifiantTransaction</code></td>
+                        <td><code>string</code> (obligatoire)</td>
+                        <td>UUID serveur</td>
+                        <td>Aucun achat n'est annoncé réussi si ce champ est vide ou si <code>status</code> est en échec (<code>RM005</code>).</td>
                     </tr>
                     <tr>
                         <td><code>Header Idempotency-Key</code></td>
                         <td><code>cleIdempotence</code></td>
                         <td><code>string</code> (UUID v4)</td>
                         <td><code>Guid.NewGuid()</code></td>
-                        <td>Généré de façon unique par intention d'achat (RM006 / EF035).</td>
+                        <td>Conservée par intention d'achat en cas de reprise réseau afin d'empêcher tout double débit (<code>RM006</code>).</td>
                     </tr>
                 </tbody>
             </table>
@@ -995,231 +968,144 @@
             <table>
                 <thead>
                     <tr>
-                        <th>Code HTTP / Cas</th>
-                        <th>Signification Métier</th>
-                        <th>Message affiché à l'utilisateur</th>
-                        <th>Action de reprise dans l'application</th>
+                        <th>Statut / Code Métier</th>
+                        <th>Cause</th>
+                        <th>Message présenté à l'utilisateur</th>
+                        <th>Comportement vérifié par test xUnit</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td><code>400 / 422</code></td>
-                        <td>Saisie invalide (prix ≤ 0, champ manquant)</td>
-                        <td>« Requête invalide ou données manquantes. »</td>
-                        <td>Conservation du formulaire pour correction immédiate.</td>
+                        <td><code>400 / 422 INSUFFICIENT_FUNDS</code></td>
+                        <td>Champ invalide ou solde insuffisant</td>
+                        <td>« Solde insuffisant dans votre portefeuille pour réaliser cette opération. »</td>
+                        <td>Aucun succès annoncé ; formulaire conservé ou solde resynchronisé (<code>REC07</code>).</td>
                     </tr>
                     <tr>
                         <td><code>401 Unauthorized</code></td>
-                        <td>Identifiants erronés ou jeton JWT expiré</td>
-                        <td>« Session expirée ou identifiants invalides. »</td>
-                        <td>1 tentative automatique sur <code>POST /auth/refresh</code> sinon retour <code>ConnexionPage</code>.</td>
+                        <td>JWT expiré ou identifiants erronés</td>
+                        <td>« Votre session a expiré ou a été refusée. Veuillez vous reconnecter. »</td>
+                        <td>1 seule tentative <code>POST /auth/refresh</code> ; purge session si échec sans boucle infinie (<code>REC15</code>).</td>
                     </tr>
                     <tr>
                         <td><code>403 Forbidden</code></td>
-                        <td>Opération non autorisée pour ce compte</td>
-                        <td>« Action non autorisée sur cette ressource. »</td>
-                        <td>Masquage des boutons d'achat sur ses propres offres (<code>EstMonOffre</code>).</td>
+                        <td>Droits insuffisants</td>
+                        <td>« Action non autorisée pour votre compte. »</td>
+                        <td>Contrôles d'achat masqués sur ses propres offres (<code>EstMonOffre</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>404 Not Found</code></td>
-                        <td>Carte ou offre retirée entre-temps</td>
-                        <td>« Cette enchère ou ressource n'est plus disponible. »</td>
-                        <td>Rafraîchissement automatique de la liste du Marché.</td>
+                        <td><code>404 USER_NOT_FOUND</code></td>
+                        <td>Destinataire ou ressource introuvable</td>
+                        <td>« Le membre destinataire indiqué est introuvable. »</td>
+                        <td>La carte reste dans le portefeuille du donateur (<code>REC13</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>409 Conflict</code></td>
-                        <td>Offre déjà réservée, carte déjà en vente ou solde insuffisant</td>
-                        <td>Message précis du conflit (ex : voiture déjà en enchère)</td>
-                        <td>Resynchronisation de l'état réel du Garage et du Marché.</td>
+                        <td><code>409 OFFER_NOT_AVAILABLE</code><br /><code>409 ORDER_ALREADY_EXECUTED</code></td>
+                        <td>Conflit de concurrence sur offre ou ordre</td>
+                        <td>Message précis indiquant le changement d'état sur le serveur</td>
+                        <td>Rechargement immédiat des offres ou des ordres conditionnels (<code>REC06</code>, <code>REC10</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>429 / 5xx / Timeout</code></td>
-                        <td>Serveur surchargé ou coupure Internet</td>
-                        <td>Bandeau « Hors ligne » ou « Impossible de joindre le serveur »</td>
-                        <td>Conservation du cache local de lecture + bouton « Réessayer » (timeout 15 s).</td>
+                        <td><code>429 / 5xx / Timeout / Réseau</code></td>
+                        <td>Limitation de débit, panne serveur ou Wi-Fi</td>
+                        <td>Message générique propre (sans trace technique interne sur <code>5xx</code>)</td>
+                        <td>Journalisation technique avec <code>X-Correlation-ID</code> sans secret ; mode lecture hors ligne (<code>REC14</code>).</td>
                     </tr>
                 </tbody>
             </table>
 
-            <h2 class="section-title">3. Analyse des 6 Menaces de Sécurité &amp; Données Stockées (§12 — 5 points)</h2>
+            <h2 class="section-title">3. Analyse des Menaces &amp; Hygiène des Dépendances (§12)</h2>
             <table>
                 <thead>
                     <tr>
-                        <th>Menace identifiée (§12)</th>
-                        <th>Risque encouru</th>
-                        <th>Mesure de protection implémentée dans AutoMasters</th>
+                        <th>Menace (§12)</th>
+                        <th>Protection implémentée dans AutoMasters</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td><strong>1. Vol de jeton JWT</strong></td>
-                        <td>Accès frauduleux au compte</td>
-                        <td>Stockage exclusif dans <code>SecureStorage.Default</code> chiffré par l'OS (jamais dans les préférences claires ni dans les logs, EF002).</td>
+                        <td>Stockage chiffré dans <code>SecureStorage.Default</code> uniquement ; jamais écrit dans les journaux techniques (<code>JournaliserDiagnosticTechnique</code> ne trace que la route et <code>X-Correlation-ID</code>, <code>ENF008</code>).</td>
                     </tr>
                     <tr>
-                        <td><strong>2. Usurpation d'identité</strong></td>
-                        <td>Utilisation d'une session laissée ouverte</td>
-                        <td>Champ mot de passe masqué (<code>IsPassword="True"</code>) vidé dès connexion, suppression des jetons à la déconnexion et navigation <code>//ConnexionPage</code> bloquant le retour arrière (EF004).</td>
+                        <td><strong>2. Usurpation de session</strong></td>
+                        <td>Champ mot de passe masqué et vidé immédiatement après authentification ; purge complète des jetons et fermeture de SignalR dans <code>SeDeconnecterAsync()</code>.</td>
                     </tr>
                     <tr>
                         <td><strong>3. Répétition d'une transaction</strong></td>
-                        <td>Double débit lors d'un double clic ou réseau lent</td>
-                        <td>Verrouillage immédiat du bouton (<code>EstDisponible = !EstOccupe</code>) + envoi systématique d'un UUID dans l'en-tête <code>Idempotency-Key</code> (RM006 / EF035).</td>
+                        <td>Neutralisation immédiate du bouton (<code>EstOccupe</code>) + réutilisation d'une clé <code>Idempotency-Key</code> stable pour une même intention d'achat (<code>RM006</code>).</td>
                     </tr>
                     <tr>
-                        <td><strong>4. Falsification d'un prix affiché</strong></td>
-                        <td>Acheter ou vendre à un cours périmé ou truqué</td>
-                        <td>Le serveur reste autoritaire sur les cours (<code>GET /quotes</code>) ; signalement explicite <em>HORS LIGNE</em> dès rupture du flux temps réel (EF023).</td>
+                        <td><strong>4. Falsification ou cours périmé</strong></td>
+                        <td>Zéro recalcul local de cours (<code>RM001</code>), rejet des versions SignalR obsolètes (<code>§17.2</code>) et bandeau d'avertissement dès coupure du hub <code>/hubs/market</code> (<code>EF023</code>).</td>
                     </tr>
                     <tr>
-                        <td><strong>5. Accès au cache d'un autre compte</strong></td>
-                        <td>Voir le garage ou l'activité du joueur précédent sur le même PC</td>
-                        <td>Cloisonnement strict des dictionnaires par identifiant (<code>alice</code>, <code>bob</code>, <code>charlie</code>) et nettoyage complet des en-têtes HTTP dans <code>ReinitialiserSession()</code> (REC01).</td>
+                        <td><strong>5. Fuite du cache entre comptes</strong></td>
+                        <td><code>cacheCatalogueParCompte</code> isolé par utilisateur et intégralement vidé dans <code>ViderSessionEtCachePrive()</code> à chaque déconnexion ou changement de session (<code>REC01</code>).</td>
                     </tr>
                     <tr>
-                        <td><strong>6. Interception réseau (MITM)</strong></td>
-                        <td>Écoute des identifiants ou des jetons sur le Wi-Fi</td>
-                        <td>Usage exclusif du protocole chiffré <code>HTTPS</code> vers <code>https://api-cartes-g2.fldsio.com/</code> et échappement systématique des paramètres d'URL via <code>Uri.EscapeDataString</code>.</td>
+                        <td><strong>6. Interception réseau &amp; CVE</strong></td>
+                        <td>Refus par exception de toute URL distante non <code>HTTPS</code> dans <code>ServiceAPI</code>, <code>usesCleartextTraffic="false"</code> dans <code>AndroidManifest.xml</code> et mise à jour de <code>Microsoft.AspNetCore.SignalR.Client</code> en <code>10.0.15</code> (0 vulnérabilité NuGet).</td>
                     </tr>
                 </tbody>
             </table>
-
-            <div class="card">
-                <h3>Journal des Décisions d'Architecture &amp; Données Conservées sur l'Appareil (§9.3 &amp; §12)</h3>
-                <ul class="clean-list">
-                    <li><strong>Décision 1 — Séparation stricte XAML / C# :</strong> Zéro code couleur en C#. Tous les changements visuels passent par des <code>&lt;DataTrigger&gt;</code> dans les fichiers <code>.xaml</code> pour respecter le modèle MVVM enseigné en cours.</li>
-                    <li><strong>Décision 2 — <code>BindableLayout</code> dans <code>ScrollView</code> :</strong> Remplacement des <code>CollectionView</code> imbriquées dans des <code>ScrollView</code> sur le Garage et la Création d'enchère afin d'éliminer les blocages de rendu WinUI 3 sous Windows.</li>
-                    <li><strong>Données conservées localement :</strong> (1) <code>automasters_jwt</code> et <code>automasters_refresh_jwt</code> dans <code>SecureStorage</code> (durée : session jusqu'à déconnexion) ; (2) <code>etat_partage_automasters.json</code> dans <code>LocalApplicationData</code> pour la continuité d'affichage et la reprise hors ligne, cloisonné par utilisateur. Aucun secret ni mot de passe en clair dans le dépôt Git (ENF011).</li>
-                </ul>
-            </div>
         </section>
 
         <!-- ===================================================================== -->
-        <!-- ONGLET 4 : TRAÇABILITÉ, RECETTE REC01-15 & GUIDE UTILISATEUR (§14-15) -->
+        <!-- ONGLET 4 : TRAÇABILITÉ, TESTS XUNIT & RECETTE REC01-15 (§14-15)       -->
         <!-- ===================================================================== -->
         <section id="panel-recette" class="page-panel">
             <div class="hero">
-                <span class="hero-badge">SECTIONS 14 &amp; 15 · ANNEXE A &amp; ANNEXE B</span>
-                <h1>Matrice de Traçabilité, Recette (REC01–REC15) &amp; Guide Utilisateur</h1>
-                <p>Vérification point par point que chaque exigence du cahier des charges, chaque route de l'Annexe A et chaque scénario de recette de l'Annexe B est implémenté et fonctionnel.</p>
+                <span class="hero-badge">SECTIONS 14 &amp; 15 · 27 TESTS AUTOMATISÉS XUNIT RÉUSSIS</span>
+                <h1>Matrice de Traçabilité, Preuves de Tests &amp; Feuille de Recette (REC01–REC15)</h1>
+                <p>Correspondance complète entre les exigences du cahier des charges, les classes du projet et les tests automatisés vérifiables par <code>dotnet test</code>.</p>
             </div>
 
-            <h2 class="section-title">1. Matrice de Traçabilité des Exigences (§9.1 &amp; §15.1)</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Exigences</th>
-                        <th>Description synthétique</th>
-                        <th>Composants &amp; Fichiers du projet</th>
-                        <th>Scénario Recette</th>
-                        <th>État</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><code>EF001–EF004</code></td>
-                        <td>Connexion, <code>SecureStorage</code>, <code>/auth/refresh</code>, déconnexion sans retour arrière</td>
-                        <td><code>ConnexionPage</code>, <code>ConnexionVueModele</code>, <code>ServiceAPI.SeConnecterAsync / RenouvelerJetonAsync</code></td>
-                        <td><code>REC01, REC15</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EF010–EF015</code></td>
-                        <td>Catalogue en grille, recherche, filtre rareté, tri (cours/rareté/A-Z), pagination, état vide</td>
-                        <td><code>CataloguePage.xaml</code>, <code>CatalogueVueModele.cs</code>, <code>GET /cards</code></td>
-                        <td><code>REC02, REC14</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EF020–EF024</code></td>
-                        <td>Fiche complète, courbe <code>/quotes</code> par période, statut hors ligne, offres de la carte</td>
-                        <td><code>FicheCartePage.xaml</code>, <code>FicheCarteVueModele.cs</code>, <code>PointCotationMarche</code></td>
-                        <td><code>REC03, REC04</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EF030–EF036</code><br /><code>RM004–RM006</code></td>
-                        <td>Vente/Enchère (+30s), modification, retrait, réservation 15 min, annulation, <code>Idempotency-Key</code></td>
-                        <td><code>MarchePage</code>, <code>CreationOffrePage</code>, <code>Offre.cs</code>, <code>EncherirSurOffreAsync</code>, <code>ReserverOffreAsync</code></td>
-                        <td><code>REC05–REC08</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EF040–EF044</code><br /><code>RM007–RM008</code></td>
-                        <td>Ordres automatiques d'achat (≤ seuil) et vente (≥ seuil), modification, annulation contrôlée</td>
-                        <td><code>OrdresPage.xaml</code>, <code>OrdresVueModele.cs</code>, <code>OrdreConditionnel.cs</code>, <code>/conditional-orders</code></td>
-                        <td><code>REC09, REC10</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EF050–EF054</code><br /><code>RM010–RM012</code></td>
-                        <td>Garage, valorisation totale, coût d'achat, P&amp;L absolu et <code>%</code>, historique par carte, <code>decimal</code></td>
-                        <td><code>GaragePage.xaml</code>, <code>Portefeuille.cs</code>, <code>CartePossedee.cs</code>, <code>FicheCartePage.xaml</code></td>
-                        <td><code>REC11</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>EF060–EF063</code><br /><code>RM003, RM009</code></td>
-                        <td>Cadeau avec confirmation, blocage si carte engagée sur le marché, journal d'activité</td>
-                        <td><code>GarageVueModele.OffrirCarteAsync</code>, <code>ActivitePage.xaml</code>, <code>POST /gifts</code>, <code>GET /transactions</code></td>
-                        <td><code>REC12, REC13</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                    <tr>
-                        <td><code>UX001–UX007</code><br /><code>ENF001–ENF012</code></td>
-                        <td>5 onglets clairs, icônes + signes en plus des couleurs, confirmations, 0 warning, 0 secret, README</td>
-                        <td>Ensemble des vues XAML, <code>ServiceAPI.cs</code>, <code>README.md</code></td>
-                        <td><code>REC01–REC15</code></td>
-                        <td><span class="tag-ok">Validé</span></td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h2 class="section-title">2. Feuille de Recette Exécutée — Scénarios REC01 à REC15 (Annexe B)</h2>
+            <h2 class="section-title">1. Feuille de Recette et Couverture Automatisée — REC01 à REC15 (Annexe B)</h2>
             <table>
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Action testée</th>
-                        <th>Résultat observé dans AutoMasters v1.0</th>
+                        <th>Scénario officiel (Annexe B)</th>
+                        <th>Implémentation &amp; Test xUnit associé dans <code>AutoMasters.Tests</code></th>
                         <th>Statut</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td><code>REC01</code></td><td>Connexion valide puis changement de compte / relance</td><td>Session JWT conservée dans <code>SecureStorage</code> ; cloisonnement strict entre <code>alice</code>, <code>bob</code> et <code>charlie</code>.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC02</code></td><td>Filtrer le catalogue par marque/modèle/rareté puis ouvrir une fiche</td><td>Liste filtrée et triée sans doublon, ouverture de la carte exacte dans <code>FicheCartePage</code>.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC03</code></td><td>Mise à jour d'un cours pendant que la fiche est ouverte</td><td>Actualisation automatique via <code>DonneesMarcheModifiees</code> sur le thread UI sans rechargement manuel.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC04</code></td><td>Coupure réseau après chargement d'un cours</td><td>Dernière valeur affichée avec mention explicite <code>⚠️ HORS LIGNE (DERNIER COURS CONNU)</code>.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC05</code></td><td>Miser / Acheter avec solde suffisant</td><td>Récapitulatif affiché, débit unique en Jetons, transfert à la fin de l'enchère et activité créée.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC06</code></td><td>Double clic rapide sur l'action d'achat/mise</td><td>Bouton désactivé immédiatement (<code>EstOccupe</code>) + en-tête <code>Idempotency-Key</code> : une seule opération créée.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC07</code></td><td>Tenter de miser sur une enchère terminée ou réservée par autrui</td><td>Message explicite du conflit et rafraîchissement immédiat de la liste du Marché.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC08</code></td><td>Réserver une offre puis atteindre l'expiration (15 min)</td><td>Compte à rebours affiché ; à expiration, le verrou est levé automatiquement et l'offre redevient active.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC09</code></td><td>Créer un ordre automatique puis franchir le seuil</td><td>L'ordre passe à <code>EXÉCUTÉ</code>, place la mise/offre automatiquement et met à jour l'activité.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC10</code></td><td>Tenter d'annuler un ordre déjà exécuté</td><td>L'application refuse l'annulation, conserve l'état <code>EXÉCUTÉ</code> et affiche une alerte explicite.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC11</code></td><td>Portefeuille avec position gagnante, perdante et coût nul (cadeau/booster)</td><td>Flèches <code>▲ +</code> / <code>▼ -</code>, pourcentages, mention « Obtenue via Booster / Cadeau » et couleurs vert/rouge.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC12</code></td><td>Offrir une carte libre à un autre membre</td><td>Confirmation nommant la voiture et le destinataire ; retrait du donateur et ajout chez le bénéficiaire.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC13</code></td><td>Tenter d'offrir une carte déjà mise en vente</td><td>Action masquée dans le Garage et bloquée par alerte explicite depuis la Fiche Carte.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC14</code></td><td>Perte réseau sur le catalogue puis rétablissement</td><td>Bandeau hors ligne avec bouton « Réessayer » qui recharge les 300 cartes sans aucun doublon.</td><td><span class="tag-ok">OK</span></td></tr>
-                    <tr><td><code>REC15</code></td><td>Expiration du jeton JWT pendant une requête (401)</td><td>Appel unique à <code>POST /auth/refresh</code> ; redirection propre vers <code>ConnexionPage</code> si le refresh échoue.</td><td><span class="tag-ok">OK</span></td></tr>
+                    <tr><td><code>REC01</code></td><td>Connexion valide, déconnexion et purge session</td><td><code>ServiceApiTests.SeConnecterEtSeDeconnecter_GereSessionEtPurgeCachePrive_REC01</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC02</code></td><td>Filtrer le catalogue (marque, rareté, tri) et ouvrir une fiche</td><td><code>VuesModelesEtTempsReelTests.CatalogueVueModele_RechercheFiltreMarqueRareteTriEtRepliCacheHorsLigne_REC02_REC14</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC03</code></td><td>Mise à jour d'un cours en moins de 2 s sur fiche ouverte</td><td><code>VuesModelesEtTempsReelTests.FicheCarteVueModele_MiseAJourTempsReelSous2SecondesEtSignalementCoupure_REC03_REC04</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC04</code></td><td>Coupure temps réel : affichage du dernier cours avec avertissement</td><td><code>VuesModelesEtTempsReelTests.FicheCarteVueModele_MiseAJourTempsReelSous2SecondesEtSignalementCoupure_REC03_REC04</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC05</code></td><td>Acheter une offre disponible avec reçu officiel serveur</td><td><code>ServiceApiTests.AcheterOffreAsync_EnvoieCleIdempotenceEtValideRecuServeur_RM005_RM006_REC05</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC06</code></td><td>Conflit 409 sur offre déjà vendue/indisponible</td><td><code>ServiceApiTests.GestionErreursHttp_TraduitCodesMetier...</code> (<code>OFFER_NOT_AVAILABLE</code>)</td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC07</code></td><td>Achat refusé pour solde insuffisant</td><td><code>ServiceApiTests.GestionErreursHttp_TraduitCodesMetier...</code> (<code>INSUFFICIENT_FUNDS</code>)</td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC08</code></td><td>Expiration d'une réservation : arrêt confirmation &amp; resync</td><td><code>ModelesEtReglesMetierTests.Offre_ExpirationReservation_DesactiveConfirmationAchat_RM004_REC08</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC09</code></td><td>Création et exécution serveur d'un ordre automatique</td><td><code>VuesModelesEtTempsReelTests.OrdresVueModele_AnnulationOrdreDejaExecute409_ResynchroniseStatutExecute_REC09_REC10</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC10</code></td><td>Tentative d'annulation d'un ordre déjà exécuté (409)</td><td><code>VuesModelesEtTempsReelTests.OrdresVueModele_AnnulationOrdreDejaExecute409_ResynchroniseStatutExecute_REC09_REC10</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC11</code></td><td>Portefeuille gagnant, perdant, coût nul (don) et vide</td><td><code>ModelesEtReglesMetierTests.Portefeuille_CasGagnantPerdantCoutNulEtVide_RespecteCalculsServeur..._REC11</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC12</code></td><td>Don valide d'une carte libre confirmé par le serveur</td><td><code>VuesModelesEtTempsReelTests.GarageVueModele_DonCarteValideEtRefusDestinataireInvalide_REC12_REC13</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC13</code></td><td>Refus de don (destinataire introuvable ou carte engagée)</td><td><code>VuesModelesEtTempsReelTests.GarageVueModele_DonCarteValideEtRefusDestinataireInvalide_REC12_REC13</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC14</code></td><td>Perte réseau sur catalogue puis reprise sans doublon</td><td><code>CatalogueVueModele_RechercheFiltreMarqueRareteTriEtRepliCacheHorsLigne_REC02_REC14</code> &amp; <code>EF014</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC15</code></td><td>Expiration JWT (401) : refresh unique ou retour connexion</td><td><code>ServiceApiTests.Requete401_TenteUneSeuleFoisRefresh...</code> &amp; <code>Requete401_SiRefreshEchoue..._REC15</code></td><td><span class="tag-ok">Validé</span></td></tr>
                 </tbody>
             </table>
 
-            <h2 class="section-title">3. Guide Utilisateur Rapide (§15.1 — Livrable #7)</h2>
+            <h2 class="section-title">2. Guide Utilisateur Rapide (§15.1 — Livrable #7)</h2>
             <div class="grid-2">
                 <div class="card">
-                    <h3>Parcours 1 &amp; 2 — Explorer le Catalogue &amp; Gérer son Garage</h3>
+                    <h3>Parcours 1 &amp; 2 — Catalogue, Cours en Direct &amp; Portefeuille</h3>
                     <ul class="clean-list">
                         <li><strong>Connexion :</strong> Saisir son identifiant étudiant (<code>alice</code>, <code>bob</code> ou <code>charlie</code>) et son mot de passe puis cliquer sur <em>SE CONNECTER</em>.</li>
-                        <li><strong>Catalogue :</strong> Utiliser la barre de recherche, les filtres de rareté et les boutons de tri (<em>A-Z, Prix ↑, Prix ↓, Rareté</em>). Cliquer sur une carte ouvre sa fiche technique, sa courbe de marché (périodes 5, 8 ou 12) et ses offres.</li>
-                        <li><strong>Garage :</strong> Cliquer sur <em>⚡ OUVRIR</em> pour tirer un Booster de 3 voitures. Le bouton <em>💰 Vendre /2</em> permet une reprise immédiate à 50 % du cours pour obtenir tout de suite des Jetons liquides.</li>
+                        <li><strong>Catalogue &amp; Fiche :</strong> Rechercher un véhicule, filtrer par marque et rareté ou trier par cours officiel (<code>EUR</code>). Ouvrir une carte affiche sa courbe <code>/quotes</code> (5, 10 ou 20 relevés) mise à jour en direct via SignalR.</li>
+                        <li><strong>Portefeuille (Garage) :</strong> Consulter la valorisation officielle, le solde liquide et le gain/perte de chaque position calculés par <code>GET /portfolio</code>.</li>
                     </ul>
                 </div>
                 <div class="card">
-                    <h3>Parcours 3 &amp; 4 — Enchères, Ordres Automatiques &amp; Cadeaux</h3>
+                    <h3>Parcours 3 &amp; 4 — Marché, Réservations, Ordres Serveur &amp; Cadeaux</h3>
                     <ul class="clean-list">
-                        <li><strong>Vendre aux enchères :</strong> Depuis le Garage (bouton <em>🏷 Enchère</em>) ou le bouton <code>+</code> du Marché, cliquer sur la voiture souhaitée, saisir le prix de départ en Jetons et choisir la durée (<em>5 min à 12 h</em>).</li>
-                        <li><strong>Miser &amp; Règle des +30s :</strong> Sur le Marché, cliquer sur <em>🔨 MISER / SURENCHÉRIR</em>. Toute surenchère dans les 30 dernières secondes prolonge l'enchère de +30 secondes. Le gagnant reçoit la voiture à <code>00:00</code>.</li>
-                        <li><strong>Ordres Auto &amp; Cadeaux :</strong> Dans l'onglet <em>Ordres → Ordres Auto</em>, programmer un seuil d'achat ou de vente automatique. Dans le <em>Garage</em>, cliquer sur <em>🎁 Offrir</em> sur une voiture libre pour la transférer gratuitement à un autre joueur.</li>
+                        <li><strong>Vendre, Réserver ou Acheter :</strong> Publier une offre sur un exemplaire libre avec le bouton <code>+</code> du Marché, réserver temporairement une offre ou confirmer un achat immédiat avec reçu de transaction officiel.</li>
+                        <li><strong>Ordres Automatiques :</strong> Dans <em>Ordres → Ordres Auto</em>, créer une consigne d'achat (<code>≤ seuil</code>) ou de vente (<code>≥ seuil</code>) surveillée et exécutée par le serveur.</li>
+                        <li><strong>Cadeaux &amp; Notifications :</strong> Offrir un exemplaire libre depuis le Garage, puis suivre toutes les transactions et marquer les notifications comme lues dans l'onglet <em>Activité</em>.</li>
                     </ul>
                 </div>
             </div>

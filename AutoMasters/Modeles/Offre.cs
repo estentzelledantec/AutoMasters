@@ -6,29 +6,27 @@ using Newtonsoft.Json;
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente une annonce de vente aux enchères d'une voiture sur le marché
+/// Classe qui représente une offre de vente officielle sur le marché (GET /cards/{id}/offers et POST /offers)
 /// </summary>
-// ObservableObject (comme dans les ViewModels) permet de rafraîchir le compte à rebours à l'écran chaque seconde via OnPropertyChanged
 public class Offre : ObservableObject
 {
     #region Attributs
 
     private string identifiant = "";
     private string identifiantExemplaire = "";
+    private string identifiantCarte = "";
     private Carte? carte;
     private string vendeur = "";
+    private string utilisateurCourant = "";
     private decimal prix;
+    private string devise = "EUR";
     private string statut = "active";
+    private long version;
     private bool estReservee;
     private string? identifiantReservation;
     private string? reservePar;
+    private DateTimeOffset? dateCreation;
     private DateTime? dateExpiration;
-
-    // Attributs propres au système d'enchères chronométrées (5min, 10min, 30min, 1h, 12h)
-    private int dureeEnchereMinutes = 5;
-    private DateTime? dateFinEnchere;
-    private string? meilleurEncherisseur;
-    private int nombreMises;
 
     #endregion
 
@@ -45,17 +43,16 @@ public class Offre : ObservableObject
         string vendeur = "",
         string statut = "active",
         Carte? carte = null,
-        int dureeEnchereMinutes = 5,
-        DateTime? dateFinEnchere = null)
+        string devise = "EUR")
     {
-        this.identifiant = identifiant;
-        this.identifiantExemplaire = identifiantExemplaire;
+        this.identifiant = identifiant ?? "";
+        this.identifiantExemplaire = identifiantExemplaire ?? "";
         this.prix = prix;
-        this.vendeur = vendeur;
-        this.statut = statut;
+        this.vendeur = vendeur ?? "";
+        this.statut = statut ?? "active";
         this.carte = carte;
-        this.dureeEnchereMinutes = dureeEnchereMinutes > 0 ? dureeEnchereMinutes : 5;
-        this.dateFinEnchere = dateFinEnchere ?? DateTime.UtcNow.AddMinutes(this.dureeEnchereMinutes);
+        this.identifiantCarte = carte?.Identifiant ?? "";
+        this.devise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise;
     }
 
     #endregion
@@ -69,11 +66,28 @@ public class Offre : ObservableObject
         set => identifiant = value ?? "";
     }
 
+    [JsonProperty("offerId")]
+    private string? IdentifiantOffreAlternatif
+    {
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(identifiant))
+                identifiant = value;
+        }
+    }
+
     [JsonProperty("copyId")]
     public string IdentifiantExemplaire
     {
         get => identifiantExemplaire;
         set => identifiantExemplaire = value ?? "";
+    }
+
+    [JsonProperty("cardId")]
+    public string IdentifiantCarte
+    {
+        get => string.IsNullOrWhiteSpace(identifiantCarte) ? (carte?.Identifiant ?? "") : identifiantCarte;
+        set => identifiantCarte = value ?? "";
     }
 
     [JsonProperty("card")]
@@ -83,11 +97,29 @@ public class Offre : ObservableObject
         set => carte = value;
     }
 
-    [JsonProperty("seller")]
+    [JsonProperty("sellerUsername")]
     public string Vendeur
     {
         get => vendeur;
         set => vendeur = value ?? "";
+    }
+
+    [JsonProperty("seller")]
+    private string? VendeurAlternatif
+    {
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(vendeur))
+                vendeur = value;
+        }
+    }
+
+    public string UtilisateurCourant
+    {
+        get => string.IsNullOrWhiteSpace(utilisateurCourant)
+            ? (AutoMasters.Services.ServiceAPI.Instance.UtilisateurConnecte ?? "")
+            : utilisateurCourant;
+        set => utilisateurCourant = value ?? "";
     }
 
     [JsonProperty("price")]
@@ -97,11 +129,25 @@ public class Offre : ObservableObject
         set => prix = value;
     }
 
+    [JsonProperty("currency")]
+    public string Devise
+    {
+        get => devise;
+        set => devise = string.IsNullOrWhiteSpace(value) ? (carte?.DeviseCours ?? "EUR") : value;
+    }
+
     [JsonProperty("status")]
     public string Statut
     {
         get => statut;
         set => statut = value ?? "active";
+    }
+
+    [JsonProperty("version")]
+    public long Version
+    {
+        get => version;
+        set => version = value;
     }
 
     [JsonProperty("isReserved")]
@@ -118,11 +164,28 @@ public class Offre : ObservableObject
         set => identifiantReservation = value;
     }
 
-    [JsonProperty("reservedBy")]
+    [JsonProperty("reservedByUsername")]
     public string? ReservePar
     {
         get => reservePar;
         set => reservePar = value;
+    }
+
+    [JsonProperty("reservedBy")]
+    private string? ReserveParAlternatif
+    {
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(reservePar))
+                reservePar = value;
+        }
+    }
+
+    [JsonProperty("createdAt")]
+    public DateTimeOffset? DateCreation
+    {
+        get => dateCreation;
+        set => dateCreation = value;
     }
 
     [JsonProperty("expiresAt")]
@@ -132,36 +195,14 @@ public class Offre : ObservableObject
         set => dateExpiration = value;
     }
 
-    // Durée initiale choisie par le vendeur en minutes (5, 10, 30, 60 ou 720 minutes)
-    [JsonProperty("auctionDurationMinutes")]
-    public int DureeEnchereMinutes
+    [JsonProperty("reservationExpiresAt")]
+    private DateTime? DateExpirationReservationAlternative
     {
-        get => dureeEnchereMinutes;
-        set => dureeEnchereMinutes = value > 0 ? value : 5;
-    }
-
-    // Date et heure UTC exactes de fin de l'enchère (s'allonge de +30s en cas de surenchère dans les 30 dernières secondes)
-    [JsonProperty("auctionEndsAt")]
-    public DateTime? DateFinEnchere
-    {
-        get => dateFinEnchere;
-        set => dateFinEnchere = value;
-    }
-
-    // Identifiant du joueur qui détient actuellement la plus haute mise (ex: alice, bob ou charlie)
-    [JsonProperty("highestBidder")]
-    public string? MeilleurEncherisseur
-    {
-        get => meilleurEncherisseur;
-        set => meilleurEncherisseur = value;
-    }
-
-    // Nombre total de mises enregistrées sur cette enchère
-    [JsonProperty("bidCount")]
-    public int NombreMises
-    {
-        get => nombreMises;
-        set => nombreMises = value < 0 ? 0 : value;
+        set
+        {
+            if (value.HasValue && !dateExpiration.HasValue)
+                dateExpiration = value;
+        }
     }
 
     #endregion
@@ -169,76 +210,45 @@ public class Offre : ObservableObject
     #region Methodes
 
     /// <summary>
-    /// Appelée chaque seconde par le minuteur (ou lors d'un changement de compte) pour actualiser l'affichage en direct
+    /// Rafraîchit en direct le compte à rebours de réservation et la visibilité des boutons d'action en XAML
     /// </summary>
-    public void ActualiserAffichageEnchere()
+    public void ActualiserAffichageOffre()
     {
-        OnPropertyChanged(nameof(TempsRestantEnchereFormate));
-        OnPropertyChanged(nameof(EstDansDernieres30Secondes));
-        OnPropertyChanged(nameof(EstEnchereTerminee));
-        OnPropertyChanged(nameof(AUneMise));
         OnPropertyChanged(nameof(EstMonOffre));
-        OnPropertyChanged(nameof(EstMeneeParMoi));
-        OnPropertyChanged(nameof(EstMeneeParAutre));
-        OnPropertyChanged(nameof(EstAchetableParMoi));
-        OnPropertyChanged(nameof(PeutReserver));
         OnPropertyChanged(nameof(EstReservee));
+        OnPropertyChanged(nameof(EstReserveeActivement));
+        OnPropertyChanged(nameof(ReservationEstExpiree));
+        OnPropertyChanged(nameof(SecondesRestantesReservation));
         OnPropertyChanged(nameof(EstReserveeParMoi));
         OnPropertyChanged(nameof(EstReserveeParAutre));
+        OnPropertyChanged(nameof(EstAchetableParMoi));
+        OnPropertyChanged(nameof(PeutConfirmerReservation));
+        OnPropertyChanged(nameof(PeutReserver));
         OnPropertyChanged(nameof(PeutEtreRetireeParVendeur));
         OnPropertyChanged(nameof(PrixReelFormate));
-        OnPropertyChanged(nameof(ValeurJetonsFormatee));
         OnPropertyChanged(nameof(LibelleMontantActuel));
-        OnPropertyChanged(nameof(InfoMeilleurEncherisseurFormatee));
-        OnPropertyChanged(nameof(LibelleBoutonEncherir));
+        OnPropertyChanged(nameof(StatutLibelle));
+        OnPropertyChanged(nameof(InfoStatutOffreFormatee));
         OnPropertyChanged(nameof(ExpirationReservationFormatee));
     }
 
-    public bool EstDisponibleAchat => string.Equals(statut, "active", StringComparison.OrdinalIgnoreCase) && !EstReservee;
-
     /// <summary>
-    /// Indique si au moins un joueur a déjà placé une mise sur cette enchère
+    /// Nombre de secondes restantes avant l'expiration de la réservation (RM004)
     /// </summary>
-    public bool AUneMise => !string.IsNullOrWhiteSpace(meilleurEncherisseur);
-
-    /// <summary>
-    /// Indique si l'offre a été mise en ligne par le joueur connecté (il ne peut pas enchérir sur sa propre vente)
-    /// </summary>
-    public bool EstMonOffre => !string.IsNullOrWhiteSpace(vendeur) &&
-        string.Equals(vendeur.Trim(), AutoMasters.Services.ServiceAPI.Instance.UtilisateurConnecte?.Trim(), StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Indique si le joueur connecté détient déjà la meilleure mise sur cette enchère
-    /// </summary>
-    public bool EstMeneeParMoi => AUneMise &&
-        string.Equals(meilleurEncherisseur!.Trim(), AutoMasters.Services.ServiceAPI.Instance.UtilisateurConnecte?.Trim(), StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Indique qu'un autre joueur mène actuellement l'enchère (on peut surenchérir plus cher que lui)
-    /// </summary>
-    public bool EstMeneeParAutre => AUneMise && !EstMeneeParMoi;
-
-    /// <summary>
-    /// Le vendeur ne peut retirer ou modifier son annonce que si aucun acheteur n'a encore misé dessus
-    /// </summary>
-    public bool PeutEtreRetireeParVendeur => EstMonOffre && !AUneMise;
-
-    /// <summary>
-    /// Nombre de secondes restantes avant la fin de l'enchère
-    /// </summary>
-    public int SecondesRestantesEnchere
+    public int SecondesRestantesReservation
     {
         get
         {
-            if (!dateFinEnchere.HasValue)
-                return dureeEnchereMinutes * 60;
+            if (!EstReservee)
+                return 0;
+            if (!dateExpiration.HasValue)
+                return 300;
 
-            // On convertit toujours la date de fin en heure universelle (UTC) pour que tous les PC aient le même compteur
-            DateTime finUtc = dateFinEnchere.Value.Kind == DateTimeKind.Utc
-                ? dateFinEnchere.Value
-                : dateFinEnchere.Value.ToUniversalTime();
+            DateTime expUtc = dateExpiration.Value.Kind == DateTimeKind.Utc
+                ? dateExpiration.Value
+                : dateExpiration.Value.ToUniversalTime();
 
-            double secondes = (finUtc - DateTime.UtcNow).TotalSeconds;
+            double secondes = (expUtc - DateTime.UtcNow).TotalSeconds;
             if (secondes <= 0)
                 return 0;
 
@@ -247,108 +257,101 @@ public class Offre : ObservableObject
     }
 
     /// <summary>
-    /// Indique si le temps de l'enchère est écoulé
+    /// RM004 et REC08 : indique si une réservation est active et non encore arrivée à expiration
     /// </summary>
-    public bool EstEnchereTerminee => dateFinEnchere.HasValue && SecondesRestantesEnchere <= 0;
+    public bool EstReserveeActivement => EstReservee && (!dateExpiration.HasValue || SecondesRestantesReservation > 0);
 
     /// <summary>
-    /// Indique qu'il reste 30 secondes ou moins : toute nouvelle surenchère rajoutera +30 secondes au compteur
+    /// RM004 et REC08 : détecte l'expiration de la réservation pour stopper le compteur et resynchroniser l'offre
     /// </summary>
-    public bool EstDansDernieres30Secondes => dateFinEnchere.HasValue && SecondesRestantesEnchere > 0 && SecondesRestantesEnchere <= 30;
+    public bool ReservationEstExpiree => EstReservee && dateExpiration.HasValue && SecondesRestantesReservation <= 0;
+
+    public bool EstMonOffre => !string.IsNullOrWhiteSpace(vendeur) &&
+        string.Equals(vendeur.Trim(), UtilisateurCourant.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    public bool EstReserveeParMoi => EstReserveeActivement &&
+        !string.IsNullOrWhiteSpace(reservePar) &&
+        string.Equals(reservePar.Trim(), UtilisateurCourant.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    public bool EstReserveeParAutre => EstReserveeActivement && !EstReserveeParMoi;
 
     /// <summary>
-    /// Indique si le joueur connecté peut placer une mise ou une surenchère sur cette voiture
+    /// EF030 : un acheteur peut acquérir une offre active libre ou une offre qu'il a lui-même réservée avant expiration
     /// </summary>
-    public bool EstAchetableParMoi => !EstMonOffre && !EstReserveeParAutre && !EstMeneeParMoi && !EstEnchereTerminee;
+    public bool EstAchetableParMoi => !EstMonOffre &&
+        !EstReserveeParAutre &&
+        !ReservationEstExpiree &&
+        (string.Equals(statut, "active", StringComparison.OrdinalIgnoreCase) || EstReserveeParMoi);
 
     /// <summary>
-    /// Indique si une réservation temporaire est possible (uniquement s'il n'y a encore aucune mise)
+    /// REC08 : disparaît automatiquement dès que l'expiration de la réservation est atteinte
     /// </summary>
-    public bool PeutReserver => !EstMonOffre && !EstReservee && !AUneMise && !EstEnchereTerminee;
+    public bool PeutConfirmerReservation => EstReserveeParMoi && !ReservationEstExpiree;
 
     /// <summary>
-    /// Indique si cette offre est réservée par le joueur actuellement connecté
+    /// EF033 : permet de poser une réservation temporaire sur une offre libre d'un autre membre
     /// </summary>
-    public bool EstReserveeParMoi => EstReservee &&
-        (string.IsNullOrWhiteSpace(reservePar) ||
-         string.Equals(reservePar.Trim(), AutoMasters.Services.ServiceAPI.Instance.UtilisateurConnecte?.Trim(), StringComparison.OrdinalIgnoreCase));
+    public bool PeutReserver => !EstMonOffre &&
+        !EstReserveeActivement &&
+        string.Equals(statut, "active", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Indique si l'offre est bloquée par la réservation d'un autre joueur
+    /// EF032 : le vendeur peut modifier ou retirer son offre tant qu'elle est active et non réservée
     /// </summary>
-    public bool EstReserveeParAutre => EstReservee && !EstReserveeParMoi;
+    public bool PeutEtreRetireeParVendeur => EstMonOffre &&
+        !EstReserveeActivement &&
+        string.Equals(statut, "active", StringComparison.OrdinalIgnoreCase);
+
+    public string PrixReelFormate => Carte.FormaterMontant(Prix, Devise);
+
+    public string LibelleMontantActuel => $"Prix demandé : {PrixReelFormate}";
+
+    public string LibelleBoutonAcheter => EstReserveeParMoi
+        ? $"🛒 CONFIRMER L'ACHAT ({PrixReelFormate})"
+        : $"🛒 ACHETER ({PrixReelFormate})";
+
+    public string VendeurFormate => string.IsNullOrWhiteSpace(Vendeur)
+        ? "Membre du marché"
+        : Vendeur;
 
     /// <summary>
-    /// Texte du compte à rebours affiché en direct sur la carte du marché
+    /// UX003 : statut lisible avec icône explicite sans dépendre uniquement de la couleur
     /// </summary>
-    public string TempsRestantEnchereFormate
+    public string StatutLibelle
     {
         get
         {
-            if (!dateFinEnchere.HasValue)
-                return $"⏳ Enchère ({dureeEnchereMinutes} min)";
+            string s = (Statut ?? "").Trim().ToLowerInvariant();
+            if (EstReserveeActivement)
+                return "🔒 RÉSERVÉE";
+            if (s == "active")
+                return "🟢 DISPONIBLE";
+            if (s == "sold")
+                return "✅ VENDUE";
+            if (s == "cancelled")
+                return "✕ RETIRÉE";
+            if (s == "expired")
+                return "⌛ EXPIRÉE";
+            return s.ToUpperInvariant();
+        }
+    }
 
-            int secTotales = SecondesRestantesEnchere;
-            if (secTotales <= 0)
-                return "⌛ Enchère terminée";
-
-            TimeSpan ts = TimeSpan.FromSeconds(secTotales);
-
-            // S'il reste 30 secondes ou moins, on prévient les joueurs de la règle des +30s
-            if (secTotales <= 30)
-                return $"🔥 {ts.Minutes:D2}:{ts.Seconds:D2} (+30s si surenchère)";
-
-            // Si l'enchère dure 1h ou 12h, on affiche aussi les heures
-            if (ts.TotalHours >= 1)
-                return $"⏳ Fin dans {(int)ts.TotalHours:D2}h {ts.Minutes:D2}m {ts.Seconds:D2}s";
-
-            return $"⏳ Fin dans {ts.Minutes:D2}:{ts.Seconds:D2}";
+    public string InfoStatutOffreFormatee
+    {
+        get
+        {
+            if (EstReserveeParMoi)
+                return "🔒 Réservée pour vous — confirmez votre achat avant l'expiration";
+            if (EstReserveeParAutre)
+                return $"🔒 Temporairement réservée par {(string.IsNullOrWhiteSpace(reservePar) ? "un autre membre" : reservePar)}";
+            if (EstMonOffre)
+                return "🏷 Votre offre est publiée sur le marché";
+            return $"🟢 Offre disponible immédiatement · Vendeur : {VendeurFormate}";
         }
     }
 
     /// <summary>
-    /// Affiche qui détient la meilleure enchère en cours (ou indique qu'il n'y a pas encore de mise)
-    /// </summary>
-    public string InfoMeilleurEncherisseurFormatee
-    {
-        get
-        {
-            if (EstMeneeParMoi)
-                return $"🏆 Vous détenez la meilleure offre ({ValeurJetonsFormatee})";
-
-            if (AUneMise)
-            {
-                string pluriel = nombreMises > 1 ? "s" : "";
-                return $"🔨 En tête : {meilleurEncherisseur!.ToUpperInvariant()} ({nombreMises} mise{pluriel})";
-            }
-
-            return "🔨 Aucune mise — ouvert au prix de départ";
-        }
-    }
-
-    /// <summary>
-    /// Précise s'il s'agit du prix de départ ou de la meilleure enchère actuelle
-    /// </summary>
-    public string LibelleMontantActuel => AUneMise
-        ? $"🪙 Enchère actuelle : {ValeurJetonsFormatee}"
-        : $"🪙 Mise de départ : {ValeurJetonsFormatee}";
-
-    /// <summary>
-    /// Montant conseillé en Jetons pour enchérir (prix de départ si 0 mise, sinon +1 Jeton au-dessus)
-    /// </summary>
-    public decimal ProchaineMiseConseilleeJetons => AUneMise
-        ? Math.Round(ValeurJetons + 1m, 2)
-        : ValeurJetons;
-
-    /// <summary>
-    /// Texte affiché sur le bouton d'enchère du Marché
-    /// </summary>
-    public string LibelleBoutonEncherir => AUneMise
-        ? $"🔨 SURENCHÉRIR (> {ValeurJetonsFormatee})"
-        : $"🔨 MISER ({ValeurJetonsFormatee})";
-
-    /// <summary>
-    /// Affiche l'heure d'expiration et le temps restant de la réservation en heure locale
+    /// RM004, RM011 et EF033 : affiche l'heure locale d'expiration et le temps restant exact en minutes et secondes
     /// </summary>
     public string ExpirationReservationFormatee
     {
@@ -357,52 +360,23 @@ public class Offre : ObservableObject
             if (!EstReservee)
                 return "";
             if (!dateExpiration.HasValue)
-                return "⏱️ Réservée (15 min)";
+                return "⏱️ Réservation active";
+
+            int secRestantes = SecondesRestantesReservation;
+            if (secRestantes <= 0)
+                return "⌛ Réservation expirée — resynchronisation...";
 
             DateTime expUtc = dateExpiration.Value.Kind == DateTimeKind.Utc
                 ? dateExpiration.Value
                 : dateExpiration.Value.ToUniversalTime();
-            TimeSpan restant = expUtc - DateTime.UtcNow;
-            if (restant.TotalSeconds <= 0)
-                return "⌛ Réservation expirée";
-
-            int min = (int)Math.Ceiling(restant.TotalMinutes);
-            return $"⏱️ Expire à {expUtc.ToLocalTime():HH:mm} ({min} min restantes)";
-        }
-    }
-
-    public string PrixFormate => $"{Prix:N0} €";
-
-    public decimal PrixReelEuros => Prix;
-
-    public string PrixReelFormate => string.Format(CultureInfo.GetCultureInfo("fr-FR"), "{0:N0} €", PrixReelEuros);
-
-    /// <summary>
-    /// Prix de vente / enchère actuelle converti en jetons (Prix / 1 000)
-    /// </summary>
-    public decimal ValeurJetons => Math.Round(PrixReelEuros / 1000m, 2);
-
-    public string ValeurJetonsFormatee => Carte.FormaterMontantJetons(ValeurJetons);
-
-    public string StatutLibelle
-    {
-        get
-        {
-            if (Statut == "active")
-                return AUneMise ? $"Enchère ({meilleurEncherisseur!.ToUpperInvariant()})" : "En enchère";
-            if (Statut == "reserved")
-                return "Réservée";
-            if (Statut == "sold")
-                return "Vendue";
-            if (Statut == "cancelled" || Statut == "expired")
-                return "Terminée";
-            return Statut;
+            TimeSpan restant = TimeSpan.FromSeconds(secRestantes);
+            return $"⏱️ Expire à {expUtc.ToLocalTime():HH:mm:ss} ({(int)restant.TotalMinutes:D2}:{restant.Seconds:D2} restantes)";
         }
     }
 
     public override string ToString()
     {
-        return $"Offre #{Identifiant} - {Carte?.Modele ?? IdentifiantExemplaire} à {ValeurJetonsFormatee} ({StatutLibelle})";
+        return $"Offre #{Identifiant} - {Carte?.NomComplet ?? IdentifiantCarte} à {PrixReelFormate} ({StatutLibelle})";
     }
 
     #endregion

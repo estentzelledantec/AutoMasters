@@ -1,19 +1,25 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente le garage et le solde du joueur
+/// Classe qui représente le portefeuille officiel renvoyé par le serveur (GET /portfolio)
 /// </summary>
 public class Portefeuille
 {
     #region Attributs
 
     private ObservableCollection<CartePossedee> cartesPossedees = new ObservableCollection<CartePossedee>();
-    private decimal? valeurTotale;
-    private decimal? totalGainPerte;
-    private decimal solde = 0m;
+    private decimal? valeurTotaleServeur;
+    private decimal? totalGainPerteServeur;
+    private decimal? pourcentagePerformanceServeur;
+    private decimal solde;
+    private string devise = "EUR";
 
     #endregion
 
@@ -23,9 +29,11 @@ public class Portefeuille
     {
     }
 
-    public Portefeuille(IEnumerable<CartePossedee>? cartes)
+    public Portefeuille(IEnumerable<CartePossedee>? cartes, decimal solde = 0m, string devise = "EUR")
     {
         cartesPossedees = new ObservableCollection<CartePossedee>(cartes ?? Enumerable.Empty<CartePossedee>());
+        this.solde = solde;
+        this.devise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise;
     }
 
     #endregion
@@ -39,36 +47,26 @@ public class Portefeuille
         set => cartesPossedees = value ?? new ObservableCollection<CartePossedee>();
     }
 
+    // RM010 et EF051 : privilégie le montant exact et l'arrondi renvoyés par le serveur
     [JsonProperty("totalValuation")]
-    public decimal ValeurTotale
+    public decimal? ValeurTotaleServeur
     {
-        get
-        {
-            if (valeurTotale.HasValue)
-                return valeurTotale.Value;
-
-            decimal total = 0;
-            foreach (var pos in cartesPossedees)
-                total += pos.ValeurTotalePosition;
-            return total;
-        }
-        set => valeurTotale = value;
+        get => valeurTotaleServeur;
+        set => valeurTotaleServeur = value;
     }
 
     [JsonProperty("totalProfitLoss")]
-    public decimal TotalGainPerte
+    public decimal? TotalGainPerteServeur
     {
-        get
-        {
-            if (totalGainPerte.HasValue)
-                return totalGainPerte.Value;
+        get => totalGainPerteServeur;
+        set => totalGainPerteServeur = value;
+    }
 
-            decimal total = 0;
-            foreach (var pos in cartesPossedees)
-                total += pos.GainPerte;
-            return total;
-        }
-        set => totalGainPerte = value;
+    [JsonProperty("totalProfitLossPercent")]
+    public decimal? PourcentagePerformanceServeur
+    {
+        get => pourcentagePerformanceServeur;
+        set => pourcentagePerformanceServeur = value;
     }
 
     [JsonProperty("balance")]
@@ -78,51 +76,104 @@ public class Portefeuille
         set => solde = value;
     }
 
-    /// <summary>
-    /// Permet de recalculer la valeur totale du garage après l'ajout ou la vente d'une voiture
-    /// </summary>
-    public void RecalculerValorisation()
+    [JsonProperty("currency")]
+    public string Devise
     {
-        valeurTotale = null;
-        totalGainPerte = null;
+        get => devise;
+        set => devise = string.IsNullOrWhiteSpace(value) ? "EUR" : value;
     }
 
     #endregion
 
     #region Methodes
 
+    public decimal ValeurTotale
+    {
+        get
+        {
+            if (valeurTotaleServeur.HasValue)
+                return valeurTotaleServeur.Value;
+
+            decimal total = 0m;
+            foreach (var position in cartesPossedees)
+                total += position.ValeurTotalePosition;
+            return total;
+        }
+    }
+
+    public decimal TotalGainPerte
+    {
+        get
+        {
+            if (totalGainPerteServeur.HasValue)
+                return totalGainPerteServeur.Value;
+
+            decimal total = 0m;
+            foreach (var position in cartesPossedees)
+                total += position.GainPerte;
+            return total;
+        }
+    }
+
+    public decimal CoutTotalAcquisition
+    {
+        get
+        {
+            decimal total = 0m;
+            foreach (var position in cartesPossedees)
+                total += position.CoutTotalAcquisition;
+            return total;
+        }
+    }
+
     public int NombreTotalCartes
     {
         get
         {
             int total = 0;
-            foreach (var pos in cartesPossedees)
-                total += pos.Quantite;
+            foreach (var position in cartesPossedees)
+                total += position.Quantite;
             return total;
         }
     }
 
     public int NombreModelesDistincts => cartesPossedees.Count;
 
-    public bool EstEnGain => TotalGainPerte >= 0;
+    public bool EstEnGain => TotalGainPerte >= 0m;
 
-    public string ValeurTotaleFormatee => $"{ValeurTotale:N0} €";
+    public string ValeurTotaleFormatee => Carte.FormaterMontant(ValeurTotale, Devise);
 
-    public string TotalGainPerteFormate => $"{(EstEnGain ? "+" : "")}{TotalGainPerte:N0} €";
+    public string SoldeFormate => Carte.FormaterMontant(Solde, Devise);
 
-    public decimal PatrimoineJetons => System.Math.Round(ValeurTotale / 1000m, 2);
+    /// <summary>
+    /// EF053 et UX003 : performance globale avec flèche, signe et pourcentage
+    /// </summary>
+    public string TotalGainPerteFormate
+    {
+        get
+        {
+            string icone = EstEnGain ? "▲ +" : "▼ ";
+            string montant = Carte.FormaterMontant(TotalGainPerte, Devise);
+            var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
 
-    public string PatrimoineJetonsFormate => Carte.FormaterMontantJetons(PatrimoineJetons);
+            if (pourcentagePerformanceServeur.HasValue)
+            {
+                string signeServeur = pourcentagePerformanceServeur.Value >= 0m ? "+" : "";
+                return string.Format(cultureFr, "{0}{1} ({2}{3:N2} %)", icone, montant, signeServeur, pourcentagePerformanceServeur.Value);
+            }
 
-    public string PatrimoineEurosFormate => string.Format(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), "{0:N0} €", ValeurTotale);
+            if (CoutTotalAcquisition <= 0m)
+                return $"{icone}{montant}";
 
-    public decimal SoldeJetons => System.Math.Round(Solde / 1000m, 2);
-
-    public string SoldeJetonsFormate => Carte.FormaterMontantJetons(SoldeJetons);
+            decimal pct = Math.Round((TotalGainPerte / CoutTotalAcquisition) * 100m, 2);
+            string signe = pct >= 0m ? "+" : "";
+            return string.Format(cultureFr, "{0}{1} ({2}{3:N2} %)", icone, montant, signe, pct);
+        }
+    }
 
     public override string ToString()
     {
-        return $"Portefeuille : {NombreTotalCartes} cartes ({PatrimoineJetonsFormate})";
+        return $"Portefeuille : {NombreTotalCartes} cartes ({ValeurTotaleFormatee}) · Solde : {SoldeFormate}";
     }
 
     #endregion

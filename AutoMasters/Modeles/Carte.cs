@@ -1,18 +1,16 @@
+using System;
+using System.Globalization;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente une carte de voiture dans le catalogue
+/// Classe qui représente une carte automobile du catalogue officiel renvoyé par l'API (GET /cards)
 /// </summary>
 public class Carte
 {
     #region Attributs
-
-    /// <summary>
-    /// 1 jeton dans l'application équivaut à 1 000 €
-    /// </summary>
-    public const decimal TauxConversionJeton = 1000m;
 
     private string identifiant = "";
     private string marque = "";
@@ -22,14 +20,15 @@ public class Carte
     private int puissance;
     private string rarete = "COMMUNE";
     private decimal prixOfficiel;
-    private int exemplairesEnCirculation;
-    private string imageUrl = "";
-    private string? description;
-    private int vitesseMax;
-    private double zeroACent;
     private decimal variationCours;
     private string deviseCours = "EUR";
     private string horodatageCours = "";
+    private DateTimeOffset? dateCotationUtc;
+    private long versionCours;
+    private int exemplairesEnCirculation;
+    private int nombreOffres;
+    private string imageUrl = "";
+    private string? description;
 
     #endregion
 
@@ -50,30 +49,26 @@ public class Carte
         decimal prixOfficiel,
         int exemplairesEnCirculation,
         string imageUrl,
-        string? description,
-        int vitesseMax,
-        double zeroACent)
+        string? description = null)
     {
-        this.identifiant = identifiant;
-        this.marque = marque;
-        this.modele = modele;
+        this.identifiant = identifiant ?? "";
+        this.marque = marque ?? "";
+        this.modele = modele ?? "";
         this.variante = variante;
         this.annee = annee;
         this.puissance = puissance;
-        this.rarete = rarete;
+        this.rarete = TraduireRareteServeur(rarete);
         this.prixOfficiel = prixOfficiel;
         this.exemplairesEnCirculation = exemplairesEnCirculation;
-        this.imageUrl = imageUrl;
+        this.imageUrl = imageUrl ?? "";
         this.description = description;
-        this.vitesseMax = vitesseMax;
-        this.zeroACent = zeroACent;
     }
 
     #endregion
 
     #region Getter/Setter
 
-    // [JsonProperty] permet de faire le lien entre le nom du champ en anglais dans le JSON de l'API et notre propriété C#
+    // [JsonProperty] relie chaque champ JSON officiel de l'API à notre propriété C# en français
     [JsonProperty("id")]
     public string Identifiant
     {
@@ -116,53 +111,74 @@ public class Carte
         set => puissance = value;
     }
 
+    // RM002 : la rareté provient uniquement du champ "rarity" envoyé par le serveur
     [JsonProperty("rarity")]
     public string Rarete
     {
         get => rarete;
-        set => rarete = value ?? "COMMUNE";
+        set => rarete = TraduireRareteServeur(value);
     }
 
-    [JsonProperty("officialPrice")]
+    // RM001 et RM012 : le cours officiel provient exclusivement du serveur en type decimal
+    [JsonProperty("price")]
     public decimal PrixOfficiel
     {
         get => prixOfficiel;
         set => prixOfficiel = value;
     }
 
-    /// <summary>
-    /// Lecture du sous-objet "quote" renvoyé par l'API pour récupérer le prix, la variation et la date
-    /// </summary>
-    [JsonProperty("quote")]
-    private Newtonsoft.Json.Linq.JObject? CotationApi
+    [JsonProperty("officialPrice")]
+    private decimal? PrixOfficielAlternatif
     {
         set
         {
-            if (value != null)
+            if (value.HasValue && prixOfficiel == 0m)
+                prixOfficiel = value.Value;
+        }
+    }
+
+    /// <summary>
+    /// Lecture directe de l'objet "quote" renvoyé par GET /cards et GET /cards/{id} sans aucune modification du montant
+    /// </summary>
+    [JsonProperty("quote")]
+    private JObject? CotationApi
+    {
+        set
+        {
+            if (value == null)
+                return;
+
+            var champPrix = value["price"];
+            if (EssayerLireDecimalJson(champPrix, out decimal prixCote))
             {
-                var champPrix = value["price"];
-                if (champPrix != null && decimal.TryParse(champPrix.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal prixCote) && prixCote > 0)
-                {
-                    prixOfficiel = prixCote;
-                }
+                prixOfficiel = prixCote;
+            }
 
-                var champVariation = value["change"];
-                if (champVariation != null && decimal.TryParse(champVariation.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal variationCote))
-                {
-                    variationCours = variationCote;
-                }
+            var champVariation = value["change"];
+            if (EssayerLireDecimalJson(champVariation, out decimal variationCote))
+            {
+                variationCours = variationCote;
+            }
 
-                var devise = value["currency"]?.ToString();
-                if (!string.IsNullOrWhiteSpace(devise))
-                {
-                    deviseCours = devise;
-                }
+            var devise = value["currency"]?.ToString();
+            if (!string.IsNullOrWhiteSpace(devise))
+            {
+                deviseCours = devise;
+            }
 
-                var texteHorodatage = value["timestamp"]?.ToString();
-                if (!string.IsNullOrWhiteSpace(texteHorodatage) && System.DateTimeOffset.TryParse(texteHorodatage, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out System.DateTimeOffset dateConvertie))
-                {
-                    horodatageCours = dateConvertie.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss");
-                }
+            var champVersion = value["version"];
+            if (champVersion != null && long.TryParse(champVersion.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long numVersion))
+            {
+                versionCours = numVersion;
+            }
+
+            // RM011 : la date du cours est interprétée en UTC puis convertie dans le fuseau local de l'appareil
+            var texteHorodatage = value["timestamp"]?.ToString();
+            if (!string.IsNullOrWhiteSpace(texteHorodatage) &&
+                DateTimeOffset.TryParse(texteHorodatage, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset dateConvertie))
+            {
+                dateCotationUtc = dateConvertie;
+                horodatageCours = dateConvertie.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss", CultureInfo.GetCultureInfo("fr-FR"));
             }
         }
     }
@@ -185,21 +201,40 @@ public class Carte
         set => horodatageCours = value ?? "";
     }
 
-    [JsonProperty("copiesInCirculation")]
+    public DateTimeOffset? DateCotationUtc
+    {
+        get => dateCotationUtc;
+        set => dateCotationUtc = value;
+    }
+
+    public long VersionCours
+    {
+        get => versionCours;
+        set => versionCours = value;
+    }
+
+    [JsonProperty("circulation")]
     public int ExemplairesEnCirculation
     {
         get => exemplairesEnCirculation;
         set => exemplairesEnCirculation = value;
     }
 
-    [JsonProperty("circulation")]
-    private int? CirculationApi
+    [JsonProperty("copiesInCirculation")]
+    private int? CirculationAlternative
     {
         set
         {
-            if (value.HasValue && value.Value > 0 && exemplairesEnCirculation <= 0)
+            if (value.HasValue && exemplairesEnCirculation <= 0)
                 exemplairesEnCirculation = value.Value;
         }
+    }
+
+    [JsonProperty("offersCount")]
+    public int NombreOffres
+    {
+        get => nombreOffres;
+        set => nombreOffres = value < 0 ? 0 : value;
     }
 
     [JsonProperty("imageUrl")]
@@ -216,139 +251,144 @@ public class Carte
         set => description = value;
     }
 
-    [JsonProperty("topSpeedKmH")]
-    public int VitesseMax
-    {
-        get => vitesseMax;
-        set => vitesseMax = value;
-    }
-
-    [JsonProperty("zeroToHundred")]
-    public double ZeroACent
-    {
-        get => zeroACent;
-        set => zeroACent = value;
-    }
-
     #endregion
 
     #region Methodes
 
     /// <summary>
-    /// Affiche la marque, le modèle et la variante
+    /// Lit un nombre JSON directement en decimal sans passer par la culture locale ni par double (RM012)
     /// </summary>
+    public static bool EssayerLireDecimalJson(JToken? jeton, out decimal valeur)
+    {
+        valeur = 0m;
+        if (jeton == null || jeton.Type == JTokenType.Null)
+            return false;
+
+        if (jeton is JValue jval)
+        {
+            if (jval.Value is decimal d)
+            {
+                valeur = d;
+                return true;
+            }
+            if (jval.Value is long l)
+            {
+                valeur = l;
+                return true;
+            }
+            if (jval.Value is int i)
+            {
+                valeur = i;
+                return true;
+            }
+
+            string texteInvariant = jval.ToString(CultureInfo.InvariantCulture).Replace(" ", "").Replace(',', '.');
+            return decimal.TryParse(texteInvariant, NumberStyles.Float | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out valeur);
+        }
+
+        string brut = jeton.ToString().Replace(" ", "").Replace(',', '.');
+        return decimal.TryParse(brut, NumberStyles.Float | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out valeur);
+    }
+
+    /// <summary>
+    /// Traduit le libellé de rareté reçu du serveur ("common", "rare", "epic", "legendary") en français sans déduction locale
+    /// </summary>
+    public static string TraduireRareteServeur(string? rareteServeur)
+    {
+        string r = (rareteServeur ?? "").Trim().ToUpperInvariant();
+        if (r == "LEGENDARY" || r == "LÉGENDAIRE" || r == "LEGENDAIRE" || r == "UR")
+            return "LÉGENDAIRE";
+        if (r == "EPIC" || r == "ÉPIQUE" || r == "EPIQUE" || r == "SR")
+            return "ÉPIQUE";
+        if (r == "RARE" || r == "R")
+            return "RARE";
+        if (r == "UNCOMMON" || r == "PEU COMMUNE" || r == "PEU_COMMUNE" || r == "UC")
+            return "PEU COMMUNE";
+        return "COMMUNE";
+    }
+
+    /// <summary>
+    /// Formate un montant decimal dans la devise indiquée par l'API (EUR -> €, CRD -> CRD) sans altérer sa valeur
+    /// </summary>
+    public static string FormaterMontant(decimal montant, string? devise = "EUR")
+    {
+        var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
+        string codeDevise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise.Trim().ToUpperInvariant();
+        string symbole = codeDevise == "EUR" ? "€" : codeDevise;
+        return string.Format(cultureFr, "{0:N2} {1}", montant, symbole);
+    }
+
     public string NomComplet => string.IsNullOrWhiteSpace(Variante)
         ? $"{Marque} {Modele}"
         : $"{Marque} {Modele} ({Variante})";
 
-    public string PuissanceFormatee => $"{Puissance} ch";
+    public string PrixReelFormate => FormaterMontant(PrixOfficiel, DeviseCours);
 
-    public string VitesseMaxFormatee => $"{VitesseMax} km/h";
+    public string ValeurFormatee => PrixReelFormate;
 
-    public string ZeroACentFormate => $"{ZeroACent:F1} s";
-
-    /// <summary>
-    /// Affiche le prix en euros (ex : 165 000 €)
-    /// </summary>
-    public string PrixReelFormate
-    {
-        get
-        {
-            var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-            if (PrixOfficiel == System.Math.Truncate(PrixOfficiel))
-            {
-                return string.Format(cultureFr, "{0:N0} €", PrixOfficiel);
-            }
-            return string.Format(cultureFr, "{0:N2} €", PrixOfficiel);
-        }
-    }
-
-    /// <summary>
-    /// Affiche le pourcentage de variation avec une flèche (▲ ou ▼)
-    /// </summary>
     public string VariationCoursFormatee
     {
         get
         {
-            var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-            if (VariationCours >= 0)
-            {
+            var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
+            if (VariationCours >= 0m)
                 return string.Format(cultureFr, "▲ +{0:N2} %", VariationCours);
-            }
             return string.Format(cultureFr, "▼ {0:N2} %", VariationCours);
         }
     }
 
-    public bool EstVariationPositive => VariationCours >= 0;
+    public bool EstVariationPositive => VariationCours >= 0m;
 
     public string HorodatageCoursFormate => string.IsNullOrWhiteSpace(HorodatageCours)
-        ? $"Dernière cotation serveur : {System.DateTime.Now:dd/MM/yyyy à HH:mm:ss}"
+        ? "Horodatage serveur non communiqué"
         : $"Dernière cotation serveur : {HorodatageCours}";
 
-    /// <summary>
-    /// Calcule la valeur en jetons (Prix / 1 000)
-    /// </summary>
-    public decimal ValeurJetons => System.Math.Round(PrixOfficiel / 1000m, 2);
-
-    public string ValeurJetonsFormatee => FormaterMontantJetons(ValeurJetons);
-
-    public string PrixCompletFormate => $"{PrixReelFormate} · {ValeurJetonsFormatee}";
-
-    /// <summary>
-    /// Formate un montant en jetons (sans virgule si c'est un nombre rond)
-    /// </summary>
-    public static string FormaterMontantJetons(decimal jetons)
-    {
-        var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-        if (jetons == System.Math.Truncate(jetons))
-        {
-            return string.Format(cultureFr, "{0:N0} Jetons", jetons);
-        }
-        return string.Format(cultureFr, "{0:N2} Jetons", jetons);
-    }
-
-    /// <summary>
-    /// Renvoie le code court de rareté (UR, SR, R, C) pour le badge sur la carte
-    /// </summary>
     public string BadgeRareteCourt
     {
         get
         {
             string r = (Rarete ?? "").Trim().ToUpperInvariant();
-            if (r == "LÉGENDAIRE" || r == "LEGENDAIRE" || r == "LEGENDARY" || r == "UR")
-                return "UR";
-            if (r == "ÉPIQUE" || r == "EPIQUE" || r == "EPIC" || r == "SR")
-                return "SR";
-            if (r == "RARE" || r == "R")
-                return "R";
-            if (r == "PEU COMMUNE" || r == "PEU_COMMUNE" || r == "UNCOMMON" || r == "UC")
-                return "UC";
+            if (r == "LÉGENDAIRE") return "UR";
+            if (r == "ÉPIQUE") return "SR";
+            if (r == "RARE") return "R";
+            if (r == "PEU COMMUNE") return "UC";
             return "C";
         }
     }
 
     public string SousTitreCarte => !string.IsNullOrWhiteSpace(Variante)
         ? $"{Variante} · {Annee}"
-        : $"Modèle {Annee} · {Puissance} ch";
+        : $"Année {Annee}";
+
+    public string ExemplairesEnCirculationFormate => ExemplairesEnCirculation > 0
+        ? $"{ExemplairesEnCirculation:N0} ex. en circulation"
+        : "Tirage non communiqué";
+
+    public string InfoOffresOuCirculationFormatee => NombreOffres > 0
+        ? $"{NombreOffres} offre(s) active(s)"
+        : (ExemplairesEnCirculation > 0 ? $"{ExemplairesEnCirculation:N0} ex." : Rarete);
 
     public override string ToString()
     {
-        return $"{Marque} {Modele} ({Annee}) - {Rarete}";
+        return $"{Marque} {Modele} ({Annee}) - {Rarete} - {PrixReelFormate}";
     }
 
     #endregion
 }
 
 /// <summary>
-/// Classe qui représente un point de la courbe de marché d'une voiture
+/// Classe qui représente un point officiel d'historique de cotation renvoyé par GET /cards/{id}/quotes
 /// </summary>
 public class PointCotationMarche
 {
     #region Attributs
 
+    private string identifiantCarte = "";
     private decimal prix;
     private decimal variation;
+    private string devise = "EUR";
     private string horodatage = "";
+    private long version;
     private double hauteurBarre = 40;
 
     #endregion
@@ -359,17 +399,26 @@ public class PointCotationMarche
     {
     }
 
-    public PointCotationMarche(decimal prix, decimal variation, string horodatage, double hauteurBarre)
+    public PointCotationMarche(decimal prix, decimal variation, string horodatage, double hauteurBarre = 40, string devise = "EUR", long version = 0)
     {
         this.prix = prix;
         this.variation = variation;
-        this.horodatage = horodatage;
+        this.horodatage = horodatage ?? "";
         this.hauteurBarre = hauteurBarre;
+        this.devise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise;
+        this.version = version;
     }
 
     #endregion
 
     #region Getter/Setter
+
+    [JsonProperty("cardId")]
+    public string IdentifiantCarte
+    {
+        get => identifiantCarte;
+        set => identifiantCarte = value ?? "";
+    }
 
     [JsonProperty("price")]
     public decimal Prix
@@ -385,11 +434,25 @@ public class PointCotationMarche
         set => variation = value;
     }
 
+    [JsonProperty("currency")]
+    public string Devise
+    {
+        get => devise;
+        set => devise = string.IsNullOrWhiteSpace(value) ? "EUR" : value;
+    }
+
     [JsonProperty("timestamp")]
     public string Horodatage
     {
         get => horodatage;
         set => horodatage = value ?? "";
+    }
+
+    [JsonProperty("version")]
+    public long Version
+    {
+        get => version;
+        set => version = value;
     }
 
     public double HauteurBarre
@@ -402,36 +465,27 @@ public class PointCotationMarche
 
     #region Methodes
 
-    public string PrixFormate
-    {
-        get
-        {
-            var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-            if (Prix == System.Math.Truncate(Prix))
-                return string.Format(cultureFr, "{0:N0} €", Prix);
-            return string.Format(cultureFr, "{0:N2} €", Prix);
-        }
-    }
+    public string PrixFormate => Carte.FormaterMontant(Prix, Devise);
 
     public string VariationFormatee
     {
         get
         {
-            var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-            if (Variation >= 0)
+            var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
+            if (Variation >= 0m)
                 return string.Format(cultureFr, "+{0:N2} %", Variation);
             return string.Format(cultureFr, "{0:N2} %", Variation);
         }
     }
 
-    public bool EstEnHausse => Variation >= 0;
+    public bool EstEnHausse => Variation >= 0m;
 
     public string HeureCourte
     {
         get
         {
-            if (System.DateTimeOffset.TryParse(Horodatage, out System.DateTimeOffset dto))
-                return dto.ToLocalTime().ToString("HH:mm:ss");
+            if (DateTimeOffset.TryParse(Horodatage, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset dateConvertie))
+                return dateConvertie.ToLocalTime().ToString("HH:mm:ss");
             return Horodatage;
         }
     }

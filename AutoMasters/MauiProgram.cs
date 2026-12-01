@@ -21,6 +21,9 @@ public static class MauiProgram
 
     #region Methodes
 
+    /// <summary>
+    /// Configure l'injection de dépendances des services (API REST et SignalR), des ViewModels et des Pages
+    /// </summary>
     public static MauiApp CreateMauiApp()
     {
         var constructeur = MauiApp.CreateBuilder();
@@ -36,22 +39,23 @@ public static class MauiProgram
         constructeur.Logging.AddDebug();
 #endif
 
-        // Enregistrement du service API et de la navigation
+        // Enregistrement des contrats et implémentations des services (ENF007 / §13.3)
+        constructeur.Services.AddSingleton<IServiceTempsReel>(sp => ServiceAPI.Instance.ClientTempsReel);
         constructeur.Services.AddSingleton<ServiceAPI>(sp => ServiceAPI.Instance);
+        constructeur.Services.AddSingleton<IServiceAPI>(sp => sp.GetRequiredService<ServiceAPI>());
         constructeur.Services.AddSingleton<AppShell>();
 
-        // Enregistrement des ViewModels
+        // Enregistrement des ViewModels MVVM
         constructeur.Services.AddTransient<ConnexionVueModele>();
         constructeur.Services.AddTransient<CatalogueVueModele>();
         constructeur.Services.AddTransient<FicheCarteVueModele>();
         constructeur.Services.AddTransient<MarcheVueModele>();
         constructeur.Services.AddTransient<CreationOffreVueModele>();
         constructeur.Services.AddTransient<GarageVueModele>();
-        constructeur.Services.AddTransient<BoosterVueModele>();
         constructeur.Services.AddTransient<OrdresVueModele>();
         constructeur.Services.AddTransient<ActiviteVueModele>();
 
-        // Enregistrement des pages (Vues)
+        // Enregistrement des Vues XAML
         constructeur.Services.AddTransient<ConnexionPage>();
         constructeur.Services.AddTransient<CataloguePage>();
         constructeur.Services.AddTransient<FicheCartePage>();

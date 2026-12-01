@@ -1,10 +1,11 @@
 using System;
+using System.Globalization;
 using Newtonsoft.Json;
 
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente une voiture possédée par le joueur dans son garage
+/// Classe qui représente un exemplaire ou une position possédée dans le portefeuille serveur (GET /portfolio)
 /// </summary>
 public class CartePossedee
 {
@@ -12,11 +13,15 @@ public class CartePossedee
 
     private string identifiant = "";
     private string? identifiantExemplaire;
+    private string identifiantCarte = "";
     private Carte carte = new Carte();
     private int quantite = 1;
-    private decimal prixAchat;
+    private decimal? prixAchat;
     private decimal valeurActuelle;
-    private decimal? gainPerte;
+    private decimal? gainPerteServeur;
+    private decimal? pourcentageGainPerteServeur;
+    private string statutExemplaire = "available";
+    private bool estEngageeDansOperation;
     private bool estSelectionnee;
 
     #endregion
@@ -27,14 +32,26 @@ public class CartePossedee
     {
     }
 
-    public CartePossedee(string identifiant, Carte carte, decimal valeurActuelle, int quantite = 1, decimal prixAchat = 0)
+    public CartePossedee(
+        string identifiantExemplaire,
+        Carte carte,
+        decimal valeurActuelle,
+        int quantite = 1,
+        decimal? prixAchat = null,
+        decimal? gainPerteServeur = null,
+        decimal? pourcentageGainPerteServeur = null,
+        bool estEngagee = false)
     {
-        this.identifiant = identifiant;
-        this.identifiantExemplaire = identifiant;
+        this.identifiant = identifiantExemplaire ?? "";
+        this.identifiantExemplaire = identifiantExemplaire;
         this.carte = carte ?? new Carte();
+        this.identifiantCarte = this.carte.Identifiant;
         this.valeurActuelle = valeurActuelle;
-        this.quantite = quantite;
+        this.quantite = quantite <= 0 ? 1 : quantite;
         this.prixAchat = prixAchat;
+        this.gainPerteServeur = gainPerteServeur;
+        this.pourcentageGainPerteServeur = pourcentageGainPerteServeur;
+        this.estEngageeDansOperation = estEngagee;
     }
 
     #endregion
@@ -51,8 +68,15 @@ public class CartePossedee
     [JsonProperty("copyId")]
     public string? IdentifiantExemplaire
     {
-        get => identifiantExemplaire ?? identifiant;
+        get => string.IsNullOrWhiteSpace(identifiantExemplaire) ? identifiant : identifiantExemplaire;
         set => identifiantExemplaire = value;
+    }
+
+    [JsonProperty("cardId")]
+    public string IdentifiantCarte
+    {
+        get => string.IsNullOrWhiteSpace(identifiantCarte) ? (carte?.Identifiant ?? "") : identifiantCarte;
+        set => identifiantCarte = value ?? "";
     }
 
     [JsonProperty("card")]
@@ -66,23 +90,24 @@ public class CartePossedee
     public int Quantite
     {
         get => quantite;
-        set => quantite = value;
+        set => quantite = value <= 0 ? 1 : value;
     }
 
-    [JsonProperty("purchasePrice")]
-    public decimal PrixAchat
+    // EF052 : nullable pour traiter proprement un coût d'acquisition nul ou absent (ex: carte reçue en cadeau)
+    [JsonProperty("acquisitionCost")]
+    public decimal? PrixAchat
     {
         get => prixAchat;
         set => prixAchat = value;
     }
 
-    [JsonProperty("acquisitionCost")]
-    private decimal? CoutAcquisitionApi
+    [JsonProperty("purchasePrice")]
+    private decimal? PrixAchatAlternatif
     {
         set
         {
-            if (value.HasValue && prixAchat == 0)
-                prixAchat = value.Value;
+            if (value.HasValue && !prixAchat.HasValue)
+                prixAchat = value;
         }
     }
 
@@ -90,26 +115,58 @@ public class CartePossedee
     public decimal ValeurActuelle
     {
         get => valeurActuelle;
+        set => valeurActuelle = value;
+    }
+
+    // RM010 : conserve exactement le gain/perte renvoyé par le serveur lorsqu'il est présent
+    [JsonProperty("gainLoss")]
+    public decimal? GainPerteServeur
+    {
+        get => gainPerteServeur;
+        set => gainPerteServeur = value;
+    }
+
+    [JsonProperty("profitLoss")]
+    private decimal? GainPerteAlternatif
+    {
         set
         {
-            valeurActuelle = value;
-            // Réinitialise le cache du gain/perte pour recalculer avec la nouvelle valeur du marché
-            gainPerte = null;
+            if (value.HasValue && !gainPerteServeur.HasValue)
+                gainPerteServeur = value;
         }
     }
 
-    [JsonProperty("gainLoss")]
-    public decimal GainPerte
+    [JsonProperty("gainLossPercent")]
+    public decimal? PourcentageGainPerteServeur
     {
-        get => gainPerte.HasValue
-            ? gainPerte.Value
-            : (valeurActuelle * quantite) - (prixAchat * quantite);
-        set => gainPerte = value;
+        get => pourcentageGainPerteServeur;
+        set => pourcentageGainPerteServeur = value;
+    }
+
+    [JsonProperty("status")]
+    public string StatutExemplaire
+    {
+        get => statutExemplaire;
+        set => statutExemplaire = value ?? "available";
     }
 
     /// <summary>
-    /// Indique si cette voiture est actuellement sélectionnée sur l'écran de création d'enchère
+    /// RM003 / EF061 : indique si cet exemplaire est déjà engagé dans une offre de vente ou un ordre sur le serveur
     /// </summary>
+    [JsonProperty("isListed")]
+    public bool EstEngageeDansOperation
+    {
+        get
+        {
+            if (estEngageeDansOperation)
+                return true;
+
+            string s = (statutExemplaire ?? "").Trim().ToLowerInvariant();
+            return s == "listed" || s == "reserved" || s == "locked" || s == "in_offer" || s == "on_sale";
+        }
+        set => estEngageeDansOperation = value;
+    }
+
     public bool EstSelectionnee
     {
         get => estSelectionnee;
@@ -120,85 +177,80 @@ public class CartePossedee
 
     #region Methodes
 
+    public string Devise => Carte?.DeviseCours ?? "EUR";
+
     public decimal ValeurTotalePosition => valeurActuelle * quantite;
 
-    public bool EstEnGain => GainPerte >= 0;
+    public decimal CoutTotalAcquisition => (prixAchat ?? 0m) * quantite;
 
-    public string GainPerteFormate => $"{(EstEnGain ? "+" : "")}{GainPerte:N0} €";
+    public bool AUnCoutAcquisitionPositif => prixAchat.HasValue && prixAchat.Value > 0m;
 
-    public string PrixReelFormate => string.Format(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), "{0:N0} €", ValeurTotalePosition);
+    public decimal GainPerte => gainPerteServeur.HasValue
+        ? gainPerteServeur.Value
+        : ValeurTotalePosition - CoutTotalAcquisition;
 
-    public string ValeurActuelleFormatee => PrixReelFormate;
+    public bool EstEnGain => GainPerte >= 0m;
 
-    /// <summary>
-    /// Valeur de la carte convertie en jetons (Prix / 1 000)
-    /// </summary>
-    public decimal ValeurJetons => System.Math.Round(ValeurTotalePosition / 1000m, 2);
-
-    public string ValeurJetonsFormatee => Carte.FormaterMontantJetons(ValeurJetons);
+    public string ValeurActuelleFormatee => Carte.FormaterMontant(ValeurTotalePosition, Devise);
 
     /// <summary>
-    /// Valeur en euros obtenue si on vend directement au garage sans passer par le marché (prix divisé par 2)
-    /// </summary>
-    public decimal ValeurReventeDirecteEuros => System.Math.Round(ValeurTotalePosition / 2m, 2);
-
-    /// <summary>
-    /// Valeur en jetons obtenue lors d'une vente directe au garage (moitié de la valeur sur le marché)
-    /// </summary>
-    public decimal ValeurReventeDirecteJetons => System.Math.Round(ValeurReventeDirecteEuros / 1000m, 2);
-
-    public string ValeurReventeDirecteJetonsFormatee => Carte.FormaterMontantJetons(ValeurReventeDirecteJetons);
-
-    public string ValeurReventeDirecteEurosFormatee => string.Format(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), "{0:N0} €", ValeurReventeDirecteEuros);
-
-    public decimal GainPerteJetons => System.Math.Round(GainPerte / 1000m, 2);
-
-    /// <summary>
-    /// Affiche le coût d'acquisition en Jetons (ou indique que la voiture vient d'un booster/cadeau)
+    /// EF052 : affiche le coût d'acquisition ou signale explicitement un coût nul/absent (don ou dotation initiale)
     /// </summary>
     public string CoutAcquisitionFormate
     {
         get
         {
-            if (prixAchat <= 0m)
-                return "Obtenue via Booster / Cadeau";
-            decimal coutJetons = System.Math.Round((prixAchat * quantite) / 1000m, 2);
-            return $"Coût d'achat : {Carte.FormaterMontantJetons(coutJetons)}";
+            if (!prixAchat.HasValue)
+                return "Coût d'acquisition : non renseigné";
+            if (prixAchat.Value <= 0m)
+                return $"Coût d'acquisition : {Carte.FormaterMontant(0m, Devise)} (Don / Dotation)";
+            return $"Coût d'acquisition : {Carte.FormaterMontant(CoutTotalAcquisition, Devise)}";
         }
     }
 
     /// <summary>
-    /// Affiche le gain ou la perte avec flèche, signe et pourcentage d'évolution
+    /// EF052 et UX003 : affiche la plus/moins-value absolue et en pourcentage avec flèche et signe explicites
     /// </summary>
-    public string GainPerteJetonsFormate
+    public string GainPerteFormate
     {
         get
         {
             string icone = EstEnGain ? "▲ +" : "▼ ";
-            string baseJetons = Carte.FormaterMontantJetons(GainPerteJetons);
-            decimal coutTotal = prixAchat * quantite;
-            if (coutTotal <= 0m)
-                return $"{icone}{baseJetons}";
+            decimal valeurAbsolueAffichee = EstEnGain ? GainPerte : GainPerte;
+            string montantTexte = Carte.FormaterMontant(valeurAbsolueAffichee, Devise);
 
-            decimal pourcentage = System.Math.Round((GainPerte / coutTotal) * 100m, 1);
-            var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-            string signePct = pourcentage >= 0m ? "+" : "";
-            return string.Format(cultureFr, "{0}{1} ({2}{3:N1} %)", icone, baseJetons, signePct, pourcentage);
+            if (pourcentageGainPerteServeur.HasValue)
+            {
+                var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
+                string signePct = pourcentageGainPerteServeur.Value >= 0m ? "+" : "";
+                return string.Format(cultureFr, "{0}{1} ({2}{3:N2} %)", icone, montantTexte, signePct, pourcentageGainPerteServeur.Value);
+            }
+
+            if (!AUnCoutAcquisitionPositif)
+            {
+                return $"{icone}{montantTexte} (coût nul)";
+            }
+
+            decimal pourcentage = Math.Round((GainPerte / CoutTotalAcquisition) * 100m, 2);
+            var culture = CultureInfo.GetCultureInfo("fr-FR");
+            string signe = pourcentage >= 0m ? "+" : "";
+            return string.Format(culture, "{0}{1} ({2}{3:N2} %)", icone, montantTexte, signe, pourcentage);
         }
     }
 
     public string BadgeQuantite => quantite > 1 ? $"x{quantite}" : string.Empty;
 
-    /// <summary>
-    /// Vérifie si la voiture est actuellement en vente aux enchères sur le marché
-    /// </summary>
-    public bool EstEnVenteSurMarche => AutoMasters.Services.ServiceAPI.Instance.ExemplaireEstEnVente(this);
+    public bool EstEnVenteSurMarche => EstEngageeDansOperation;
 
-    public bool EstDisponibleDansGarage => !EstEnVenteSurMarche;
+    public bool EstDisponibleDansGarage => !EstEngageeDansOperation;
+
+    public string StatutDisponibiliteFormate => EstEngageeDansOperation
+        ? "🏷 Engagée sur le marché"
+        : "✓ Libre";
 
     public override string ToString()
     {
-        return $"{Carte.Marque} {Carte.Modele} (x{Quantite}) - {ValeurJetonsFormatee}";
+        return $"{Carte.Marque} {Carte.Modele} (x{Quantite}) - {ValeurActuelleFormatee}";
     }
 
     #endregion

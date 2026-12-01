@@ -9,13 +9,13 @@ using Microsoft.Maui.Controls;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel de la page de connexion
+/// ViewModel de la page de connexion (EF001 à EF004)
 /// </summary>
 public partial class ConnexionVueModele : ObservableObject
 {
     #region Attributs
 
-    private readonly ServiceAPI serviceApi;
+    private readonly IServiceAPI serviceApi;
 
     // [ObservableProperty] génère automatiquement la propriété publique Identifiant reliée au champ Entry en XAML
     [ObservableProperty]
@@ -39,10 +39,14 @@ public partial class ConnexionVueModele : ObservableObject
 
     #region Constructeurs
 
+    public ConnexionVueModele() : this(ServiceAPI.Instance)
+    {
+    }
+
     /// <summary>
-    /// Constructeur du ViewModel de connexion
+    /// Constructeur du ViewModel de connexion acceptant l'interface IServiceAPI pour l'injection et les tests
     /// </summary>
-    public ConnexionVueModele(ServiceAPI? serviceApi = null)
+    public ConnexionVueModele(IServiceAPI? serviceApi)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
     }
@@ -66,18 +70,17 @@ public partial class ConnexionVueModele : ObservableObject
     #region Methodes
 
     /// <summary>
-    /// Vérifie les champs saisis, appelle l'API pour connecter le joueur et ouvre la page Catalogue
+    /// Vérifie les champs saisis, appelle POST /auth/login sur le serveur et ouvre l'onglet Catalogue après validation
     /// </summary>
-    // [RelayCommand] crée automatiquement la commande SeConnecterCommand utilisée par le bouton en XAML
     [RelayCommand]
-    private async Task SeConnecterAsync()
+    public async Task SeConnecterAsync()
     {
         if (EstOccupe)
             return;
 
         Message = "";
 
-        // On vérifie que l'utilisateur a bien rempli son identifiant et son mot de passe
+        // On vérifie que l'utilisateur a bien rempli son identifiant et son mot de passe avant tout appel réseau
         if (string.IsNullOrWhiteSpace(Identifiant) || string.IsNullOrWhiteSpace(MotDePasse))
         {
             Message = "Veuillez saisir votre identifiant et votre mot de passe.";
@@ -93,7 +96,7 @@ public partial class ConnexionVueModele : ObservableObject
 
             if (reponse != null && !string.IsNullOrWhiteSpace(reponse.JetonAcces))
             {
-                // On vide le mot de passe par sécurité une fois connecté
+                // On vide immédiatement le mot de passe en mémoire une fois connecté (ENF008 / §12)
                 MotDePasse = string.Empty;
                 Message = "";
 
@@ -116,7 +119,7 @@ public partial class ConnexionVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            // En cas d'erreur, on vide le mot de passe mais on garde l'identifiant saisi
+            // En cas d'échec, on efface le mot de passe mais on conserve l'identifiant saisi
             MotDePasse = string.Empty;
 
             string details = ex.Message ?? "";
@@ -124,18 +127,15 @@ public partial class ConnexionVueModele : ObservableObject
                 details.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase) ||
                 details.Contains("invalide", StringComparison.OrdinalIgnoreCase) ||
                 details.Contains("refusée", StringComparison.OrdinalIgnoreCase) ||
-                details.Contains("refusee", StringComparison.OrdinalIgnoreCase) ||
-                details.Contains("expirée", StringComparison.OrdinalIgnoreCase) ||
-                details.Contains("expiree", StringComparison.OrdinalIgnoreCase))
+                details.Contains("expirée", StringComparison.OrdinalIgnoreCase))
             {
                 Message = "Identifiants invalides. Vérifiez votre identifiant et votre mot de passe.";
             }
             else if (ex is HttpRequestException ||
-                     details.Contains("connexion", StringComparison.OrdinalIgnoreCase) ||
-                     details.Contains("serveur", StringComparison.OrdinalIgnoreCase) ||
-                     details.Contains("HttpRequestException", StringComparison.OrdinalIgnoreCase))
+                     details.Contains("joindre le serveur", StringComparison.OrdinalIgnoreCase) ||
+                     details.Contains("connexion réseau", StringComparison.OrdinalIgnoreCase))
             {
-                Message = "Impossible de joindre le serveur. Vérifiez votre connexion Internet.";
+                Message = "Impossible de joindre le serveur API. Vérifiez votre connexion réseau.";
             }
             else
             {

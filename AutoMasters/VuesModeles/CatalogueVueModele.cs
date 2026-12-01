@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,26 +14,25 @@ using AutoMasters.Vues;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel de la page du Catalogue des voitures
+/// ViewModel de la page du Catalogue des voitures (EF010 à EF014, RM001, RM002, REC02, REC14)
 /// </summary>
 public partial class CatalogueVueModele : ObservableObject
 {
     #region Attributs
 
-    private readonly ServiceAPI serviceApi;
+    private readonly IServiceAPI serviceApi;
     private List<Carte> toutesLesCartes = new();
     private List<Carte> cartesFiltreesCompletes = new();
+    private CancellationTokenSource? sourceAnnulationChargement;
 
     /// <summary>
-    /// Nombre de voitures affichées par page dans le catalogue.
+    /// Nombre de voitures affichées par page dans le catalogue
     /// </summary>
     public const int TaillePage = 14;
 
-    // [ObservableProperty] crée automatiquement la propriété publique Cartes et met à jour l'affichage XAML quand elle change
     [ObservableProperty]
     private ObservableCollection<Carte> cartes = new();
 
-    // [NotifyPropertyChangedFor] recalcule aussi les propriétés de pagination quand la page actuelle change
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PeutAllerPagePrecedente))]
     [NotifyPropertyChangedFor(nameof(PeutAllerPageSuivante))]
@@ -51,6 +51,12 @@ public partial class CatalogueVueModele : ObservableObject
 
     [ObservableProperty]
     private ObservableCollection<string> raretes = new();
+
+    [ObservableProperty]
+    private ObservableCollection<string> marquesDisponibles = new() { "Toutes les marques" };
+
+    [ObservableProperty]
+    private string marqueSelectionnee = "Toutes les marques";
 
     [ObservableProperty]
     private string texteRecherche = "";
@@ -78,6 +84,9 @@ public partial class CatalogueVueModele : ObservableObject
     private bool aErreur;
 
     [ObservableProperty]
+    private bool modeHorsLigneActif;
+
+    [ObservableProperty]
     private bool estVide;
 
     [ObservableProperty]
@@ -92,7 +101,7 @@ public partial class CatalogueVueModele : ObservableObject
     {
     }
 
-    public CatalogueVueModele(ServiceAPI? serviceApi)
+    public CatalogueVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = true)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
 
@@ -105,130 +114,167 @@ public partial class CatalogueVueModele : ObservableObject
             "LÉGENDAIRE"
         };
 
-        // Déclenchement du chargement initial et abonnement aux mises à jour du marché
-        this.serviceApi.DonneesMarcheModifiees += () => _ = ChargerCatalogueAsync();
-        _ = ChargerCatalogueAsync();
+        // Mise à jour réactive dès qu'un cours ou une offre change sur le serveur
+        this.serviceApi.DonneesMarcheModifiees += SurMiseAJourServeur;
+
+        if (chargerAuDemarrage)
+        {
+            _ = ChargerCatalogueAsync();
+        }
     }
 
     #endregion
 
     #region Getter/Setter
 
-    /// <summary>
-    /// Indique si l'interface est prête pour l'interaction utilisateur.
-    /// </summary>
     public bool EstDisponible => !EstOccupe;
 
-    /// <summary>
-    /// Texte indiquant le nombre de véhicules trouvés dans le catalogue.
-    /// </summary>
     public string NombreResultatsFormate
     {
         get
         {
+            string suffixeDirect = serviceApi.EstConnexionEnDirect ? " · Flux serveur actif" : " · Mode hors ligne / cache";
             if (NombreResultats == 0)
-                return "Aucun véhicule disponible";
+                return "Aucun véhicule disponible" + suffixeDirect;
             if (NombreResultats == 1)
-                return "1 véhicule disponible";
-            return $"{NombreResultats} véhicules disponibles";
+                return "1 véhicule officiel" + suffixeDirect;
+            return $"{NombreResultats} véhicules officiels" + suffixeDirect;
         }
     }
 
-    /// <summary>
-    /// Indique s'il est possible de revenir à la page précédente.
-    /// </summary>
     public bool PeutAllerPagePrecedente => PageActuelle > 1;
 
-    /// <summary>
-    /// Indique s'il est possible d'avancer à la page suivante.
-    /// </summary>
     public bool PeutAllerPageSuivante => PageActuelle < NombreTotalPages;
 
-    /// <summary>
-    /// Indique si plusieurs pages sont disponibles.
-    /// </summary>
     public bool AfficherPagination => NombreTotalPages > 1;
 
-    /// <summary>
-    /// Texte indiquant la page courante sur le nombre total de pages.
-    /// </summary>
     public string LibellePagination => $"Page {PageActuelle} / {NombreTotalPages}";
 
     #endregion
 
     #region Methodes
 
-    // Détecte les modifications du texte de recherche et recalcule les filtres immédiatement.
+    private void SurMiseAJourServeur()
+    {
+        OnPropertyChanged(nameof(NombreResultatsFormate));
+        if (toutesLesCartes.Count > 0)
+        {
+            MettreAJourPageCatalogue();
+        }
+    }
+
+    // Détecte les modifications du texte de recherche, de la marque et de la rareté (EF011, EF012)
     partial void OnTexteRechercheChanged(string value)
     {
         AppliquerFiltres();
     }
 
-    // Détecte les modifications du filtre de rareté et recalcule les filtres immédiatement.
+    partial void OnMarqueSelectionneeChanged(string value)
+    {
+        AppliquerFiltres();
+    }
+
     partial void OnRareteSelectionneeChanged(string value)
     {
         AppliquerFiltres();
     }
 
     /// <summary>
-    /// Charge l'intégralité du catalogue depuis l'API REST officielle.
+    /// Charge le catalogue officiel depuis GET /cards avec annulation des requêtes obsolètes (EF011, §7.1)
+    /// et repli sur le cache de lecture isolé en cas de perte réseau (ENF005, REC14)
     /// </summary>
     [RelayCommand]
     public async Task ChargerCatalogueAsync()
     {
-        if (EstOccupe)
-            return;
+        // Annule toute requête de chargement précédente devenue obsolète (§7.1)
+        sourceAnnulationChargement?.Cancel();
+        sourceAnnulationChargement?.Dispose();
+        sourceAnnulationChargement = new CancellationTokenSource();
+        CancellationToken jeton = sourceAnnulationChargement.Token;
 
         EstOccupe = true;
         MessageErreur = "";
         AErreur = false;
+        ModeHorsLigneActif = false;
 
         try
         {
-            var resultat = await serviceApi.RecupererCatalogueAsync();
+            var resultat = await serviceApi.RecupererCatalogueAsync(jetonAnnulation: jeton);
+            if (jeton.IsCancellationRequested)
+                return;
+
             toutesLesCartes = resultat ?? new List<Carte>();
+            ActualiserListeMarques();
             AppliquerFiltres();
+        }
+        catch (OperationCanceledException) when (jeton.IsCancellationRequested)
+        {
+            // Requête précédente remplacée par une plus récente : on ignore proprement
         }
         catch (Exception ex)
         {
             MessageErreur = ex.Message;
             AErreur = true;
+
+            // ENF005 et REC14 : conserve les données déjà consultées en lecture seule sans prétendre qu'elles sont fraîches
+            var cache = serviceApi.ObtenirCatalogueCacheHorsLigne();
+            if (cache.Count > 0)
+            {
+                toutesLesCartes = cache;
+                ModeHorsLigneActif = true;
+                ActualiserListeMarques();
+                AppliquerFiltres();
+            }
         }
         finally
         {
             EstOccupe = false;
             EstEnActualisation = false;
+            OnPropertyChanged(nameof(NombreResultatsFormate));
         }
     }
 
     /// <summary>
-    /// Commande de rafraîchissement déclenchée par le geste Pull-to-Refresh.
+    /// Commande de rafraîchissement déclenchée par le geste Pull-to-Refresh
     /// </summary>
     [RelayCommand]
     public async Task ActualiserAsync()
     {
         EstEnActualisation = true;
-        try
+        await ChargerCatalogueAsync();
+    }
+
+    private void ActualiserListeMarques()
+    {
+        string marqueCourante = MarqueSelectionnee;
+        var marques = toutesLesCartes
+            .Select(c => c.Marque)
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(m => m, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var nouvelleCollection = new ObservableCollection<string> { "Toutes les marques" };
+        foreach (string m in marques)
         {
-            var resultat = await serviceApi.RecupererCatalogueAsync();
-            toutesLesCartes = resultat ?? new List<Carte>();
-            AppliquerFiltres();
+            nouvelleCollection.Add(m);
         }
-        catch (Exception ex)
+
+        MarquesDisponibles = nouvelleCollection;
+        if (!string.IsNullOrWhiteSpace(marqueCourante) && nouvelleCollection.Contains(marqueCourante))
         {
-            MessageErreur = ex.Message;
-            AErreur = true;
+            MarqueSelectionnee = marqueCourante;
         }
-        finally
+        else
         {
-            EstEnActualisation = false;
+            MarqueSelectionnee = "Toutes les marques";
         }
     }
 
     /// <summary>
-    /// Filtre les cartes en mémoire selon le texte saisi et la rareté sélectionnée.
+    /// Filtre et trie les cartes du catalogue par recherche texte, marque, rareté et critère de tri (EF011, EF012, EF013, REC02)
     /// </summary>
-    private void AppliquerFiltres()
+    public void AppliquerFiltres()
     {
         IEnumerable<Carte> requete = toutesLesCartes;
 
@@ -237,55 +283,56 @@ public partial class CatalogueVueModele : ObservableObject
         {
             string recherche = TexteRecherche.Trim();
             requete = requete.Where(c =>
-                (c.Marque != null && c.Marque.Contains(recherche, StringComparison.OrdinalIgnoreCase)) ||
-                (c.Modele != null && c.Modele.Contains(recherche, StringComparison.OrdinalIgnoreCase)) ||
-                (c.Variante != null && c.Variante.Contains(recherche, StringComparison.OrdinalIgnoreCase)));
+                (!string.IsNullOrEmpty(c.Marque) && c.Marque.Contains(recherche, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrEmpty(c.Modele) && c.Modele.Contains(recherche, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrEmpty(c.Variante) && c.Variante.Contains(recherche, StringComparison.OrdinalIgnoreCase)));
         }
 
-        // Filtrage par rareté
+        // Filtrage par marque (EF012)
+        if (!string.IsNullOrWhiteSpace(MarqueSelectionnee) &&
+            !string.Equals(MarqueSelectionnee, "Toutes les marques", StringComparison.OrdinalIgnoreCase))
+        {
+            requete = requete.Where(c => string.Equals(c.Marque, MarqueSelectionnee, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Filtrage par rareté officielle du serveur (RM002, EF012)
         if (!string.IsNullOrWhiteSpace(RareteSelectionnee) &&
             !string.Equals(RareteSelectionnee, "TOUTES", StringComparison.OrdinalIgnoreCase))
         {
             requete = requete.Where(c => string.Equals(c.Rarete, RareteSelectionnee, StringComparison.OrdinalIgnoreCase));
         }
 
-        // Application du tri choisi (alphabétique, prix croissant/décroissant ou rareté) conservé sur toutes les pages
+        // Tri cohérent conservé sur toutes les pages de la pagination (EF013, EF014)
         if (string.Equals(CritereTri, "PRIX_ASC", StringComparison.OrdinalIgnoreCase))
         {
-            requete = requete.OrderBy(c => c.PrixOfficiel).ThenBy(c => c.Marque);
+            requete = requete.OrderBy(c => c.PrixOfficiel).ThenBy(c => c.Marque).ThenBy(c => c.Identifiant);
         }
         else if (string.Equals(CritereTri, "PRIX_DESC", StringComparison.OrdinalIgnoreCase))
         {
-            requete = requete.OrderByDescending(c => c.PrixOfficiel).ThenBy(c => c.Marque);
+            requete = requete.OrderByDescending(c => c.PrixOfficiel).ThenBy(c => c.Marque).ThenBy(c => c.Identifiant);
         }
         else if (string.Equals(CritereTri, "RARETE", StringComparison.OrdinalIgnoreCase))
         {
-            requete = requete.OrderByDescending(c => ObtenirOrdreRarete(c.Rarete)).ThenByDescending(c => c.PrixOfficiel);
+            requete = requete.OrderByDescending(c => ObtenirOrdreRarete(c.Rarete)).ThenByDescending(c => c.PrixOfficiel).ThenBy(c => c.Identifiant);
         }
         else
         {
-            requete = requete.OrderBy(c => c.Marque).ThenBy(c => c.Modele);
+            requete = requete.OrderBy(c => c.Marque).ThenBy(c => c.Modele).ThenBy(c => c.Identifiant);
         }
 
         cartesFiltreesCompletes = requete.ToList();
         NombreResultats = cartesFiltreesCompletes.Count;
         EstVide = NombreResultats == 0 && !EstOccupe;
 
-        if (cartesFiltreesCompletes.Count == 0)
-        {
-            NombreTotalPages = 1;
-        }
-        else
-        {
-            NombreTotalPages = (int)Math.Ceiling((double)cartesFiltreesCompletes.Count / TaillePage);
-        }
+        NombreTotalPages = cartesFiltreesCompletes.Count == 0
+            ? 1
+            : (int)Math.Ceiling((double)cartesFiltreesCompletes.Count / TaillePage);
 
         PageActuelle = 1;
         SaisiePage = "1";
         MettreAJourPageCatalogue();
     }
 
-    // Permet de changer directement de page lorsque l'utilisateur saisit un numéro de page (ex: 13).
     partial void OnSaisiePageChanged(string value)
     {
         if (int.TryParse(value?.Trim(), out int numeroPage))
@@ -298,9 +345,6 @@ public partial class CatalogueVueModele : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Valide la saisie manuelle du numéro de page.
-    /// </summary>
     [RelayCommand]
     private void AllerAPage()
     {
@@ -322,7 +366,7 @@ public partial class CatalogueVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Affiche uniquement les 14 voitures correspondant à la page actuelle.
+    /// Découpe sans doublon les 14 cartes correspondant à la page courante (EF014)
     /// </summary>
     private void MettreAJourPageCatalogue()
     {
@@ -332,67 +376,45 @@ public partial class CatalogueVueModele : ObservableObject
             .Take(TaillePage)
             .ToList();
 
-        Cartes.Clear();
-        foreach (var carte in pageCartes)
-        {
-            Cartes.Add(carte);
-        }
+        Cartes = new ObservableCollection<Carte>(pageCartes);
     }
 
-    /// <summary>
-    /// Passe aux 14 véhicules suivants du catalogue.
-    /// </summary>
     [RelayCommand]
-    private void PageSuivante()
+    public void PageSuivante()
     {
         if (PageActuelle < NombreTotalPages)
         {
-            PageActuelle = PageActuelle + 1;
+            PageActuelle += 1;
             SaisiePage = PageActuelle.ToString();
             MettreAJourPageCatalogue();
         }
     }
 
-    /// <summary>
-    /// Revient aux 14 véhicules précédents du catalogue.
-    /// </summary>
     [RelayCommand]
-    private void PagePrecedente()
+    public void PagePrecedente()
     {
         if (PageActuelle > 1)
         {
-            PageActuelle = PageActuelle - 1;
+            PageActuelle -= 1;
             SaisiePage = PageActuelle.ToString();
             MettreAJourPageCatalogue();
         }
     }
 
-    /// <summary>
-    /// Commande explicite de recherche pour la SearchBar.
-    /// </summary>
     [RelayCommand]
     private void Rechercher()
     {
         AppliquerFiltres();
     }
 
-    /// <summary>
-    /// Sélectionne un niveau de rareté via les puces interactives.
-    /// </summary>
     [RelayCommand]
-    private void FiltrerParRarete(string rarete)
+    public void FiltrerParRarete(string rarete)
     {
-        if (string.IsNullOrWhiteSpace(rarete))
-            RareteSelectionnee = "TOUTES";
-        else
-            RareteSelectionnee = rarete;
+        RareteSelectionnee = string.IsNullOrWhiteSpace(rarete) ? "TOUTES" : rarete;
     }
 
-    /// <summary>
-    /// Change le critère de tri du catalogue (AZ, PRIX_ASC, PRIX_DESC ou RARETE)
-    /// </summary>
     [RelayCommand]
-    private void TrierPar(string? critere)
+    public void TrierPar(string? critere)
     {
         CritereTri = string.IsNullOrWhiteSpace(critere) ? "AZ" : critere.Trim().ToUpperInvariant();
         AppliquerFiltres();
@@ -404,24 +426,22 @@ public partial class CatalogueVueModele : ObservableObject
         if (r == "LÉGENDAIRE" || r == "LEGENDAIRE") return 4;
         if (r == "ÉPIQUE" || r == "EPIQUE") return 3;
         if (r == "RARE") return 2;
-        return 1;
+        if (r == "PEU COMMUNE") return 1;
+        return 0;
     }
 
-    /// <summary>
-    /// Réinitialise l'ensemble des filtres de recherche et de rareté.
-    /// </summary>
     [RelayCommand]
-    private void ReinitialiserFiltres()
+    public void ReinitialiserFiltres()
     {
         TexteRecherche = "";
+        MarqueSelectionnee = "Toutes les marques";
         RareteSelectionnee = "TOUTES";
         CritereTri = "AZ";
         AppliquerFiltres();
     }
 
     /// <summary>
-    /// Navigue vers la fiche détaillée du véhicule sélectionné.
-    /// Transmet simultanément l'objet Carte complet et son identifiant.
+    /// Navigue vers la fiche détaillée de la voiture sélectionnée (EF020)
     /// </summary>
     [RelayCommand]
     private async Task SelectionnerCarteAsync(Carte? carte)

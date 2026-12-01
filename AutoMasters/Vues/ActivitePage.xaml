@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Page qui affiche l'historique des opérations du joueur (boosters, achats, ventes, réservations, cadeaux) -->
-<!-- x:DataType="vm:ActiviteVueModele" : relie cette page à ActiviteVueModele pour les Bindings -->
+<!-- Vue XAML du journal d'activité et des notifications serveur (EF004, EF062 à EF064) -->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:AutoMasters.VuesModeles"
@@ -11,20 +10,19 @@
              BackgroundColor="#10080B"
              Shell.NavBarIsVisible="False">
 
-    <!-- RowDefinitions="Auto,Auto,Auto,*" : 3 lignes en haut qui s'adaptent à leur contenu (Auto) et la liste en bas (*) qui prend le reste de l'écran -->
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
 
-        <!-- En-tête de la page Activité (Colonne 0 : titres à gauche / Colonne 1 : boutons rafraîchir et déconnexion à droite) -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="20,24,20,12">
+        <!-- En-tête avec bouton de rafraîchissement et de déconnexion propre (EF004) -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="20,20,20,12">
             <VerticalStackLayout Grid.Column="0" Spacing="4">
-                <Label Text="JOURNAL D'ACTIVITÉ"
+                <Label Text="JOURNAL D'ACTIVITÉ &amp; NOTIFICATIONS"
                        TextColor="#E63946"
                        FontSize="11"
                        FontAttributes="Bold"
                        CharacterSpacing="1.5" />
-                <Label Text="Historique &amp; Flux Réseau"
+                <Label Text="Transactions Serveur"
                        TextColor="#FFFFFF"
-                       FontSize="26"
+                       FontSize="24"
                        FontAttributes="Bold" />
             </VerticalStackLayout>
 
@@ -36,7 +34,7 @@
                         FontSize="16"
                         FontAttributes="Bold"
                         CornerRadius="12"
-                        HeightRequest="40"
+                        HeightRequest="42"
                         WidthRequest="44" />
                 <Button Text="Déconnexion"
                         Command="{Binding SeDeconnecterCommand}"
@@ -45,28 +43,28 @@
                         FontSize="12"
                         FontAttributes="Bold"
                         CornerRadius="12"
-                        HeightRequest="40"
+                        HeightRequest="42"
                         Padding="12,0" />
             </HorizontalStackLayout>
         </Grid>
 
-        <!-- Statistiques de la session -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12" Padding="20,0,20,14">
+        <!-- Résumé des opérations et du volume échangé en devise officielle -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12" Padding="20,0,20,12">
             <Border Grid.Column="0"
                     BackgroundColor="#1A0E12"
                     Stroke="#382026"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 16"
-                    Padding="16,14">
+                    Padding="14,12">
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="OPÉRATIONS ENREGISTRÉES"
+                    <Label Text="OPÉRATIONS &amp; ALERTES"
                            TextColor="#A0A0A0"
                            FontSize="10"
                            FontAttributes="Bold" />
                     <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                         <Label Text="{Binding NombreTotalOperations}"
                                TextColor="#FFFFFF"
-                               FontSize="22"
+                               FontSize="20"
                                FontAttributes="Bold" />
                         <Border BackgroundColor="#2A151B"
                                 StrokeShape="RoundRectangle 8"
@@ -78,6 +76,9 @@
                                    FontAttributes="Bold" />
                         </Border>
                     </HorizontalStackLayout>
+                    <Label Text="{Binding LibelleNotificationsNonLues}"
+                           TextColor="#9CA3AF"
+                           FontSize="10" />
                 </VerticalStackLayout>
             </Border>
 
@@ -86,67 +87,35 @@
                     Stroke="#382026"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 16"
-                    Padding="16,14">
+                    Padding="14,12">
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="VOLUME CUMULÉ D'ÉCHANGES"
+                    <Label Text="VOLUME D'ÉCHANGES"
                            TextColor="#A0A0A0"
                            FontSize="10"
                            FontAttributes="Bold" />
-                    <Label Text="{Binding VolumeTotalJetonsFormate}"
-                           TextColor="#F59E0B"
+                    <Label Text="{Binding VolumeTotalFormate}"
+                           TextColor="#FBBF24"
                            FontSize="18"
                            FontAttributes="Bold"
                            LineBreakMode="TailTruncation" />
+                    <Label Text="Montants officiels EUR"
+                           TextColor="#9CA3AF"
+                           FontSize="10" />
                 </VerticalStackLayout>
             </Border>
         </Grid>
 
-        <!-- Filtres par type d'opération (DataTrigger met le filtre actif en rouge #E63946) -->
-        <ScrollView Grid.Row="2" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="20,0,20,12">
+        <!-- Filtres officiels par type d'opération (EF063) -->
+        <ScrollView Grid.Row="2" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="20,0,20,10">
             <HorizontalStackLayout Spacing="8">
-                <Button Text="Toutes"
-                        Command="{Binding FiltrerParTypeCommand}"
-                        CommandParameter="TOUT"
-                        BackgroundColor="#1A0E12"
-                        TextColor="#FFFFFF"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        CornerRadius="16"
-                        HeightRequest="34"
-                        Padding="14,0">
+                <Button Text="Toutes" Command="{Binding FiltrerParTypeCommand}" CommandParameter="TOUT" BackgroundColor="#1A0E12" TextColor="#FFFFFF" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="TOUT">
                             <Setter Property="BackgroundColor" Value="#E63946" />
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
-                <Button Text="⚡ Boosters"
-                        Command="{Binding FiltrerParTypeCommand}"
-                        CommandParameter="BOOSTER"
-                        BackgroundColor="#1A0E12"
-                        TextColor="#F59E0B"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        CornerRadius="16"
-                        HeightRequest="34"
-                        Padding="14,0">
-                    <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="BOOSTER">
-                            <Setter Property="BackgroundColor" Value="#E63946" />
-                            <Setter Property="TextColor" Value="#FFFFFF" />
-                        </DataTrigger>
-                    </Button.Triggers>
-                </Button>
-                <Button Text="🛒 Achats"
-                        Command="{Binding FiltrerParTypeCommand}"
-                        CommandParameter="ACHAT"
-                        BackgroundColor="#1A0E12"
-                        TextColor="#EF4444"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        CornerRadius="16"
-                        HeightRequest="34"
-                        Padding="14,0">
+                <Button Text="🛒 Achats" Command="{Binding FiltrerParTypeCommand}" CommandParameter="ACHAT" BackgroundColor="#1A0E12" TextColor="#EF4444" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="ACHAT">
                             <Setter Property="BackgroundColor" Value="#E63946" />
@@ -154,33 +123,15 @@
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
-                <Button Text="🏷 Mises en vente"
-                        Command="{Binding FiltrerParTypeCommand}"
-                        CommandParameter="MISE EN VENTE"
-                        BackgroundColor="#1A0E12"
-                        TextColor="#3B82F6"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        CornerRadius="16"
-                        HeightRequest="34"
-                        Padding="14,0">
+                <Button Text="🏷 Ventes" Command="{Binding FiltrerParTypeCommand}" CommandParameter="VENTE" BackgroundColor="#1A0E12" TextColor="#3B82F6" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
                     <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="MISE EN VENTE">
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="VENTE">
                             <Setter Property="BackgroundColor" Value="#E63946" />
                             <Setter Property="TextColor" Value="#FFFFFF" />
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
-                <Button Text="🔒 Réservations"
-                        Command="{Binding FiltrerParTypeCommand}"
-                        CommandParameter="RÉSERVATION"
-                        BackgroundColor="#1A0E12"
-                        TextColor="#10B981"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        CornerRadius="16"
-                        HeightRequest="34"
-                        Padding="14,0">
+                <Button Text="🔒 Réservations" Command="{Binding FiltrerParTypeCommand}" CommandParameter="RÉSERVATION" BackgroundColor="#1A0E12" TextColor="#F59E0B" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="RÉSERVATION">
                             <Setter Property="BackgroundColor" Value="#E63946" />
@@ -188,16 +139,15 @@
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
-                <Button Text="🎁 Cadeaux"
-                        Command="{Binding FiltrerParTypeCommand}"
-                        CommandParameter="CADEAU"
-                        BackgroundColor="#1A0E12"
-                        TextColor="#EC4899"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        CornerRadius="16"
-                        HeightRequest="34"
-                        Padding="14,0">
+                <Button Text="🤖 Ordres Auto" Command="{Binding FiltrerParTypeCommand}" CommandParameter="ORDRE AUTO" BackgroundColor="#1A0E12" TextColor="#8B5CF6" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="ORDRE AUTO">
+                            <Setter Property="BackgroundColor" Value="#E63946" />
+                            <Setter Property="TextColor" Value="#FFFFFF" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+                <Button Text="🎁 Cadeaux" Command="{Binding FiltrerParTypeCommand}" CommandParameter="CADEAU" BackgroundColor="#1A0E12" TextColor="#EC4899" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="CADEAU">
                             <Setter Property="BackgroundColor" Value="#E63946" />
@@ -205,18 +155,9 @@
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
-                <Button Text="🤖 Ordres Auto"
-                        Command="{Binding FiltrerParTypeCommand}"
-                        CommandParameter="ORDRE AUTO"
-                        BackgroundColor="#1A0E12"
-                        TextColor="#60A5FA"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        CornerRadius="16"
-                        HeightRequest="34"
-                        Padding="14,0">
+                <Button Text="🔔 Notifications" Command="{Binding FiltrerParTypeCommand}" CommandParameter="NOTIFICATION" BackgroundColor="#1A0E12" TextColor="#10B981" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
                     <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="ORDRE AUTO">
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="NOTIFICATION">
                             <Setter Property="BackgroundColor" Value="#E63946" />
                             <Setter Property="TextColor" Value="#FFFFFF" />
                         </DataTrigger>
@@ -225,8 +166,20 @@
             </HorizontalStackLayout>
         </ScrollView>
 
-        <!-- Liste des activités -->
-        <RefreshView Grid.Row="3"
+        <!-- Message d'erreur éventuel -->
+        <Border Grid.Row="3"
+                IsVisible="{Binding AUnMessage}"
+                Stroke="#EF4444"
+                StrokeThickness="1"
+                BackgroundColor="#2A1215"
+                StrokeShape="RoundRectangle 8"
+                Padding="10,6"
+                Margin="20,0,20,8">
+            <Label Text="{Binding Message}" FontSize="12" TextColor="#FCA5A5" LineBreakMode="WordWrap" />
+        </Border>
+
+        <!-- Liste chronologique des transactions et notifications -->
+        <RefreshView Grid.Row="4"
                      IsRefreshing="{Binding EstOccupe}"
                      Command="{Binding ChargerActivitesCommand}"
                      RefreshColor="#E63946">
@@ -242,12 +195,13 @@
                                          HorizontalOptions="Center"
                                          Padding="32"
                                          Spacing="10">
-                        <Label Text="Aucune activité dans cette catégorie"
+                        <Label Text="📜" FontSize="44" HorizontalTextAlignment="Center" />
+                        <Label Text="Aucune opération enregistrée"
                                TextColor="#FFFFFF"
                                FontSize="17"
                                FontAttributes="Bold"
                                HorizontalTextAlignment="Center" />
-                        <Label Text="Ouvrez un booster dans votre Garage ou effectuez une transaction sur le Marché pour alimenter votre journal."
+                        <Label Text="Vos achats, ventes, réservations, ordres automatiques, cadeaux et notifications serveur apparaîtront ici."
                                TextColor="#A0A0A0"
                                FontSize="13"
                                HorizontalTextAlignment="Center" />
@@ -260,30 +214,21 @@
                                 Stroke="#382026"
                                 StrokeThickness="1"
                                 StrokeShape="RoundRectangle 16"
-                                Padding="16,14">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                Padding="14,12">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
 
-                                <!-- Badge du type d'opération -->
+                                <!-- Catégorie -->
                                 <Border Grid.Column="0"
                                         BackgroundColor="#E63946"
                                         StrokeShape="RoundRectangle 10"
                                         Padding="10,6"
                                         VerticalOptions="Center">
                                     <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="BOOSTER">
-                                            <Setter Property="BackgroundColor" Value="#F59E0B" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="MISE EN VENTE">
+                                        <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="VENTE">
                                             <Setter Property="BackgroundColor" Value="#3B82F6" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="VENTE GARAGE">
-                                            <Setter Property="BackgroundColor" Value="#10B981" />
                                         </DataTrigger>
                                         <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="RÉSERVATION">
                                             <Setter Property="BackgroundColor" Value="#F59E0B" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="CONNEXION">
-                                            <Setter Property="BackgroundColor" Value="#10B981" />
                                         </DataTrigger>
                                         <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="CADEAU">
                                             <Setter Property="BackgroundColor" Value="#EC4899" />
@@ -291,14 +236,17 @@
                                         <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="ORDRE AUTO">
                                             <Setter Property="BackgroundColor" Value="#8B5CF6" />
                                         </DataTrigger>
+                                        <DataTrigger TargetType="Border" Binding="{Binding EstNotification}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="#0D9488" />
+                                        </DataTrigger>
                                     </Border.Triggers>
                                     <Label Text="{Binding TypeOperation}"
                                            TextColor="#FFFFFF"
-                                           FontSize="10"
+                                           FontSize="9"
                                            FontAttributes="Bold" />
                                 </Border>
 
-                                <!-- Détails de l'opération -->
+                                <!-- Titre, description/statut et horodatage local (RM011) -->
                                 <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
                                     <Label Text="{Binding Titre}"
                                            TextColor="#FFFFFF"
@@ -308,17 +256,18 @@
                                     <Label Text="{Binding SousTitre}"
                                            TextColor="#A0A0A0"
                                            FontSize="12"
-                                           LineBreakMode="TailTruncation" />
+                                           LineBreakMode="WordWrap" />
                                     <Label Text="{Binding DateFormatee}"
                                            TextColor="#64748B"
                                            FontSize="11" />
                                 </VerticalStackLayout>
 
-                                <!-- Montant en jetons -->
+                                <!-- Montant officiel EUR et bouton Marquer comme lue (EF064) -->
                                 <VerticalStackLayout Grid.Column="2"
+                                                     Spacing="6"
                                                      VerticalOptions="Center"
                                                      HorizontalOptions="End">
-                                    <Label Text="{Binding MontantJetonsFormate}"
+                                    <Label Text="{Binding MontantFormate}"
                                            TextColor="#10B981"
                                            FontSize="13"
                                            FontAttributes="Bold"
@@ -329,6 +278,20 @@
                                             </DataTrigger>
                                         </Label.Triggers>
                                     </Label>
+
+                                    <Button IsVisible="{Binding PeutMarquerCommeLue}"
+                                            Text="✓ Marquer lu"
+                                            FontSize="10"
+                                            FontAttributes="Bold"
+                                            BackgroundColor="#112920"
+                                            BorderColor="#10B981"
+                                            BorderWidth="1"
+                                            TextColor="#6EE7B7"
+                                            HeightRequest="30"
+                                            Padding="10,0"
+                                            CornerRadius="6"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ActiviteVueModele}}, Path=MarquerCommeLueCommand}"
+                                            CommandParameter="{Binding .}" />
                                 </VerticalStackLayout>
 
                             </Grid>

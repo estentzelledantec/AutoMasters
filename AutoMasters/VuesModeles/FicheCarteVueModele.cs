@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,16 +13,15 @@ using AutoMasters.Services;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel de la page de détails d'une voiture
+/// ViewModel de la fiche détaillée d'une carte automobile (EF020 à EF024, RM001, REC03, REC04)
 /// </summary>
-// [QueryProperty] permet de récupérer la voiture sélectionnée envoyée lors du changement de page avec Shell.Current.GoToAsync
 [QueryProperty(nameof(CarteSelectionnee), "carte")]
 [QueryProperty(nameof(CarteId), "id")]
 public partial class FicheCarteVueModele : ObservableObject
 {
     #region Attributs
 
-    private readonly ServiceAPI serviceApi;
+    private readonly IServiceAPI serviceApi;
 
     [ObservableProperty]
     private string carteId = "";
@@ -31,21 +31,16 @@ public partial class FicheCarteVueModele : ObservableObject
     [NotifyPropertyChangedFor(nameof(Marque))]
     [NotifyPropertyChangedFor(nameof(Modele))]
     [NotifyPropertyChangedFor(nameof(Variante))]
+    [NotifyPropertyChangedFor(nameof(VarianteAffichee))]
     [NotifyPropertyChangedFor(nameof(ModeleComplet))]
     [NotifyPropertyChangedFor(nameof(Annee))]
-    [NotifyPropertyChangedFor(nameof(Puissance))]
-    [NotifyPropertyChangedFor(nameof(PuissanceFormatee))]
-    [NotifyPropertyChangedFor(nameof(VitesseMax))]
-    [NotifyPropertyChangedFor(nameof(VitesseMaxFormatee))]
-    [NotifyPropertyChangedFor(nameof(ZeroACent))]
-    [NotifyPropertyChangedFor(nameof(ZeroACentFormate))]
     [NotifyPropertyChangedFor(nameof(Rarete))]
     [NotifyPropertyChangedFor(nameof(PrixOfficiel))]
     [NotifyPropertyChangedFor(nameof(PrixReelFormate))]
-    [NotifyPropertyChangedFor(nameof(ValeurJetonsFormatee))]
     [NotifyPropertyChangedFor(nameof(VariationCoursFormatee))]
     [NotifyPropertyChangedFor(nameof(EstVariationPositive))]
     [NotifyPropertyChangedFor(nameof(HorodatageCoursFormate))]
+    [NotifyPropertyChangedFor(nameof(VersionCoursFormatee))]
     [NotifyPropertyChangedFor(nameof(ExemplairesEnCirculation))]
     [NotifyPropertyChangedFor(nameof(ExemplairesEnCirculationFormate))]
     [NotifyPropertyChangedFor(nameof(ImageUrl))]
@@ -70,17 +65,18 @@ public partial class FicheCarteVueModele : ObservableObject
     private bool aOperationsCarte;
 
     [ObservableProperty]
-    private int periodeSelectionnee = 8;
+    private int periodeSelectionnee = 10;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LibelleEtatFlux))]
+    [NotifyPropertyChangedFor(nameof(FluxEstInterrompu))]
     private bool estEnDirect = true;
 
     [ObservableProperty]
-    private string coursMinFormate = "0 €";
+    private string coursMinFormate = "0,00 €";
 
     [ObservableProperty]
-    private string coursMaxFormate = "0 €";
+    private string coursMaxFormate = "0,00 €";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstDisponible))]
@@ -106,18 +102,16 @@ public partial class FicheCarteVueModele : ObservableObject
     {
     }
 
-    public FicheCarteVueModele(ServiceAPI? serviceApi)
+    public FicheCarteVueModele(IServiceAPI? serviceApi)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
-        // S'abonne aux mises à jour temps réel pour actualiser la fiche sans rechargement manuel
-        this.serviceApi.DonneesMarcheModifiees += () =>
-        {
-            if (CarteSelectionnee != null)
-            {
-                VerifierPossessionGarage();
-                _ = ChargerHistoriqueCoursAsync();
-            }
-        };
+        EstEnDirect = this.serviceApi.EstConnexionEnDirect;
+
+        // REC03 : mise à jour immédiate (< 2 secondes) du cours officiel à la réception d'un événement quote.updated
+        this.serviceApi.CoursCarteMisAJour += SurCoursCarteMisAJour;
+
+        // Resynchronisation automatique sur changement d'offre, de réservation, d'ordre ou d'état de connexion SignalR
+        this.serviceApi.DonneesMarcheModifiees += SurDonneesMarcheModifiees;
     }
 
     #endregion
@@ -130,9 +124,11 @@ public partial class FicheCarteVueModele : ObservableObject
 
     public bool AucuneOperationCarte => !AOperationsCarte;
 
+    public bool FluxEstInterrompu => !EstEnDirect;
+
     public string LibelleEtatFlux => EstEnDirect
-        ? "🟢 EN DIRECT"
-        : "⚠️ HORS LIGNE (DERNIER COURS CONNU)";
+        ? "🟢 FLUX TEMPS RÉEL ACTIF"
+        : "⚠️ FLUX INTERROMPU (DERNIER COURS CONNU)";
 
     public string TitrePage => CarteSelectionnee != null
         ? $"{CarteSelectionnee.Marque} {CarteSelectionnee.Modele}"
@@ -144,60 +140,108 @@ public partial class FicheCarteVueModele : ObservableObject
 
     public string? Variante => CarteSelectionnee?.Variante;
 
+    public string VarianteAffichee => string.IsNullOrWhiteSpace(Variante) ? "Standard" : Variante!;
+
     public string ModeleComplet => string.IsNullOrWhiteSpace(Variante)
         ? Modele
         : $"{Modele} ({Variante})";
 
     public int Annee => CarteSelectionnee?.Annee ?? 0;
 
-    public int Puissance => CarteSelectionnee?.Puissance ?? 0;
-
-    public string PuissanceFormatee => CarteSelectionnee?.PuissanceFormatee ?? $"{Puissance} ch";
-
-    public int VitesseMax => CarteSelectionnee?.VitesseMax ?? 0;
-
-    public string VitesseMaxFormatee => CarteSelectionnee?.VitesseMaxFormatee ?? $"{VitesseMax} km/h";
-
-    public double ZeroACent => CarteSelectionnee?.ZeroACent ?? 0.0;
-
-    public string ZeroACentFormate => CarteSelectionnee?.ZeroACentFormate ?? $"{ZeroACent:F1} s";
-
     public string Rarete => CarteSelectionnee?.Rarete ?? "COMMUNE";
 
     public decimal PrixOfficiel => CarteSelectionnee?.PrixOfficiel ?? 0m;
 
-    public string PrixReelFormate => CarteSelectionnee?.PrixReelFormate ?? $"{PrixOfficiel:N0} €";
-
-    public string ValeurJetonsFormatee => CarteSelectionnee?.ValeurJetonsFormatee ?? Carte.FormaterMontantJetons(Math.Round(PrixOfficiel / Carte.TauxConversionJeton, 2));
+    public string PrixReelFormate => CarteSelectionnee?.PrixReelFormate ?? "0,00 €";
 
     public string VariationCoursFormatee => CarteSelectionnee?.VariationCoursFormatee ?? "▲ +0,00 %";
 
     public bool EstVariationPositive => CarteSelectionnee?.EstVariationPositive ?? true;
 
-    public string HorodatageCoursFormate => CarteSelectionnee?.HorodatageCoursFormate ?? $"Dernière cotation serveur : {DateTime.Now:dd/MM/yyyy à HH:mm:ss}";
+    public string HorodatageCoursFormate => CarteSelectionnee?.HorodatageCoursFormate ?? "Horodatage serveur non communiqué";
+
+    public string VersionCoursFormatee => (CarteSelectionnee?.VersionCours ?? 0) > 0
+        ? $"Version cotation #{CarteSelectionnee!.VersionCours}"
+        : $"Devise officielle : {CarteSelectionnee?.DeviseCours ?? "EUR"}";
 
     public int ExemplairesEnCirculation => CarteSelectionnee?.ExemplairesEnCirculation ?? 0;
 
-    public string ExemplairesEnCirculationFormate => ExemplairesEnCirculation > 0
-        ? $"{ExemplairesEnCirculation:N0} exemplaires en circulation"
-        : "Tirage non spécifié";
+    public string ExemplairesEnCirculationFormate => CarteSelectionnee?.ExemplairesEnCirculationFormate ?? "Tirage non communiqué";
 
     public string ImageUrl => CarteSelectionnee?.ImageUrl ?? "";
 
     public string Description => !string.IsNullOrWhiteSpace(CarteSelectionnee?.Description)
-        ? CarteSelectionnee.Description
-        : "Véhicule d'exception de la collection officielle AutoMasters.";
+        ? CarteSelectionnee!.Description!
+        : "Carte officielle référencée par le serveur d'échange AutoMasters.";
 
     #endregion
 
     #region Methodes
 
-    // Charge automatiquement la courbe de marché dès qu'une carte est sélectionnée.
+    /// <summary>
+    /// REC03 : applique instantanément une nouvelle cotation temps réel sans rechargement manuel ni altération du montant
+    /// </summary>
+    private void SurCoursCarteMisAJour(string identifiantCarte, PointCotationMarche pointRecu)
+    {
+        if (CarteSelectionnee == null ||
+            !string.Equals(CarteSelectionnee.Identifiant, identifiantCarte, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // Ignore un éventuel événement obsolète arrivé dans le désordre (§17.2)
+        if (pointRecu.Version > 0 && CarteSelectionnee.VersionCours > 0 && pointRecu.Version < CarteSelectionnee.VersionCours)
+            return;
+
+        CarteSelectionnee.PrixOfficiel = pointRecu.Prix;
+        CarteSelectionnee.VariationCours = pointRecu.Variation;
+        CarteSelectionnee.DeviseCours = pointRecu.Devise;
+        if (pointRecu.Version > 0)
+            CarteSelectionnee.VersionCours = pointRecu.Version;
+
+        if (DateTimeOffset.TryParse(pointRecu.Horodatage, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset dto))
+        {
+            CarteSelectionnee.DateCotationUtc = dto;
+            CarteSelectionnee.HorodatageCours = dto.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss", CultureInfo.GetCultureInfo("fr-FR"));
+        }
+
+        EstEnDirect = true;
+
+        var listePoints = HistoriqueCours.ToList();
+        listePoints.Add(pointRecu);
+        while (listePoints.Count > PeriodeSelectionnee)
+        {
+            listePoints.RemoveAt(0);
+        }
+
+        RecalculerEchelleBarresEtBornes(listePoints);
+        HistoriqueCours = new ObservableCollection<PointCotationMarche>(listePoints);
+        NotifierProprietesCotation();
+    }
+
+    private void SurDonneesMarcheModifiees()
+    {
+        EstEnDirect = serviceApi.EstConnexionEnDirect;
+        if (CarteSelectionnee != null && !EstOccupe)
+        {
+            _ = ActualiserOffresEtPossessionAsync();
+        }
+    }
+
+    private void NotifierProprietesCotation()
+    {
+        OnPropertyChanged(nameof(PrixOfficiel));
+        OnPropertyChanged(nameof(PrixReelFormate));
+        OnPropertyChanged(nameof(VariationCoursFormatee));
+        OnPropertyChanged(nameof(EstVariationPositive));
+        OnPropertyChanged(nameof(HorodatageCoursFormate));
+        OnPropertyChanged(nameof(VersionCoursFormatee));
+    }
+
     partial void OnCarteSelectionneeChanged(Carte? value)
     {
         if (value != null)
         {
-            VerifierPossessionGarage();
             _ = ChargerHistoriqueCoursAsync();
         }
         else
@@ -208,29 +252,59 @@ public partial class FicheCarteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Vérifie si la voiture affichée fait partie du garage de l'étudiant connecté.
+    /// Vérifie dans GET /portfolio si l'utilisateur possède un exemplaire de cette carte (EF060, EF061)
     /// </summary>
-    private void VerifierPossessionGarage()
+    private async Task VerifierPossessionServeurAsync()
     {
-        if (CarteSelectionnee == null)
+        if (CarteSelectionnee == null || !serviceApi.EstAuthentifie)
         {
             EstPossedeeDansGarage = false;
             ExemplairePossede = null;
             return;
         }
 
-        var garage = serviceApi.ObtenirGarageUtilisateurCourant();
-        var carteTrouvee = garage.FirstOrDefault(cp =>
-            string.Equals(cp.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase) ||
-            (cp.Carte != null && string.Equals(cp.Carte.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase)) ||
-            (cp.Carte != null && string.Equals(cp.Carte.Modele, CarteSelectionnee.Modele, StringComparison.OrdinalIgnoreCase) && string.Equals(cp.Carte.Marque, CarteSelectionnee.Marque, StringComparison.OrdinalIgnoreCase)));
+        try
+        {
+            var portefeuille = await serviceApi.RecupererPortefeuilleAsync();
+            var exemplaireLibre = portefeuille.CartesPossedees.FirstOrDefault(cp =>
+                !cp.EstEngageeDansOperation &&
+                (string.Equals(cp.IdentifiantCarte, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase) ||
+                 (cp.Carte != null && string.Equals(cp.Carte.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase))));
 
-        EstPossedeeDansGarage = carteTrouvee != null;
-        ExemplairePossede = carteTrouvee;
+            var exemplaireQuelconque = exemplaireLibre ?? portefeuille.CartesPossedees.FirstOrDefault(cp =>
+                string.Equals(cp.IdentifiantCarte, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase) ||
+                (cp.Carte != null && string.Equals(cp.Carte.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase)));
+
+            EstPossedeeDansGarage = exemplaireQuelconque != null;
+            ExemplairePossede = exemplaireQuelconque;
+        }
+        catch
+        {
+            EstPossedeeDansGarage = false;
+            ExemplairePossede = null;
+        }
+    }
+
+    private async Task ActualiserOffresEtPossessionAsync()
+    {
+        if (CarteSelectionnee == null)
+            return;
+
+        try
+        {
+            var offresDeCetteCarte = await serviceApi.RecupererOffresAsync(CarteSelectionnee.Identifiant);
+            OffresCarte = new ObservableCollection<Offre>(offresDeCetteCarte);
+            AOffresCarte = offresDeCetteCarte.Count > 0;
+            await VerifierPossessionServeurAsync();
+        }
+        catch
+        {
+            EstEnDirect = serviceApi.EstConnexionEnDirect;
+        }
     }
 
     /// <summary>
-    /// Change la période d'historique affichée sur le graphique (5, 8 ou 12 points)
+    /// Change la période d'historique affichée sur le graphique (5, 10 ou 20 cotations officielles - EF022)
     /// </summary>
     [RelayCommand]
     public async Task ChangerPeriodeAsync(string? texteNombrePoints)
@@ -242,8 +316,30 @@ public partial class FicheCarteVueModele : ObservableObject
         }
     }
 
+    private void RecalculerEchelleBarresEtBornes(List<PointCotationMarche> points)
+    {
+        if (points.Count == 0)
+            return;
+
+        string devise = CarteSelectionnee?.DeviseCours ?? points.Last().Devise;
+        decimal minP = points.Min(p => p.Prix);
+        decimal maxP = points.Max(p => p.Prix);
+        decimal amplitude = maxP - minP;
+
+        foreach (var point in points)
+        {
+            point.HauteurBarre = amplitude <= 0m
+                ? 54.0
+                : Math.Round(24.0 + (double)((point.Prix - minP) / amplitude) * 62.0, 1);
+        }
+
+        CoursMinFormate = Carte.FormaterMontant(minP, devise);
+        CoursMaxFormate = Carte.FormaterMontant(maxP, devise);
+    }
+
     /// <summary>
-    /// Récupère l'historique des prix et les offres disponibles de la voiture depuis l'API
+    /// Récupère l'historique officiel des cotations (GET /cards/{id}/quotes), les offres de cette carte (GET /cards/{id}/offers)
+    /// et les opérations associées (GET /transactions) sans altérer les montants du serveur
     /// </summary>
     [RelayCommand]
     public async Task ChargerHistoriqueCoursAsync()
@@ -255,51 +351,33 @@ public partial class FicheCarteVueModele : ObservableObject
         {
             var points = await serviceApi.RecupererHistoriqueCoursAsync(CarteSelectionnee, PeriodeSelectionnee);
             EstEnDirect = serviceApi.EstConnexionEnDirect;
-            HistoriqueCours = new ObservableCollection<PointCotationMarche>(points);
 
-            var toutesOffres = await serviceApi.RecupererOffresAsync();
-            var offresDeCetteCarte = toutesOffres
-                .Where(o => o.Carte != null &&
-                    (string.Equals(o.Carte.Identifiant, CarteSelectionnee.Identifiant, StringComparison.OrdinalIgnoreCase) ||
-                     (string.Equals(o.Carte.Marque, CarteSelectionnee.Marque, StringComparison.OrdinalIgnoreCase) &&
-                      string.Equals(o.Carte.Modele, CarteSelectionnee.Modele, StringComparison.OrdinalIgnoreCase))))
-                .ToList();
+            RecalculerEchelleBarresEtBornes(points);
+            HistoriqueCours = new ObservableCollection<PointCotationMarche>(points);
+            NotifierProprietesCotation();
+
+            var offresDeCetteCarte = await serviceApi.RecupererOffresAsync(CarteSelectionnee.Identifiant);
             OffresCarte = new ObservableCollection<Offre>(offresDeCetteCarte);
             AOffresCarte = offresDeCetteCarte.Count > 0;
 
-            // Chargement de l'historique des transactions liées à cette voiture (achats, ventes, réservations, cadeaux - EF054)
-            var toutesActivites = await serviceApi.RecupererActivitesAsync();
-            string nomModele = CarteSelectionnee.Modele ?? "";
-            var opsCarte = !string.IsNullOrWhiteSpace(nomModele)
-                ? toutesActivites
-                    .Where(a =>
-                        (a.Titre != null && a.Titre.Contains(nomModele, StringComparison.OrdinalIgnoreCase)) ||
-                        (a.Description != null && a.Description.Contains(nomModele, StringComparison.OrdinalIgnoreCase)))
-                    .Take(10)
-                    .ToList()
-                : new List<TransactionActivite>();
-            HistoriqueOperationsCarte = new ObservableCollection<TransactionActivite>(opsCarte);
-            AOperationsCarte = opsCarte.Count > 0;
+            await VerifierPossessionServeurAsync();
 
-            if (points.Count > 0)
+            if (serviceApi.EstAuthentifie)
             {
-                var cultureFr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-                decimal minP = points.Min(p => p.Prix);
-                decimal maxP = points.Max(p => p.Prix);
-                CoursMinFormate = minP == Math.Truncate(minP)
-                    ? string.Format(cultureFr, "{0:N0} €", minP)
-                    : string.Format(cultureFr, "{0:N2} €", minP);
-                CoursMaxFormate = maxP == Math.Truncate(maxP)
-                    ? string.Format(cultureFr, "{0:N0} €", maxP)
-                    : string.Format(cultureFr, "{0:N2} €", maxP);
+                var toutesActivites = await serviceApi.RecupererActivitesAsync();
+                string idCible = CarteSelectionnee.Identifiant;
+                string nomModele = CarteSelectionnee.Modele ?? "";
+                var opsCarte = toutesActivites
+                    .Where(a =>
+                        (!string.IsNullOrWhiteSpace(a.IdentifiantCarte) && string.Equals(a.IdentifiantCarte, idCible, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrWhiteSpace(nomModele) && (
+                            (a.Titre != null && a.Titre.Contains(nomModele, StringComparison.OrdinalIgnoreCase)) ||
+                            (a.Description != null && a.Description.Contains(nomModele, StringComparison.OrdinalIgnoreCase)))))
+                    .Take(10)
+                    .ToList();
 
-                // Met à jour l'affichage du prix et de la date sur la fiche
-                OnPropertyChanged(nameof(PrixOfficiel));
-                OnPropertyChanged(nameof(PrixReelFormate));
-                OnPropertyChanged(nameof(ValeurJetonsFormatee));
-                OnPropertyChanged(nameof(VariationCoursFormatee));
-                OnPropertyChanged(nameof(EstVariationPositive));
-                OnPropertyChanged(nameof(HorodatageCoursFormate));
+                HistoriqueOperationsCarte = new ObservableCollection<TransactionActivite>(opsCarte);
+                AOperationsCarte = opsCarte.Count > 0;
             }
         }
         catch
@@ -309,10 +387,10 @@ public partial class FicheCarteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Permet d'offrir cette voiture en cadeau à un autre joueur (Alice, Bob ou Charlie)
+    /// Permet d'offrir un exemplaire possédé à un autre membre via POST /gifts avec confirmation explicite (EF060, EF061, RM005, REC12, REC13)
     /// </summary>
     [RelayCommand]
-    private async Task OffrirCarteAsync()
+    public async Task OffrirCarteAsync()
     {
         if (ExemplairePossede == null)
             return;
@@ -321,35 +399,38 @@ public partial class FicheCarteVueModele : ObservableObject
         if (pageActive == null)
             return;
 
-        if (serviceApi.ExemplaireEstEnVente(ExemplairePossede))
+        if (ExemplairePossede.EstEngageeDansOperation)
         {
             await pageActive.DisplayAlertAsync(
-                "Voiture en vente",
-                "Impossible d'offrir cette voiture : elle est actuellement mise en vente sur le marché. Veuillez retirer l'offre avant de l'offrir.",
+                "Exemplaire engagé",
+                "Impossible d'offrir cet exemplaire : il est actuellement engagé dans une offre de vente ou un ordre sur le serveur.",
                 "OK");
             return;
         }
 
-        string utilisateurActuel = serviceApi.UtilisateurConnecte?.ToLowerInvariant() ?? "bob";
-        var destinatairesPossibles = new List<string> { "Alice", "Bob", "Charlie" }
-            .Where(u => !string.Equals(u, utilisateurActuel, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-
-        string action = await pageActive.DisplayActionSheetAsync(
-            $"🎁 Offrir {CarteSelectionnee?.NomComplet ?? "cette voiture"} à :",
+        string? destinataireSaisi = await pageActive.DisplayPromptAsync(
+            "Offrir cette carte en cadeau",
+            $"Saisissez l'identifiant du membre bénéficiaire pour {CarteSelectionnee?.NomComplet} :",
+            "Continuer",
             "Annuler",
-            null,
-            destinatairesPossibles);
+            placeholder: "ex : alice, bob, charlie...",
+            keyboard: Keyboard.Text);
 
-        if (string.IsNullOrWhiteSpace(action) || action == "Annuler")
+        if (string.IsNullOrWhiteSpace(destinataireSaisi))
             return;
 
-        string destinataire = action.ToLowerInvariant();
+        string destinataire = destinataireSaisi.Trim().ToLowerInvariant();
+        if (string.Equals(destinataire, serviceApi.UtilisateurConnecte, StringComparison.OrdinalIgnoreCase))
+        {
+            await pageActive.DisplayAlertAsync("Bénéficiaire invalide", "Vous ne pouvez pas vous offrir une carte à vous-même.", "OK");
+            return;
+        }
 
+        // UX006 et EF060 : confirmation explicite avant envoi irréversible au serveur
         bool confirmer = await pageActive.DisplayAlertAsync(
-            "Confirmation du cadeau",
-            $"Confirmez-vous le don de votre {CarteSelectionnee?.NomComplet} à {action.ToUpper()} ?\n\nCe transfert est définitif et sans contrepartie financière.",
-            "Offrir la voiture",
+            "Confirmation irréversible du don",
+            $"Confirmez-vous le don définitif de votre exemplaire :\n\n• Carte : {CarteSelectionnee?.NomComplet}\n• Bénéficiaire : {destinataire}\n• Contrepartie : 0,00 € (transfert gratuit)",
+            "Confirmer le don",
             "Annuler");
 
         if (!confirmer)
@@ -357,20 +438,17 @@ public partial class FicheCarteVueModele : ObservableObject
 
         try
         {
-            bool succes = await serviceApi.OffrirCarteAsync(ExemplairePossede, destinataire);
-            if (succes)
-            {
-                EstPossedeeDansGarage = false;
-                ExemplairePossede = null;
-                await pageActive.DisplayAlertAsync(
-                    "Cadeau envoyé !",
-                    $"🎉 Votre {CarteSelectionnee?.NomComplet} a été transmise avec succès au garage de {action.ToUpper()} !",
-                    "OK");
-            }
+            // RM005 : le retrait local n'a lieu qu'après validation effective du serveur
+            RecuTransaction recu = await serviceApi.OffrirCarteAsync(ExemplairePossede, destinataire);
+            await VerifierPossessionServeurAsync();
+            await pageActive.DisplayAlertAsync(
+                "Don confirmé par le serveur",
+                $"🎁 Transfert enregistré (#{recu.IdentifiantTransaction}).\nLa carte {CarteSelectionnee?.NomComplet} a été transmise à {destinataire}.",
+                "OK");
         }
         catch (Exception ex)
         {
-            await pageActive.DisplayAlertAsync("Erreur", $"Impossible d'offrir la carte : {ex.Message}", "OK");
+            await pageActive.DisplayAlertAsync("Don refusé par le serveur", ex.Message, "OK");
         }
     }
 
@@ -383,7 +461,7 @@ public partial class FicheCarteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Charge les informations complètes de la carte à partir de son identifiant
+    /// Charge la fiche complète depuis GET /cards/{id}
     /// </summary>
     public async Task ChargerDetailsAsync(string? identifiant = null)
     {
@@ -398,10 +476,7 @@ public partial class FicheCarteVueModele : ObservableObject
         try
         {
             var carteChargee = await serviceApi.RecupererFicheCarteAsync(identifiantCible);
-            if (carteChargee != null)
-            {
-                CarteSelectionnee = carteChargee;
-            }
+            CarteSelectionnee = carteChargee;
         }
         catch (Exception ex)
         {
@@ -414,9 +489,6 @@ public partial class FicheCarteVueModele : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Commande publique de rechargement.
-    /// </summary>
     [RelayCommand]
     private async Task ChargerDetails()
     {
@@ -424,7 +496,7 @@ public partial class FicheCarteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Navigue vers la place de marché (MarchePage) avec filtre ciblé sur cette carte.
+    /// Ouvre la place de marché filtrée sur cette carte (EF024)
     /// </summary>
     [RelayCommand]
     private async Task VoirOffresMarcheAsync()
@@ -436,7 +508,7 @@ public partial class FicheCarteVueModele : ObservableObject
         var parametres = new Dictionary<string, object>
         {
             { "identifiantCarte", identifiant },
-            { "recherche", CarteSelectionnee?.Marque ?? "" }
+            { "recherche", CarteSelectionnee?.Modele ?? CarteSelectionnee?.Marque ?? "" }
         };
 
         if (Shell.Current != null)
@@ -445,9 +517,6 @@ public partial class FicheCarteVueModele : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Revient à la page précédente dans la pile de navigation.
-    /// </summary>
     [RelayCommand]
     private async Task RetourAsync()
     {

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Page du Garage personnel affichant le Patrimoine, le Portefeuille en Jetons, les Boosters et la liste des voitures possédées -->
-<!-- x:DataType="vm:GarageVueModele" : relie la page à GarageVueModele pour les Bindings -->
+<!-- Vue XAML du Portefeuille / Garage personnel consommant exclusivement GET /portfolio (EF050 à EF053, EF060, EF061) -->
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
@@ -12,23 +11,29 @@
     Title="Garage"
     Shell.NavBarIsVisible="False">
 
-    <!-- Grid principale : permet de superposer la fenêtre d'ouverture de booster par-dessus la page du garage -->
-    <Grid>
-        <!-- Contenu principal défilable (ScrollView) -->
+    <RefreshView
+        IsRefreshing="{Binding EstOccupe}"
+        Command="{Binding ChargerGarageCommand}"
+        RefreshColor="#E63946">
         <ScrollView>
-            <!-- Padding="16,12" : marge intérieure / Spacing="16" : espace vertical entre chaque bloc -->
-            <VerticalStackLayout Padding="16,12" Spacing="16">
-                
-                <!-- Titre de la page -->
-                <Label
-                    Text="GARAGE"
-                    FontSize="24"
-                    FontAttributes="Bold"
-                    TextColor="#FFFFFF" />
+            <VerticalStackLayout Padding="16,14" Spacing="16">
 
-                <!-- Deux encadrés côte à côte (ColumnDefinitions="*,*") : Patrimoine à gauche et Portefeuille liquide à droite -->
+                <!-- En-tête de la page -->
+                <VerticalStackLayout Spacing="2">
+                    <Label
+                        Text="PORTEFEUILLE &amp; GARAGE"
+                        FontSize="23"
+                        FontAttributes="Bold"
+                        TextColor="#FFFFFF" />
+                    <Label
+                        Text="Valorisation officielle, solde liquide et plus/moins-values calculés par le serveur"
+                        FontSize="12"
+                        TextColor="#9CA3AF" />
+                </VerticalStackLayout>
+
+                <!-- Indicateurs globaux officiels : Valorisation collection & Performance + Solde disponible (EF051, EF053, REC11) -->
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                    <!-- Carte PATRIMOINE : somme de la valeur des voitures possédées (Stroke : bordure / RoundRectangle 14 : coins arrondis) -->
+                    <!-- Valorisation totale des cartes possédées + P&L global -->
                     <Border
                         Grid.Column="0"
                         Stroke="#2A1E24"
@@ -38,25 +43,23 @@
                         Padding="14,12">
                         <VerticalStackLayout Spacing="4">
                             <Label
-                                Text="🏛️ PATRIMOINE"
-                                FontSize="11"
+                                Text="🏛️ VALORISATION CARTES"
+                                FontSize="10"
                                 FontAttributes="Bold"
                                 TextColor="#9CA3AF"
                                 CharacterSpacing="1" />
                             <Label
-                                Text="{Binding PatrimoineJetonsFormate}"
-                                FontSize="22"
+                                Text="{Binding ValeurTotaleFormatee}"
+                                FontSize="20"
                                 FontAttributes="Bold"
-                                TextColor="#FBBF24" />
-                            <Label
-                                Text="{Binding PatrimoineEurosFormate}"
-                                FontSize="11"
-                                TextColor="#D1D5DB" />
+                                TextColor="#FBBF24"
+                                LineBreakMode="TailTruncation" />
                             <Label
                                 Text="{Binding TotalGainPerteFormate}"
                                 FontSize="11"
                                 FontAttributes="Bold"
-                                TextColor="#10B981">
+                                TextColor="#10B981"
+                                LineBreakMode="WordWrap">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding EstEnGain}" Value="False">
                                         <Setter Property="TextColor" Value="#EF4444" />
@@ -66,7 +69,7 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <!-- Carte PORTEFEUILLE (Argent liquide en Jetons sur le compte pour acheter au Marché) -->
+                    <!-- Solde liquide officiel GET /portfolio -->
                     <Border
                         Grid.Column="1"
                         Stroke="#10B981"
@@ -76,73 +79,38 @@
                         Padding="14,12">
                         <VerticalStackLayout Spacing="4">
                             <Label
-                                Text="💰 PORTEFEUILLE"
-                                FontSize="11"
+                                Text="💶 SOLDE DISPONIBLE"
+                                FontSize="10"
                                 FontAttributes="Bold"
                                 TextColor="#6EE7B7"
                                 CharacterSpacing="1" />
                             <Label
-                                Text="{Binding PortefeuilleJetonsFormate}"
-                                FontSize="22"
+                                Text="{Binding SoldePortefeuilleFormate}"
+                                FontSize="20"
                                 FontAttributes="Bold"
-                                TextColor="#FFFFFF" />
+                                TextColor="#FFFFFF"
+                                LineBreakMode="TailTruncation" />
                             <Label
-                                Text="{Binding PortefeuilleEurosFormate}"
-                                FontSize="11"
-                                TextColor="#A7F3D0" />
-                            <Label
-                                Text="Argent liquide (Marché)"
-                                FontSize="11"
-                                FontAttributes="Bold"
-                                TextColor="#10B981" />
+                                Text="Liquidités disponibles pour vos achats et ordres"
+                                FontSize="10"
+                                TextColor="#A7F3D0"
+                                LineBreakMode="WordWrap" />
                         </VerticalStackLayout>
                     </Border>
                 </Grid>
 
-                <!-- Bannière d'ouverture de booster -->
+                <!-- Message d'information ou d'erreur -->
                 <Border
-                    Stroke="#E63946"
+                    IsVisible="{Binding AUnMessage}"
+                    Stroke="#331A20"
                     StrokeThickness="1"
-                    BackgroundColor="#221215"
-                    StrokeShape="RoundRectangle 14"
-                    Padding="16,14">
-                    <VerticalStackLayout Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
-                                <Label Text="BOOSTER" FontSize="16" FontAttributes="Bold" TextColor="#FFFFFF" />
-                                <Label Text="AUTOMASTERS" FontSize="16" FontAttributes="Bold" TextColor="#E63946" />
-                            </HorizontalStackLayout>
-                            <Label
-                                Grid.Column="1"
-                                Text="{Binding QuotaBoosterFormate}"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                TextColor="#FFFFFF"
-                                VerticalOptions="Center" />
-                        </Grid>
-
-                        <!-- Compte à rebours de recharge -->
-                        <Label
-                            Text="{Binding CompteAReboursBooster}"
-                            FontSize="12"
-                            FontAttributes="Bold"
-                            TextColor="#FBBF24" />
-
-                        <!-- Bouton '⚡ OUVRIR' -->
-                        <Button
-                            Text="⚡ OUVRIR"
-                            FontSize="15"
-                            FontAttributes="Bold"
-                            TextColor="#FFFFFF"
-                            BackgroundColor="#E63946"
-                            HeightRequest="46"
-                            CornerRadius="10"
-                            IsEnabled="{Binding PeutOuvrirBooster}"
-                            Command="{Binding OuvrirBoosterCommand}" />
-                    </VerticalStackLayout>
+                    BackgroundColor="#1B1014"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="10,6">
+                    <Label Text="{Binding Message}" FontSize="12" TextColor="#E5E7EB" LineBreakMode="WordWrap" />
                 </Border>
 
-                <!-- Section Collection de Cartes (BindableLayout dans ScrollView pour un affichage fluide sur Windows et mobile) -->
+                <!-- Liste des positions / exemplaires possédés (EF050, EF052) -->
                 <VerticalStackLayout Spacing="10">
                     <Label
                         Text="{Binding TitreCollection}"
@@ -151,32 +119,40 @@
                         TextColor="#9CA3AF"
                         CharacterSpacing="1" />
 
-                    <!-- Message affiché uniquement quand le garage est vide -->
+                    <!-- État vide lisible (UX002, REC11) -->
                     <VerticalStackLayout
                         IsVisible="{Binding GarageEstVide}"
                         Spacing="12"
                         HorizontalOptions="Center"
                         VerticalOptions="Center"
-                        Padding="32">
+                        Padding="28">
                         <Label Text="🏎️" FontSize="48" HorizontalOptions="Center" />
                         <Label
-                            Text="Votre garage est vide"
+                            Text="Aucune carte dans votre portefeuille"
                             FontSize="18"
                             FontAttributes="Bold"
                             TextColor="#FFFFFF"
                             HorizontalOptions="Center" />
                         <Label
-                            Text="Ouvrez un booster pour obtenir vos premières voitures !"
+                            Text="Acquérez votre première carte automobile sur la Place de Marché ou programmez un ordre d'achat automatique."
                             FontSize="13"
-                            TextColor="#888888"
+                            TextColor="#9CA3AF"
                             HorizontalTextAlignment="Center" />
+                        <Button
+                            Text="EXPLORER LA PLACE DE MARCHÉ"
+                            Command="{Binding ExplorerMarcheCommand}"
+                            BackgroundColor="#E63946"
+                            TextColor="#FFFFFF"
+                            FontAttributes="Bold"
+                            CornerRadius="10"
+                            HeightRequest="44"
+                            Padding="18,0" />
                     </VerticalStackLayout>
 
-                    <!-- Liste des voitures possédées sur la page actuelle du garage -->
                     <VerticalStackLayout
                         IsVisible="{Binding ADesCartesDansGarage}"
                         BindableLayout.ItemsSource="{Binding CartesPossedees}"
-                        Spacing="0">
+                        Spacing="10">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="m:CartePossedee">
                                 <Border
@@ -184,189 +160,162 @@
                                     StrokeThickness="1"
                                     BackgroundColor="#1A1A1E"
                                     StrokeShape="RoundRectangle 12"
-                                    Padding="12"
-                                    Margin="0,0,0,10">
+                                    Padding="12">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=VoirDetailsCarteCommand}"
                                             CommandParameter="{Binding .}" />
                                     </Border.GestureRecognizers>
-                                    <Grid ColumnDefinitions="84,*,Auto" ColumnSpacing="12">
-                                        
-                                        <!-- Photo de la voiture et quantité -->
-                                        <Grid Grid.Column="0">
-                                            <Border
-                                                StrokeThickness="0"
-                                                StrokeShape="RoundRectangle 8"
-                                                HeightRequest="64"
-                                                WidthRequest="84"
-                                                BackgroundColor="#242426">
-                                                <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
-                                            </Border>
 
-                                            <!-- Badge Multiplicateur (visible si quantité > 1) -->
-                                            <Border
-                                                StrokeThickness="0"
-                                                BackgroundColor="#E63946"
-                                                StrokeShape="RoundRectangle 4"
-                                                Padding="5,1"
-                                                HorizontalOptions="Start"
-                                                VerticalOptions="Start"
-                                                Margin="4,4,0,0">
-                                                <Border.Triggers>
-                                                    <DataTrigger TargetType="Border" Binding="{Binding Quantite}" Value="1">
-                                                        <Setter Property="IsVisible" Value="False" />
-                                                    </DataTrigger>
-                                                </Border.Triggers>
-                                                <Label
-                                                    Text="{Binding BadgeQuantite}"
-                                                    FontSize="10"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#FFFFFF" />
-                                            </Border>
-                                        </Grid>
-
-                                        <!-- Détails Marque, Modèle, Acheté, Rareté -->
-                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                            <HorizontalStackLayout Spacing="6">
-                                                <Label Text="{Binding Carte.Marque}" FontAttributes="Bold" TextColor="#FFFFFF" FontSize="15" />
+                                    <VerticalStackLayout Spacing="10">
+                                        <Grid ColumnDefinitions="84,*" ColumnSpacing="12">
+                                            <!-- Visuel et badge de quantité -->
+                                            <Grid Grid.Column="0">
                                                 <Border
-                                                    Stroke="#64748B"
-                                                    StrokeThickness="1"
-                                                    BackgroundColor="#1E293B"
+                                                    StrokeThickness="0"
+                                                    StrokeShape="RoundRectangle 8"
+                                                    HeightRequest="66"
+                                                    WidthRequest="84"
+                                                    BackgroundColor="#242426">
+                                                    <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
+                                                </Border>
+
+                                                <Border
+                                                    StrokeThickness="0"
+                                                    BackgroundColor="#E63946"
                                                     StrokeShape="RoundRectangle 4"
-                                                    Padding="5,1">
+                                                    Padding="5,1"
+                                                    HorizontalOptions="Start"
+                                                    VerticalOptions="Start"
+                                                    Margin="4,4,0,0">
                                                     <Border.Triggers>
-                                                        <DataTrigger TargetType="Border" Binding="{Binding Carte.Rarete}" Value="LÉGENDAIRE">
-                                                            <Setter Property="Stroke" Value="#F59E0B" />
-                                                            <Setter Property="BackgroundColor" Value="#78350F" />
-                                                        </DataTrigger>
-                                                        <DataTrigger TargetType="Border" Binding="{Binding Carte.Rarete}" Value="ÉPIQUE">
-                                                            <Setter Property="Stroke" Value="#EC4899" />
-                                                            <Setter Property="BackgroundColor" Value="#701A75" />
-                                                        </DataTrigger>
-                                                        <DataTrigger TargetType="Border" Binding="{Binding Carte.Rarete}" Value="RARE">
-                                                            <Setter Property="Stroke" Value="#0284C7" />
-                                                            <Setter Property="BackgroundColor" Value="#0C4A6E" />
+                                                        <DataTrigger TargetType="Border" Binding="{Binding Quantite}" Value="1">
+                                                            <Setter Property="IsVisible" Value="False" />
                                                         </DataTrigger>
                                                     </Border.Triggers>
-                                                    <Label Text="{Binding Carte.Rarete}" FontSize="9" FontAttributes="Bold" TextColor="#9CA3AF">
-                                                        <Label.Triggers>
-                                                            <DataTrigger TargetType="Label" Binding="{Binding Carte.Rarete}" Value="LÉGENDAIRE">
-                                                                <Setter Property="TextColor" Value="#F59E0B" />
-                                                            </DataTrigger>
-                                                            <DataTrigger TargetType="Label" Binding="{Binding Carte.Rarete}" Value="ÉPIQUE">
-                                                                <Setter Property="TextColor" Value="#EC4899" />
-                                                            </DataTrigger>
-                                                            <DataTrigger TargetType="Label" Binding="{Binding Carte.Rarete}" Value="RARE">
-                                                                <Setter Property="TextColor" Value="#0284C7" />
-                                                            </DataTrigger>
-                                                        </Label.Triggers>
-                                                    </Label>
-                                                </Border>
-                                            </HorizontalStackLayout>
-
-                                            <Label Text="{Binding Carte.Modele}" TextColor="#9CA3AF" FontSize="12" />
-                                            <Label Text="{Binding CoutAcquisitionFormate}" TextColor="#9CA3AF" FontSize="10" />
-                                            <Label Text="{Binding ValeurActuelleFormatee, StringFormat='Prix réel : {0}'}" TextColor="#D1D5DB" FontSize="11" />
-                                            <Label Text="{Binding ValeurJetonsFormatee, StringFormat='🪙 Valeur : {0}'}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="11" />
-                                        </VerticalStackLayout>
-
-                                        <!-- Valeur Actuelle, P&L (avec flèche, % et couleur dynamique via DataTrigger) & Boutons d'action -->
-                                        <VerticalStackLayout Grid.Column="2" Spacing="3" HorizontalOptions="End" VerticalOptions="Center">
-                                            <Label
-                                                Text="{Binding ValeurJetonsFormatee}"
-                                                FontAttributes="Bold"
-                                                TextColor="#FBBF24"
-                                                FontSize="13"
-                                                HorizontalTextAlignment="End" />
-                                            <Label
-                                                Text="{Binding GainPerteJetonsFormate}"
-                                                FontAttributes="Bold"
-                                                TextColor="#10B981"
-                                                FontSize="10"
-                                                HorizontalTextAlignment="End">
-                                                <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding EstEnGain}" Value="False">
-                                                        <Setter Property="TextColor" Value="#EF4444" />
-                                                    </DataTrigger>
-                                                </Label.Triggers>
-                                            </Label>
-                                            <!-- Boutons Vendre (/2), Marché (enchères) et Offrir (RelativeSource AncestorType permet d'appeler les commandes de GarageVueModele depuis un élément de la liste) -->
-                                            <HorizontalStackLayout Spacing="6" HorizontalOptions="End" IsVisible="{Binding EstDisponibleDansGarage}">
-                                                <!-- Bouton de revente directe immédiate : rapporte la moitié (/2) de la valeur marché -->
-                                                <Button
-                                                    Text="💰 Vendre /2"
-                                                    FontSize="10"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#10B981"
-                                                    BackgroundColor="#112920"
-                                                    CornerRadius="6"
-                                                    HeightRequest="26"
-                                                    Padding="8,0"
-                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=VendreCarteDirecteCommand}"
-                                                    CommandParameter="{Binding .}" />
-                                                <Button
-                                                    Text="🏷 Enchère"
-                                                    FontSize="10"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#E63946"
-                                                    BackgroundColor="#2A1215"
-                                                    CornerRadius="6"
-                                                    HeightRequest="26"
-                                                    Padding="8,0"
-                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=VendreCarteCommand}"
-                                                    CommandParameter="{Binding .}" />
-                                                <Button
-                                                    Text="🎁 Offrir"
-                                                    FontSize="10"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#EC4899"
-                                                    BackgroundColor="#2D1122"
-                                                    CornerRadius="6"
-                                                    HeightRequest="26"
-                                                    Padding="8,0"
-                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=OffrirCarteCommand}"
-                                                    CommandParameter="{Binding .}" />
-                                            </HorizontalStackLayout>
-
-                                            <!-- Statut affiché tant que l'enchère n'est pas encore terminée -->
-                                            <HorizontalStackLayout Spacing="6" HorizontalOptions="End" IsVisible="{Binding EstEnVenteSurMarche}">
-                                                <Border
-                                                    Stroke="#3B82F6"
-                                                    StrokeThickness="1"
-                                                    BackgroundColor="#111C2D"
-                                                    StrokeShape="RoundRectangle 6"
-                                                    HeightRequest="26"
-                                                    Padding="8,0">
                                                     <Label
-                                                        Text="🔨 En enchère"
+                                                        Text="{Binding BadgeQuantite}"
                                                         FontSize="10"
                                                         FontAttributes="Bold"
-                                                        TextColor="#60A5FA"
-                                                        VerticalOptions="Center" />
+                                                        TextColor="#FFFFFF" />
                                                 </Border>
-                                                <Button
-                                                    Text="✕ Retirer"
-                                                    FontSize="10"
-                                                    FontAttributes="Bold"
-                                                    TextColor="#EF4444"
-                                                    BackgroundColor="#2A1215"
-                                                    CornerRadius="6"
-                                                    HeightRequest="26"
-                                                    Padding="8,0"
-                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=RetirerVenteCarteCommand}"
-                                                    CommandParameter="{Binding .}" />
-                                            </HorizontalStackLayout>
-                                        </VerticalStackLayout>
+                                            </Grid>
 
-                                    </Grid>
+                                            <!-- Identité, coût d'acquisition, valeur actuelle et plus/moins-value (EF052) -->
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <Label
+                                                        Grid.Column="0"
+                                                        Text="{Binding Carte.NomComplet}"
+                                                        FontAttributes="Bold"
+                                                        TextColor="#FFFFFF"
+                                                        FontSize="15"
+                                                        LineBreakMode="TailTruncation" />
+                                                    <Border
+                                                        Grid.Column="1"
+                                                        Stroke="#64748B"
+                                                        StrokeThickness="1"
+                                                        BackgroundColor="#1E293B"
+                                                        StrokeShape="RoundRectangle 4"
+                                                        Padding="5,1">
+                                                        <Border.Triggers>
+                                                            <DataTrigger TargetType="Border" Binding="{Binding Carte.Rarete}" Value="LÉGENDAIRE">
+                                                                <Setter Property="Stroke" Value="#F59E0B" />
+                                                                <Setter Property="BackgroundColor" Value="#78350F" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Border" Binding="{Binding Carte.Rarete}" Value="ÉPIQUE">
+                                                                <Setter Property="Stroke" Value="#EC4899" />
+                                                                <Setter Property="BackgroundColor" Value="#701A75" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Border" Binding="{Binding Carte.Rarete}" Value="RARE">
+                                                                <Setter Property="Stroke" Value="#0284C7" />
+                                                                <Setter Property="BackgroundColor" Value="#0C4A6E" />
+                                                            </DataTrigger>
+                                                        </Border.Triggers>
+                                                        <Label Text="{Binding Carte.Rarete}" FontSize="9" FontAttributes="Bold" TextColor="#FFFFFF" />
+                                                    </Border>
+                                                </Grid>
+
+                                                <Label Text="{Binding CoutAcquisitionFormate}" TextColor="#9CA3AF" FontSize="11" />
+                                                <Label Text="{Binding ValeurActuelleFormatee, StringFormat='Valeur actuelle : {0}'}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="13" />
+                                                <Label
+                                                    Text="{Binding GainPerteFormate}"
+                                                    FontAttributes="Bold"
+                                                    TextColor="#10B981"
+                                                    FontSize="11">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding EstEnGain}" Value="False">
+                                                            <Setter Property="TextColor" Value="#EF4444" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                            </VerticalStackLayout>
+                                        </Grid>
+
+                                        <!-- Actions sur exemplaire libre : Mettre en vente sur le marché ou Offrir en cadeau (EF031, EF060, EF061) -->
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding EstDisponibleDansGarage}">
+                                            <Button
+                                                Grid.Column="0"
+                                                Text="🏷 Mettre en vente"
+                                                FontSize="12"
+                                                FontAttributes="Bold"
+                                                TextColor="#FFFFFF"
+                                                BackgroundColor="#E63946"
+                                                CornerRadius="8"
+                                                HeightRequest="40"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=VendreCarteCommand}"
+                                                CommandParameter="{Binding .}" />
+                                            <Button
+                                                Grid.Column="1"
+                                                Text="🎁 Offrir en cadeau"
+                                                FontSize="12"
+                                                FontAttributes="Bold"
+                                                TextColor="#F472B6"
+                                                BackgroundColor="#2D1122"
+                                                BorderColor="#EC4899"
+                                                BorderWidth="1"
+                                                CornerRadius="8"
+                                                HeightRequest="40"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=OffrirCarteCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Grid>
+
+                                        <!-- Indication si l'exemplaire est déjà engagé dans une offre ou un ordre (RM003) -->
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding EstEnVenteSurMarche}">
+                                            <Border
+                                                Grid.Column="0"
+                                                Stroke="#3B82F6"
+                                                StrokeThickness="1"
+                                                BackgroundColor="#111C2D"
+                                                StrokeShape="RoundRectangle 8"
+                                                HeightRequest="38"
+                                                Padding="10,0">
+                                                <Label
+                                                    Text="{Binding StatutDisponibiliteFormate}"
+                                                    FontSize="11"
+                                                    FontAttributes="Bold"
+                                                    TextColor="#60A5FA"
+                                                    VerticalOptions="Center" />
+                                            </Border>
+                                            <Button
+                                                Grid.Column="1"
+                                                Text="Gérer mes ordres"
+                                                FontSize="11"
+                                                FontAttributes="Bold"
+                                                TextColor="#93C5FD"
+                                                BackgroundColor="#1E293B"
+                                                CornerRadius="8"
+                                                HeightRequest="38"
+                                                Padding="12,0"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GarageVueModele}}, Path=AllerAuxOrdresCommand}" />
+                                        </Grid>
+                                    </VerticalStackLayout>
                                 </Border>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
 
-                    <!-- Barre de pagination (14 voitures par page, affichée uniquement s'il y a au moins 2 pages) -->
+                    <!-- Pagination -->
                     <Border
                         IsVisible="{Binding AfficherPagination}"
                         Stroke="#331A20"
@@ -386,53 +335,28 @@
                                 BorderColor="#3D1E25"
                                 BorderWidth="1"
                                 CornerRadius="8"
-                                HeightRequest="36"
+                                HeightRequest="38"
                                 Padding="12,0"
                                 FontSize="12"
                                 FontAttributes="Bold" />
 
-                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" HorizontalOptions="Center" Spacing="2">
-                                <HorizontalStackLayout Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
-                                    <Label
-                                        Text="Page"
-                                        FontSize="12"
-                                        FontAttributes="Bold"
-                                        TextColor="#D1D5DB"
-                                        VerticalOptions="Center" />
-                                    <Border
-                                        Stroke="#E63946"
-                                        StrokeThickness="1"
-                                        BackgroundColor="#241317"
-                                        StrokeShape="RoundRectangle 6"
-                                        Padding="4,0"
-                                        HeightRequest="28"
-                                        WidthRequest="46"
-                                        VerticalOptions="Center">
-                                        <Entry
-                                            Text="{Binding SaisiePage}"
-                                            Keyboard="Numeric"
-                                            ReturnCommand="{Binding AllerAPageCommand}"
-                                            FontSize="12"
-                                            FontAttributes="Bold"
-                                            TextColor="#FFFFFF"
-                                            BackgroundColor="Transparent"
-                                            HorizontalTextAlignment="Center"
-                                            VerticalTextAlignment="Center"
-                                            Margin="0,-4" />
-                                    </Border>
-                                    <Label
-                                        Text="{Binding NombreTotalPages, StringFormat='/ {0}'}"
+                            <HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
+                                <Label Text="Page" FontSize="12" FontAttributes="Bold" TextColor="#D1D5DB" VerticalOptions="Center" />
+                                <Border Stroke="#E63946" StrokeThickness="1" BackgroundColor="#241317" StrokeShape="RoundRectangle 6" Padding="4,0" HeightRequest="28" WidthRequest="46" VerticalOptions="Center">
+                                    <Entry
+                                        Text="{Binding SaisiePage}"
+                                        Keyboard="Numeric"
+                                        ReturnCommand="{Binding AllerAPageCommand}"
                                         FontSize="12"
                                         FontAttributes="Bold"
                                         TextColor="#FFFFFF"
-                                        VerticalOptions="Center" />
-                                </HorizontalStackLayout>
-                                <Label
-                                    Text="14 voitures par page"
-                                    FontSize="10"
-                                    TextColor="#9CA3AF"
-                                    HorizontalTextAlignment="Center" />
-                            </VerticalStackLayout>
+                                        BackgroundColor="Transparent"
+                                        HorizontalTextAlignment="Center"
+                                        VerticalTextAlignment="Center"
+                                        Margin="0,-4" />
+                                </Border>
+                                <Label Text="{Binding NombreTotalPages, StringFormat='/ {0}'}" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
 
                             <Button
                                 Grid.Column="2"
@@ -442,7 +366,7 @@
                                 BackgroundColor="#E63946"
                                 TextColor="#FFFFFF"
                                 CornerRadius="8"
-                                HeightRequest="36"
+                                HeightRequest="38"
                                 Padding="14,0"
                                 FontSize="12"
                                 FontAttributes="Bold" />
@@ -452,227 +376,5 @@
 
             </VerticalStackLayout>
         </ScrollView>
-
-        <!-- Indicateur de chargement -->
-        <ActivityIndicator
-            Color="#E63946"
-            IsRunning="{Binding EstOccupe}"
-            IsVisible="{Binding EstOccupe}"
-            HorizontalOptions="Center"
-            VerticalOptions="Center"
-            WidthRequest="48"
-            HeightRequest="48"
-            ZIndex="50" />
-
-        <!-- Fenêtre d'ouverture du booster de 3 cartes -->
-        <Border
-            BackgroundColor="#F010080B"
-            StrokeThickness="0"
-            IsVisible="{Binding EstFenetreBoosterOuverte}"
-            Padding="20"
-            ZIndex="99">
-            <VerticalStackLayout VerticalOptions="Center" Spacing="16">
-                <!-- Bouton fermeture de la fenêtre -->
-                <Button
-                    Text="✕"
-                    FontSize="18"
-                    TextColor="#FFFFFF"
-                    BackgroundColor="#221215"
-                    CornerRadius="16"
-                    WidthRequest="36"
-                    HeightRequest="36"
-                    HorizontalOptions="End"
-                    Command="{Binding FermerFenetreBoosterCommand}" />
-
-                <Label
-                    Text="BOOSTER AUTOMASTERS (3 CARTES)"
-                    FontSize="20"
-                    FontAttributes="Bold"
-                    TextColor="#FFFFFF"
-                    HorizontalTextAlignment="Center" />
-
-                <!-- Barre de progression des 3 cartes du booster -->
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="32,0">
-                    <BoxView Grid.Column="0" HeightRequest="5" Color="#331A20" CornerRadius="2.5">
-                        <BoxView.Triggers>
-                            <DataTrigger TargetType="BoxView" Binding="{Binding BoosterVueModele.Segment1Actif}" Value="True">
-                                <Setter Property="Color" Value="#E63946" />
-                            </DataTrigger>
-                        </BoxView.Triggers>
-                    </BoxView>
-                    <BoxView Grid.Column="1" HeightRequest="5" Color="#331A20" CornerRadius="2.5">
-                        <BoxView.Triggers>
-                            <DataTrigger TargetType="BoxView" Binding="{Binding BoosterVueModele.Segment2Actif}" Value="True">
-                                <Setter Property="Color" Value="#E63946" />
-                            </DataTrigger>
-                        </BoxView.Triggers>
-                    </BoxView>
-                    <BoxView Grid.Column="2" HeightRequest="5" Color="#331A20" CornerRadius="2.5">
-                        <BoxView.Triggers>
-                            <DataTrigger TargetType="BoxView" Binding="{Binding BoosterVueModele.Segment3Actif}" Value="True">
-                                <Setter Property="Color" Value="#E63946" />
-                            </DataTrigger>
-                        </BoxView.Triggers>
-                    </BoxView>
-                </Grid>
-
-                <Label
-                    Text="{Binding BoosterVueModele.TexteProgression}"
-                    FontSize="13"
-                    TextColor="#9CA3AF"
-                    HorizontalTextAlignment="Center" />
-
-                <!-- Carte du booster (face cachée puis face révélée) -->
-                <Border
-                    Stroke="#9CA3AF"
-                    StrokeThickness="2"
-                    BackgroundColor="#1E1014"
-                    StrokeShape="RoundRectangle 16"
-                    HeightRequest="355"
-                    WidthRequest="245"
-                    HorizontalOptions="Center"
-                    Padding="14">
-                    <Border.Triggers>
-                        <DataTrigger TargetType="Border" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="LÉGENDAIRE">
-                            <Setter Property="Stroke" Value="#F59E0B" />
-                        </DataTrigger>
-                        <DataTrigger TargetType="Border" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="ÉPIQUE">
-                            <Setter Property="Stroke" Value="#A855F7" />
-                        </DataTrigger>
-                        <DataTrigger TargetType="Border" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="RARE">
-                            <Setter Property="Stroke" Value="#38BDF8" />
-                        </DataTrigger>
-                    </Border.Triggers>
-                    <Grid>
-                        <!-- Face cachée (avant retournement) -->
-                        <VerticalStackLayout
-                            VerticalOptions="Center"
-                            Spacing="12"
-                            IsVisible="{Binding BoosterVueModele.EstFaceCachee}">
-                            <Label Text="🏎️" FontSize="56" HorizontalOptions="Center" />
-                            <Label
-                                Text="AUTOMASTERS"
-                                FontSize="16"
-                                FontAttributes="Bold"
-                                TextColor="#E63946"
-                                CharacterSpacing="2"
-                                HorizontalOptions="Center" />
-                        </VerticalStackLayout>
-
-                        <!-- Face révélée (après retournement) -->
-                        <VerticalStackLayout
-                            Spacing="4"
-                            IsVisible="{Binding BoosterVueModele.EstRetournee}">
-                            <Grid>
-                                <Border
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 12"
-                                    Padding="0"
-                                    HeightRequest="155"
-                                    BackgroundColor="#140C10">
-                                    <Image
-                                        Source="{Binding BoosterVueModele.CarteActuelle.ImageUrl}"
-                                        HeightRequest="155"
-                                        Aspect="AspectFit" />
-                                </Border>
-                                <Border
-                                    StrokeThickness="0"
-                                    BackgroundColor="#64748B"
-                                    StrokeShape="RoundRectangle 6"
-                                    Padding="6,2"
-                                    Margin="6"
-                                    HorizontalOptions="Start"
-                                    VerticalOptions="Start">
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="LÉGENDAIRE">
-                                            <Setter Property="BackgroundColor" Value="#F59E0B" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Border" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="ÉPIQUE">
-                                            <Setter Property="BackgroundColor" Value="#EC4899" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Border" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="RARE">
-                                            <Setter Property="BackgroundColor" Value="#0284C7" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-                                    <Label
-                                        Text="{Binding BoosterVueModele.CarteActuelle.BadgeRareteCourt}"
-                                        FontSize="11"
-                                        FontAttributes="Bold"
-                                        TextColor="#10080B" />
-                                </Border>
-                                <Label
-                                    Text="★"
-                                    FontSize="16"
-                                    TextColor="#FBBF24"
-                                    Margin="6"
-                                    HorizontalOptions="End"
-                                    VerticalOptions="Start" />
-                            </Grid>
-                            <Label
-                                Text="{Binding BoosterVueModele.CarteActuelle.Marque}"
-                                FontSize="17"
-                                FontAttributes="Bold"
-                                TextColor="#FFFFFF" />
-                            <Label
-                                Text="{Binding BoosterVueModele.CarteActuelle.Modele}"
-                                FontSize="13"
-                                TextColor="#D1D5DB" />
-                            <Label
-                                Text="{Binding BoosterVueModele.LibelleRareteActuelle}"
-                                FontSize="11"
-                                FontAttributes="Bold"
-                                TextColor="#9CA3AF">
-                                <Label.Triggers>
-                                    <DataTrigger TargetType="Label" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="LÉGENDAIRE">
-                                        <Setter Property="TextColor" Value="#F59E0B" />
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Label" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="ÉPIQUE">
-                                        <Setter Property="TextColor" Value="#A855F7" />
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Label" Binding="{Binding BoosterVueModele.CarteActuelle.Rarete}" Value="RARE">
-                                        <Setter Property="TextColor" Value="#38BDF8" />
-                                    </DataTrigger>
-                                </Label.Triggers>
-                            </Label>
-                            <Label
-                                Text="{Binding BoosterVueModele.CarteActuelle.PrixReelFormate, StringFormat='💶 {0}'}"
-                                FontSize="11"
-                                FontAttributes="Bold"
-                                TextColor="#E5E7EB" />
-                            <Label
-                                Text="{Binding BoosterVueModele.CarteActuelle.ValeurJetonsFormatee, StringFormat='🪙 +{0}'}"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                TextColor="#FBBF24" />
-                            <BoxView HeightRequest="1" Color="#FFFFFF" Opacity="0.15" Margin="0,2" />
-                            <Grid ColumnDefinitions="*,*">
-                                <HorizontalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
-                                    <Label Text="⚡" TextColor="#E63946" FontSize="11" />
-                                    <Label Text="{Binding BoosterVueModele.CarteActuelle.PuissanceFormatee}" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" />
-                                </HorizontalStackLayout>
-                                <HorizontalStackLayout Grid.Column="1" Spacing="4" HorizontalOptions="End" VerticalOptions="Center">
-                                    <Label Text="🏎️" TextColor="#38BDF8" FontSize="11" />
-                                    <Label Text="{Binding BoosterVueModele.CarteActuelle.VitesseMaxFormatee}" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" />
-                                </HorizontalStackLayout>
-                            </Grid>
-                        </VerticalStackLayout>
-                    </Grid>
-                </Border>
-
-                <!-- Bouton d'Action : RETOURNER ▶ ou SUIVANT -->
-                <Button
-                    Text="{Binding BoosterVueModele.LibelleBoutonAction}"
-                    FontSize="15"
-                    FontAttributes="Bold"
-                    TextColor="#FFFFFF"
-                    BackgroundColor="#E63946"
-                    HeightRequest="48"
-                    CornerRadius="10"
-                    WidthRequest="240"
-                    HorizontalOptions="Center"
-                    Command="{Binding BoosterVueModele.ActionCarteSuivanteCommand}" />
-            </VerticalStackLayout>
-        </Border>
-    </Grid>
-
+    </RefreshView>
 </ContentPage>

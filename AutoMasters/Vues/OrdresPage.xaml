@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Page Mes Ordres affichant les ventes en cours, les réservations et les ordres automatiques par seuil -->
-<!-- x:DataType="vm:OrdresVueModele" : relie la page à OrdresVueModele pour les Bindings -->
+<!-- Vue XAML de gestion des offres de vente, des réservations temporaires et des ordres automatiques serveur (EF032, EF033, EF040 à EF044) -->
 <ContentPage
     x:Class="AutoMasters.Vues.OrdresPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -12,25 +11,23 @@
     Title="Ordres"
     Shell.NavBarIsVisible="False">
 
-    <!-- RowDefinitions="Auto,Auto,*,Auto" : 4 lignes (0: Titre, 1: 3 Onglets internes, 2: Liste (*), 3: Pagination) -->
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16,16,16,0">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="16,16,16,0">
 
         <!-- En-tête de la page -->
-        <VerticalStackLayout Grid.Row="0" Spacing="4" Margin="0,0,0,12">
+        <VerticalStackLayout Grid.Row="0" Spacing="4" Margin="0,0,0,10">
             <Label
-                Text="MES ORDRES"
-                FontSize="24"
+                Text="MES ORDRES &amp; RÉSERVATIONS"
+                FontSize="22"
                 FontAttributes="Bold"
                 TextColor="#FFFFFF"
                 CharacterSpacing="1" />
             <Label
-                Text="Ventes aux enchères, mises en cours et ordres automatiques"
+                Text="Offres publiées, réservations temporaires et ordres conditionnels serveur"
                 FontSize="12"
                 TextColor="#9CA3AF" />
         </VerticalStackLayout>
 
-        <!-- Barre à 3 onglets : "Mes Ventes" (0), "Mes Enchères" (1) et "Ordres Auto" (2) -->
-        <!-- ColumnDefinitions="*,*,*" : découpe la barre en 3 colonnes égales -->
+        <!-- Barre de navigation à 3 sous-onglets -->
         <Border
             Grid.Row="1"
             Stroke="#331A20"
@@ -38,12 +35,12 @@
             BackgroundColor="#1E1014"
             StrokeShape="RoundRectangle 10"
             Padding="4"
-            Margin="0,0,0,12">
+            Margin="0,0,0,10">
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
                 <Button
                     Grid.Column="0"
-                    Text="Mes Ventes"
-                    HeightRequest="38"
+                    Text="Mes Offres"
+                    HeightRequest="40"
                     CornerRadius="8"
                     FontSize="11"
                     FontAttributes="Bold"
@@ -51,7 +48,6 @@
                     TextColor="#A0A0A0"
                     Command="{Binding ChangerOngletCommand}"
                     CommandParameter="0">
-                    <!-- DataTrigger : met le bouton en rouge (#E63946) quand l'onglet Mes Ventes est actif -->
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding AfficherMesVentes}" Value="True">
                             <Setter Property="BackgroundColor" Value="#E63946" />
@@ -62,8 +58,8 @@
 
                 <Button
                     Grid.Column="1"
-                    Text="Mes Enchères"
-                    HeightRequest="38"
+                    Text="Réservations"
+                    HeightRequest="40"
                     CornerRadius="8"
                     FontSize="11"
                     FontAttributes="Bold"
@@ -82,7 +78,7 @@
                 <Button
                     Grid.Column="2"
                     Text="Ordres Auto"
-                    HeightRequest="38"
+                    HeightRequest="40"
                     CornerRadius="8"
                     FontSize="11"
                     FontAttributes="Bold"
@@ -100,15 +96,27 @@
             </Grid>
         </Border>
 
-        <!-- Zone centrale avec actualisation en tirant vers le bas (RefreshView) -->
-        <RefreshView
+        <!-- Message retour d'opération ou de resynchronisation (REC10) -->
+        <Border
             Grid.Row="2"
+            IsVisible="{Binding AUnMessage}"
+            Stroke="#331A20"
+            StrokeThickness="1"
+            BackgroundColor="#1B1014"
+            StrokeShape="RoundRectangle 8"
+            Padding="10,6"
+            Margin="0,0,0,8">
+            <Label Text="{Binding Message}" FontSize="12" TextColor="#E5E7EB" LineBreakMode="WordWrap" />
+        </Border>
+
+        <!-- Zone centrale -->
+        <RefreshView
+            Grid.Row="3"
             IsRefreshing="{Binding EstOccupe}"
             Command="{Binding ChargerDonneesCommand}"
             RefreshColor="#E63946">
 
             <Grid>
-                <!-- Roue de chargement -->
                 <ActivityIndicator
                     Color="#E63946"
                     IsRunning="{Binding EstOccupe}"
@@ -118,16 +126,16 @@
                     WidthRequest="48"
                     HeightRequest="48" />
 
-                <!-- Onglet 0 : Mes Ventes actives (avec boutons Modifier le prix et Retirer) -->
+                <!-- Onglet 0 : Mes Offres de vente actives (EF032) -->
                 <CollectionView
                     ItemsSource="{Binding MesVentes}"
                     IsVisible="{Binding AfficherMesVentes}"
                     SelectionMode="None">
                     <CollectionView.EmptyView>
                         <VerticalStackLayout Padding="32" Spacing="12" HorizontalOptions="Center" VerticalOptions="Center">
-                            <Label Text="📋" FontSize="48" HorizontalTextAlignment="Center" />
-                            <Label Text="Aucune vente active" FontSize="18" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
-                            <Label Text="Vous n'avez actuellement aucun véhicule mis en vente sur le marché." FontSize="13" TextColor="#9CA3AF" HorizontalTextAlignment="Center" />
+                            <Label Text="🏷️" FontSize="48" HorizontalTextAlignment="Center" />
+                            <Label Text="Aucune offre publiée" FontSize="18" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
+                            <Label Text="Vous n'avez actuellement aucune offre active sur le marché." FontSize="13" TextColor="#9CA3AF" HorizontalTextAlignment="Center" />
                         </VerticalStackLayout>
                     </CollectionView.EmptyView>
 
@@ -140,45 +148,38 @@
                                         CommandParameter="{Binding .}" />
                                 </Border.GestureRecognizers>
                                 <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="12">
-                                    <Border Grid.Column="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="56" BackgroundColor="#201518">
+                                    <Border Grid.Column="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="58" BackgroundColor="#201518">
                                         <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
                                     </Border>
 
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding Carte.NomComplet}" FontAttributes="Bold" TextColor="#FFFFFF" FontSize="14" LineBreakMode="TailTruncation" />
-                                        <Label Text="{Binding LibelleMontantActuel}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="12" />
-                                        <Label Text="{Binding InfoMeilleurEncherisseurFormatee}" TextColor="#10B981" FontSize="11" />
-                                        <Label Text="{Binding TempsRestantEnchereFormate}" TextColor="#60A5FA" FontAttributes="Bold" FontSize="11">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding EstDansDernieres30Secondes}" Value="True">
-                                                    <Setter Property="TextColor" Value="#EF4444" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
+                                        <Label Text="{Binding LibelleMontantActuel}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="13" />
+                                        <Label Text="{Binding StatutLibelle}" TextColor="#10B981" FontSize="11" FontAttributes="Bold" />
+                                        <Label IsVisible="{Binding EstReservee}" Text="{Binding ExpirationReservationFormatee}" TextColor="#F59E0B" FontSize="10" />
                                     </VerticalStackLayout>
 
-                                    <!-- Actions du vendeur (visibles uniquement tant qu'aucun acheteur n'a placé de mise) -->
                                     <VerticalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center" IsVisible="{Binding PeutEtreRetireeParVendeur}">
                                         <Button
                                             Text="✏️ Prix"
-                                            FontSize="10"
+                                            FontSize="11"
                                             FontAttributes="Bold"
                                             BackgroundColor="#111C2D"
                                             TextColor="#60A5FA"
                                             CornerRadius="6"
-                                            HeightRequest="28"
-                                            Padding="10,0"
+                                            HeightRequest="34"
+                                            Padding="12,0"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:OrdresVueModele}}, Path=ModifierPrixVenteCommand}"
                                             CommandParameter="{Binding .}" />
                                         <Button
                                             Text="✕ Retirer"
-                                            FontSize="10"
+                                            FontSize="11"
                                             FontAttributes="Bold"
                                             BackgroundColor="#2A1215"
                                             TextColor="#EF4444"
                                             CornerRadius="6"
-                                            HeightRequest="28"
-                                            Padding="10,0"
+                                            HeightRequest="34"
+                                            Padding="12,0"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:OrdresVueModele}}, Path=RetirerMaVenteCommand}"
                                             CommandParameter="{Binding .}" />
                                     </VerticalStackLayout>
@@ -188,16 +189,16 @@
                     </CollectionView.ItemTemplate>
                 </CollectionView>
 
-                <!-- Onglet 1 : Mes Enchères en tête et Réservations temporaires -->
+                <!-- Onglet 1 : Mes Réservations temporaires (EF033, RM004, REC08) -->
                 <CollectionView
                     ItemsSource="{Binding MesReservations}"
                     IsVisible="{Binding AfficherMesReservations}"
                     SelectionMode="None">
                     <CollectionView.EmptyView>
                         <VerticalStackLayout Padding="32" Spacing="12" HorizontalOptions="Center" VerticalOptions="Center">
-                            <Label Text="🔨" FontSize="48" HorizontalTextAlignment="Center" />
-                            <Label Text="Aucune enchère en cours" FontSize="18" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
-                            <Label Text="Vous ne menez actuellement aucune enchère et n'avez aucune réservation active sur le marché." FontSize="13" TextColor="#9CA3AF" HorizontalTextAlignment="Center" />
+                            <Label Text="🔒" FontSize="48" HorizontalTextAlignment="Center" />
+                            <Label Text="Aucune réservation active" FontSize="18" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
+                            <Label Text="Réservez temporairement une offre depuis le Marché pour la verrouiller avant de confirmer votre achat." FontSize="13" TextColor="#9CA3AF" HorizontalTextAlignment="Center" />
                         </VerticalStackLayout>
                     </CollectionView.EmptyView>
 
@@ -206,51 +207,31 @@
                             <Border Stroke="#442228" StrokeThickness="1" BackgroundColor="#1E1014" StrokeShape="RoundRectangle 12" Padding="12" Margin="0,0,0,10">
                                 <VerticalStackLayout Spacing="10">
                                     <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="12">
-                                        <Border Grid.Column="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="56" BackgroundColor="#201518">
+                                        <Border Grid.Column="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="58" BackgroundColor="#201518">
                                             <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
                                         </Border>
 
                                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                             <Label Text="{Binding Carte.NomComplet}" FontAttributes="Bold" TextColor="#FFFFFF" FontSize="14" LineBreakMode="TailTruncation" />
-                                            <Label Text="{Binding ValeurJetonsFormatee, StringFormat='🪙 Votre mise : {0}'}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="12" />
-                                            <Label Text="{Binding TempsRestantEnchereFormate}" TextColor="#60A5FA" FontAttributes="Bold" FontSize="11">
-                                                <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding EstDansDernieres30Secondes}" Value="True">
-                                                        <Setter Property="TextColor" Value="#EF4444" />
-                                                    </DataTrigger>
-                                                </Label.Triggers>
-                                            </Label>
-                                            <Label IsVisible="{Binding EstReservee}" Text="{Binding ExpirationReservationFormatee}" TextColor="#F59E0B" FontAttributes="Bold" FontSize="10" />
+                                            <Label Text="{Binding PrixReelFormate, StringFormat='Prix réservé : {0}'}" TextColor="#FBBF24" FontAttributes="Bold" FontSize="13" />
+                                            <Label Text="{Binding ExpirationReservationFormatee}" TextColor="#F59E0B" FontAttributes="Bold" FontSize="11" />
                                         </VerticalStackLayout>
 
-                                        <Border Grid.Column="2" StrokeThickness="1" Stroke="#10B981" BackgroundColor="#112920" StrokeShape="RoundRectangle 6" Padding="8,5" VerticalOptions="Center">
-                                            <Border.Triggers>
-                                                <DataTrigger TargetType="Border" Binding="{Binding EstReservee}" Value="True">
-                                                    <Setter Property="Stroke" Value="#F59E0B" />
-                                                    <Setter Property="BackgroundColor" Value="#2A1E0D" />
-                                                </DataTrigger>
-                                            </Border.Triggers>
-                                            <Label Text="🏆 EN TÊTE" FontSize="10" FontAttributes="Bold" TextColor="#10B981">
-                                                <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding EstReservee}" Value="True">
-                                                        <Setter Property="Text" Value="RÉSERVÉ" />
-                                                        <Setter Property="TextColor" Value="#F59E0B" />
-                                                    </DataTrigger>
-                                                </Label.Triggers>
-                                            </Label>
+                                        <Border Grid.Column="2" StrokeThickness="1" Stroke="#F59E0B" BackgroundColor="#2A1E0D" StrokeShape="RoundRectangle 6" Padding="8,5" VerticalOptions="Center">
+                                            <Label Text="🔒 RÉSERVÉ" FontSize="10" FontAttributes="Bold" TextColor="#F59E0B" />
                                         </Border>
                                     </Grid>
 
-                                    <!-- Boutons visibles uniquement s'il s'agit d'une réservation pas encore convertie en mise -->
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding EstReservee}">
+                                    <!-- Actions disponibles uniquement tant que l'expiration n'est pas atteinte (REC08) -->
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding PeutConfirmerReservation}">
                                         <Button
                                             Grid.Column="0"
-                                            Text="🔨 PLACER MA MISE"
+                                            Text="🛒 CONFIRMER L'ACHAT"
                                             FontSize="11"
                                             FontAttributes="Bold"
                                             BackgroundColor="#10B981"
                                             TextColor="#FFFFFF"
-                                            HeightRequest="34"
+                                            HeightRequest="40"
                                             CornerRadius="8"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:OrdresVueModele}}, Path=AcheterMaReservationCommand}"
                                             CommandParameter="{Binding .}" />
@@ -261,7 +242,7 @@
                                             FontAttributes="Bold"
                                             BackgroundColor="#2A1215"
                                             TextColor="#EF4444"
-                                            HeightRequest="34"
+                                            HeightRequest="40"
                                             CornerRadius="8"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:OrdresVueModele}}, Path=AnnulerMaReservationCommand}"
                                             CommandParameter="{Binding .}" />
@@ -272,9 +253,8 @@
                     </CollectionView.ItemTemplate>
                 </CollectionView>
 
-                <!-- Onglet 2 : Ordres Automatiques (Achat si cours ≤ seuil / Vente si cours ≥ seuil) -->
+                <!-- Onglet 2 : Ordres Automatiques exécutés côté serveur (EF040 à EF044, RM007, RM008) -->
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding AfficherOrdresAuto}" RowSpacing="10">
-                    <!-- Deux boutons de création d'ordre automatique -->
                     <Grid Grid.Row="0" ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button
                             Grid.Column="0"
@@ -287,7 +267,7 @@
                             FontSize="11"
                             FontAttributes="Bold"
                             CornerRadius="8"
-                            HeightRequest="40" />
+                            HeightRequest="42" />
                         <Button
                             Grid.Column="1"
                             Text="➕ Vente Auto (≥ seuil)"
@@ -299,16 +279,15 @@
                             FontSize="11"
                             FontAttributes="Bold"
                             CornerRadius="8"
-                            HeightRequest="40" />
+                            HeightRequest="42" />
                     </Grid>
 
-                    <!-- Liste des ordres automatiques avec leur état, seuil, date et actions -->
                     <CollectionView Grid.Row="1" ItemsSource="{Binding MesOrdresAuto}" SelectionMode="None">
                         <CollectionView.EmptyView>
                             <VerticalStackLayout Padding="28" Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
                                 <Label Text="🤖" FontSize="44" HorizontalTextAlignment="Center" />
-                                <Label Text="Aucun ordre automatique" FontSize="17" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
-                                <Label Text="Programmez un achat automatique (cours ≤ seuil) ou une vente automatique (cours ≥ seuil) en Jetons." FontSize="12" TextColor="#9CA3AF" HorizontalTextAlignment="Center" />
+                                <Label Text="Aucun ordre conditionnel" FontSize="17" FontAttributes="Bold" TextColor="#FFFFFF" HorizontalTextAlignment="Center" />
+                                <Label Text="Créez un ordre d'achat (cours ≤ seuil) ou de vente (cours ≥ seuil) : le serveur le surveillera et l'exécutera automatiquement." FontSize="12" TextColor="#9CA3AF" HorizontalTextAlignment="Center" />
                             </VerticalStackLayout>
                         </CollectionView.EmptyView>
 
@@ -319,14 +298,18 @@
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <VerticalStackLayout Grid.Column="0" Spacing="2">
                                                 <Label Text="{Binding TypeLibelle}" FontSize="10" FontAttributes="Bold" TextColor="#60A5FA" />
-                                                <Label Text="{Binding Carte.NomComplet}" FontSize="14" FontAttributes="Bold" TextColor="#FFFFFF" LineBreakMode="TailTruncation" />
-                                                <Label Text="{Binding SeuilCompletFormate}" FontSize="12" FontAttributes="Bold" TextColor="#FBBF24" />
-                                                <Label Text="{Binding DateEtResultatFormate}" FontSize="10" TextColor="#9CA3AF" />
+                                                <Label Text="{Binding NomCarteAffichee}" FontSize="14" FontAttributes="Bold" TextColor="#FFFFFF" LineBreakMode="TailTruncation" />
+                                                <Label Text="{Binding SeuilCompletFormate}" FontSize="13" FontAttributes="Bold" TextColor="#FBBF24" />
+                                                <Label Text="{Binding DateEtResultatFormate}" FontSize="10" TextColor="#9CA3AF" LineBreakMode="WordWrap" />
                                             </VerticalStackLayout>
 
-                                            <!-- Badge d'état (Actif, Exécuté, Annulé, Expiré) -->
+                                            <!-- Badge d'état explicite (EF042, UX003) -->
                                             <Border Grid.Column="1" StrokeThickness="1" Stroke="#38BDF8" BackgroundColor="#111C2D" StrokeShape="RoundRectangle 6" Padding="8,4" VerticalOptions="Start">
                                                 <Border.Triggers>
+                                                    <DataTrigger TargetType="Border" Binding="{Binding Statut}" Value="executing">
+                                                        <Setter Property="Stroke" Value="#F59E0B" />
+                                                        <Setter Property="BackgroundColor" Value="#2A1E0D" />
+                                                    </DataTrigger>
                                                     <DataTrigger TargetType="Border" Binding="{Binding Statut}" Value="executed">
                                                         <Setter Property="Stroke" Value="#10B981" />
                                                         <Setter Property="BackgroundColor" Value="#11221C" />
@@ -335,12 +318,20 @@
                                                         <Setter Property="Stroke" Value="#EF4444" />
                                                         <Setter Property="BackgroundColor" Value="#2A1215" />
                                                     </DataTrigger>
+                                                    <DataTrigger TargetType="Border" Binding="{Binding Statut}" Value="expired">
+                                                        <Setter Property="Stroke" Value="#6B7280" />
+                                                        <Setter Property="BackgroundColor" Value="#1F2937" />
+                                                    </DataTrigger>
+                                                    <DataTrigger TargetType="Border" Binding="{Binding Statut}" Value="rejected">
+                                                        <Setter Property="Stroke" Value="#EF4444" />
+                                                        <Setter Property="BackgroundColor" Value="#2A1215" />
+                                                    </DataTrigger>
                                                 </Border.Triggers>
                                                 <Label Text="{Binding StatutLibelle}" FontSize="10" FontAttributes="Bold" TextColor="#FFFFFF" />
                                             </Border>
                                         </Grid>
 
-                                        <!-- Boutons Modifier le seuil et Annuler (visibles uniquement si l'ordre est encore Actif) -->
+                                        <!-- Actions réservées aux ordres encore actifs sur le serveur (EF043) -->
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding EstActif}">
                                             <Button
                                                 Grid.Column="0"
@@ -349,7 +340,7 @@
                                                 FontAttributes="Bold"
                                                 BackgroundColor="#111C2D"
                                                 TextColor="#60A5FA"
-                                                HeightRequest="32"
+                                                HeightRequest="38"
                                                 CornerRadius="8"
                                                 Command="{Binding Source={RelativeSource AncestorType={x:Type vm:OrdresVueModele}}, Path=ModifierSeuilOrdreAutoCommand}"
                                                 CommandParameter="{Binding .}" />
@@ -360,7 +351,7 @@
                                                 FontAttributes="Bold"
                                                 BackgroundColor="#2A1215"
                                                 TextColor="#EF4444"
-                                                HeightRequest="32"
+                                                HeightRequest="38"
                                                 CornerRadius="8"
                                                 Command="{Binding Source={RelativeSource AncestorType={x:Type vm:OrdresVueModele}}, Path=AnnulerOrdreAutoCommand}"
                                                 CommandParameter="{Binding .}" />
@@ -375,9 +366,9 @@
             </Grid>
         </RefreshView>
 
-        <!-- Barre de pagination -->
+        <!-- Pagination -->
         <Border
-            Grid.Row="3"
+            Grid.Row="4"
             IsVisible="{Binding AfficherPagination}"
             Stroke="#331A20"
             StrokeThickness="1"
@@ -396,31 +387,28 @@
                     BorderColor="#3D1E25"
                     BorderWidth="1"
                     CornerRadius="8"
-                    HeightRequest="36"
+                    HeightRequest="38"
                     Padding="12,0"
                     FontSize="12"
                     FontAttributes="Bold" />
 
-                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" HorizontalOptions="Center" Spacing="2">
-                    <HorizontalStackLayout Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
-                        <Label Text="Page" FontSize="12" FontAttributes="Bold" TextColor="#D1D5DB" VerticalOptions="Center" />
-                        <Border Stroke="#E63946" StrokeThickness="1" BackgroundColor="#241317" StrokeShape="RoundRectangle 6" Padding="4,0" HeightRequest="28" WidthRequest="46" VerticalOptions="Center">
-                            <Entry
-                                Text="{Binding SaisiePage}"
-                                Keyboard="Numeric"
-                                ReturnCommand="{Binding AllerAPageCommand}"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                TextColor="#FFFFFF"
-                                BackgroundColor="Transparent"
-                                HorizontalTextAlignment="Center"
-                                VerticalTextAlignment="Center"
-                                Margin="0,-4" />
-                        </Border>
-                        <Label Text="{Binding NombreTotalPages, StringFormat='/ {0}'}" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <Label Text="14 éléments par page" FontSize="10" TextColor="#9CA3AF" HorizontalTextAlignment="Center" />
-                </VerticalStackLayout>
+                <HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Label Text="Page" FontSize="12" FontAttributes="Bold" TextColor="#D1D5DB" VerticalOptions="Center" />
+                    <Border Stroke="#E63946" StrokeThickness="1" BackgroundColor="#241317" StrokeShape="RoundRectangle 6" Padding="4,0" HeightRequest="28" WidthRequest="46" VerticalOptions="Center">
+                        <Entry
+                            Text="{Binding SaisiePage}"
+                            Keyboard="Numeric"
+                            ReturnCommand="{Binding AllerAPageCommand}"
+                            FontSize="12"
+                            FontAttributes="Bold"
+                            TextColor="#FFFFFF"
+                            BackgroundColor="Transparent"
+                            HorizontalTextAlignment="Center"
+                            VerticalTextAlignment="Center"
+                            Margin="0,-4" />
+                    </Border>
+                    <Label Text="{Binding NombreTotalPages, StringFormat='/ {0}'}" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF" VerticalOptions="Center" />
+                </HorizontalStackLayout>
 
                 <Button
                     Grid.Column="2"
@@ -430,7 +418,7 @@
                     BackgroundColor="#E63946"
                     TextColor="#FFFFFF"
                     CornerRadius="8"
-                    HeightRequest="36"
+                    HeightRequest="38"
                     Padding="14,0"
                     FontSize="12"
                     FontAttributes="Bold" />
@@ -438,5 +426,4 @@
         </Border>
 
     </Grid>
-
 </ContentPage>

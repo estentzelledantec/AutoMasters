@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Page affichant tous les détails techniques d'une voiture, sa rareté, son prix et sa courbe de marché -->
-<!-- x:DataType="vm:FicheCarteVueModele" : relie cette vue à FicheCarteVueModele pour les Bindings -->
+<!-- Vue XAML de la fiche détaillée d'une carte automobile (EF020 à EF024, REC03, REC04) -->
 <ContentPage
     x:Class="AutoMasters.Vues.FicheCartePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -12,12 +11,10 @@
     Title="{Binding TitrePage}"
     Shell.NavBarIsVisible="False">
 
-    <!-- ScrollView permet de faire défiler toute la fiche technique de haut en bas -->
     <ScrollView>
-        <!-- Spacing="16" : espace de 16px entre chaque bloc / Padding="16,16,16,32" : marges intérieures -->
         <VerticalStackLayout Spacing="16" Padding="16,16,16,32">
 
-            <!-- Barre du haut avec le bouton Retour à gauche (Grid.Column="0") et le titre centré au milieu (Grid.Column="1") -->
+            <!-- Barre supérieure avec bouton Retour -->
             <Grid ColumnDefinitions="Auto,*,Auto" VerticalOptions="Center">
                 <Button
                     Grid.Column="0"
@@ -28,11 +25,11 @@
                     FontSize="14"
                     FontAttributes="Bold"
                     Padding="0"
-                    HeightRequest="36" />
+                    HeightRequest="40" />
 
                 <Label
                     Grid.Column="1"
-                    Text="FICHE VÉHICULE"
+                    Text="FICHE OFFICIELLE DU VÉHICULE"
                     TextColor="#FFFFFF"
                     FontSize="13"
                     FontAttributes="Bold"
@@ -41,43 +38,56 @@
                     VerticalTextAlignment="Center" />
             </Grid>
 
-            <!-- Indicateur de chargement si requête réseau en cours -->
             <ActivityIndicator
                 Color="#E63946"
                 IsRunning="{Binding EstOccupe}"
                 IsVisible="{Binding EstOccupe}"
                 HorizontalOptions="Center" />
 
-            <!-- Bannière d'erreur éventuelle -->
+            <!-- Bannière d'erreur avec reprise -->
             <Border
                 IsVisible="{Binding AErreur}"
                 Stroke="#EF4444"
                 StrokeShape="RoundRectangle 10"
                 BackgroundColor="#2A1215"
-                Padding="12"
-                Margin="0,0,0,8">
+                Padding="12">
                 <VerticalStackLayout Spacing="6">
                     <Label
                         Text="{Binding MessageErreur}"
-                        TextColor="#EF4444"
+                        TextColor="#FCA5A5"
                         FontSize="13" />
                     <Button
                         Text="RÉESSAYER"
                         Command="{Binding ChargerDetailsCommand}"
                         BackgroundColor="#EF4444"
                         TextColor="#FFFFFF"
-                        HeightRequest="36"
-                        CornerRadius="6" />
+                        HeightRequest="40"
+                        CornerRadius="8" />
                 </VerticalStackLayout>
             </Border>
 
-            <!-- 2. Affichage de la carte complète (taille équilibrée, voiture visible en entier) -->
+            <!-- Avertissement explicite si le flux temps réel SignalR est interrompu (EF023, REC04) -->
+            <Border
+                IsVisible="{Binding FluxEstInterrompu}"
+                Stroke="#F59E0B"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 10"
+                BackgroundColor="#2A1E0D"
+                Padding="12,8">
+                <Label
+                    Text="⚠️ Connexion temps réel interrompue : le cours affiché correspond à la dernière cotation connue et peut ne plus être à jour."
+                    TextColor="#FDE68A"
+                    FontSize="12"
+                    LineBreakMode="WordWrap" />
+            </Border>
+
+            <!-- Visuel officiel de la carte -->
             <Border
                 Stroke="#331A20"
                 StrokeThickness="2"
                 StrokeShape="RoundRectangle 18"
                 BackgroundColor="#180E12"
-                MaximumWidthRequest="340"
+                MaximumWidthRequest="360"
                 HorizontalOptions="Center"
                 Padding="10">
                 <Border.Triggers>
@@ -100,7 +110,7 @@
                 </Border.Triggers>
 
                 <VerticalStackLayout Spacing="10">
-                    <!-- En-tête de la carte : Tirage et Rareté -->
+                    <!-- En-tête de la carte : Tirage et Rareté officielle -->
                     <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                         <Border
                             Grid.Column="0"
@@ -148,7 +158,7 @@
                         </Border>
                     </Grid>
 
-                    <!-- Cadre photo avec AspectFit pour voir la voiture en entier sans la couper -->
+                    <!-- Photo complète du véhicule -->
                     <Border
                         StrokeThickness="0"
                         StrokeShape="RoundRectangle 12"
@@ -163,7 +173,7 @@
                         </Grid>
                     </Border>
 
-                    <!-- Bandeau d'identité intégré en bas de la carte -->
+                    <!-- Identité et cours officiel serveur (RM001) -->
                     <VerticalStackLayout Spacing="2" Padding="4,0,4,4">
                         <Grid ColumnDefinitions="*,Auto">
                             <Label
@@ -189,270 +199,165 @@
                         <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                             <Label
                                 Grid.Column="0"
-                                Text="{Binding PrixReelFormate, StringFormat='💶 {0}'}"
-                                FontSize="13"
-                                FontAttributes="Bold"
-                                TextColor="#E5E7EB" />
-                            <Label
-                                Grid.Column="1"
-                                Text="{Binding ValeurJetonsFormatee, StringFormat='🪙 {0}'}"
-                                FontSize="13"
+                                Text="{Binding PrixReelFormate}"
+                                FontSize="18"
                                 FontAttributes="Bold"
                                 TextColor="#FBBF24" />
+                            <Label
+                                Grid.Column="1"
+                                Text="{Binding VariationCoursFormatee}"
+                                FontSize="13"
+                                FontAttributes="Bold"
+                                TextColor="#10B981"
+                                VerticalOptions="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding EstVariationPositive}" Value="False">
+                                        <Setter Property="TextColor" Value="#EF4444" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
                         </Grid>
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 
-            <!-- 4. Grille de spécifications techniques saillante (2x2) -->
+            <!-- Caractéristiques officielles issues exclusivement de GET /cards/{id} (EF020) -->
             <Label
-                Text="SPÉCIFICATIONS TECHNIQUES"
+                Text="INFORMATIONS OFFICIELLES DE LA CARTE"
                 FontSize="12"
                 FontAttributes="Bold"
                 TextColor="#E63946"
                 CharacterSpacing="1"
-                Margin="0,8,0,0" />
+                Margin="0,4,0,0" />
 
             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-                <!-- Tuile 1 : Vitesse maximale -->
-                <Border
-                    Grid.Row="0"
-                    Grid.Column="0"
-                    Stroke="#331A20"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 12"
-                    BackgroundColor="#1E1014"
-                    Padding="14,12">
+                <Border Grid.Row="0" Grid.Column="0" Stroke="#331A20" StrokeThickness="1" StrokeShape="RoundRectangle 12" BackgroundColor="#1E1014" Padding="14,12">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="🏎️" FontSize="20" />
-                        <Label
-                            Text="VITESSE MAX"
-                            FontSize="10"
-                            FontAttributes="Bold"
-                            TextColor="#9CA3AF"
-                            CharacterSpacing="1" />
-                        <Label
-                            Text="{Binding VitesseMaxFormatee}"
-                            FontSize="18"
-                            FontAttributes="Bold"
-                            TextColor="#FFFFFF" />
+                        <Label Text="🏷️ MARQUE &amp; MODÈLE" FontSize="10" FontAttributes="Bold" TextColor="#9CA3AF" CharacterSpacing="1" />
+                        <Label Text="{Binding TitrePage}" FontSize="15" FontAttributes="Bold" TextColor="#FFFFFF" LineBreakMode="TailTruncation" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Tuile 2 : 0 à 100 km/h -->
-                <Border
-                    Grid.Row="0"
-                    Grid.Column="1"
-                    Stroke="#331A20"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 12"
-                    BackgroundColor="#1E1014"
-                    Padding="14,12">
+                <Border Grid.Row="0" Grid.Column="1" Stroke="#331A20" StrokeThickness="1" StrokeShape="RoundRectangle 12" BackgroundColor="#1E1014" Padding="14,12">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="⏱️" FontSize="20" />
-                        <Label
-                            Text="0 À 100 KM/H"
-                            FontSize="10"
-                            FontAttributes="Bold"
-                            TextColor="#9CA3AF"
-                            CharacterSpacing="1" />
-                        <Label
-                            Text="{Binding ZeroACentFormate}"
-                            FontSize="18"
-                            FontAttributes="Bold"
-                            TextColor="#FFFFFF" />
+                        <Label Text="🔧 VARIANTE" FontSize="10" FontAttributes="Bold" TextColor="#9CA3AF" CharacterSpacing="1" />
+                        <Label Text="{Binding VarianteAffichee}" FontSize="15" FontAttributes="Bold" TextColor="#FFFFFF" LineBreakMode="TailTruncation" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Tuile 3 : Puissance en chevaux -->
-                <Border
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    Stroke="#331A20"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 12"
-                    BackgroundColor="#1E1014"
-                    Padding="14,12">
+                <Border Grid.Row="1" Grid.Column="0" Stroke="#331A20" StrokeThickness="1" StrokeShape="RoundRectangle 12" BackgroundColor="#1E1014" Padding="14,12">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="⚡" FontSize="20" />
-                        <Label
-                            Text="PUISSANCE"
-                            FontSize="10"
-                            FontAttributes="Bold"
-                            TextColor="#9CA3AF"
-                            CharacterSpacing="1" />
-                        <Label
-                            Text="{Binding PuissanceFormatee}"
-                            FontSize="18"
-                            FontAttributes="Bold"
-                            TextColor="#FFFFFF" />
+                        <Label Text="📅 MILLÉSIME &amp; RARETÉ" FontSize="10" FontAttributes="Bold" TextColor="#9CA3AF" CharacterSpacing="1" />
+                        <Label Text="{Binding Rarete}" FontSize="15" FontAttributes="Bold" TextColor="#FFFFFF" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Tuile 4 : Année de construction -->
-                <Border
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Stroke="#331A20"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 12"
-                    BackgroundColor="#1E1014"
-                    Padding="14,12">
+                <Border Grid.Row="1" Grid.Column="1" Stroke="#331A20" StrokeThickness="1" StrokeShape="RoundRectangle 12" BackgroundColor="#1E1014" Padding="14,12">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="📅" FontSize="20" />
-                        <Label
-                            Text="ANNÉE"
-                            FontSize="10"
-                            FontAttributes="Bold"
-                            TextColor="#9CA3AF"
-                            CharacterSpacing="1" />
-                        <Label
-                            Text="{Binding Annee}"
-                            FontSize="18"
-                            FontAttributes="Bold"
-                            TextColor="#FFFFFF" />
+                        <Label Text="📦 CIRCULATION" FontSize="10" FontAttributes="Bold" TextColor="#9CA3AF" CharacterSpacing="1" />
+                        <Label Text="{Binding ExemplairesEnCirculationFormate}" FontSize="14" FontAttributes="Bold" TextColor="#FFFFFF" LineBreakMode="TailTruncation" />
                     </VerticalStackLayout>
                 </Border>
             </Grid>
 
-            <!-- Bloc du prix et de la valeur en jetons -->
+            <!-- Cotation officielle en temps réel et courbe d'historique (EF021, EF022, EF023, RM001) -->
             <Border
                 Stroke="#331A20"
                 StrokeThickness="1"
                 StrokeShape="RoundRectangle 14"
                 BackgroundColor="#1E1014"
-                Padding="16"
-                Margin="0,4,0,0">
+                Padding="16">
                 <VerticalStackLayout Spacing="10">
-                    <Label
-                        Text="PRIX RÉEL VÉHICULE &amp; VALEUR EN JETONS (1 JETON = 1 000 €)"
-                        FontSize="11"
-                        FontAttributes="Bold"
-                        TextColor="#9CA3AF"
-                        CharacterSpacing="1" />
-
-                     <!-- Grid Prix & Jetons -->
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <Border
-                            Grid.Column="0"
-                            Stroke="#374151"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 10"
-                            BackgroundColor="#150B0E"
-                            Padding="12,10">
-                            <VerticalStackLayout Spacing="4">
-                                <Label
-                                    Text="💶 COURS OFFICIEL API"
-                                    FontSize="10"
-                                    FontAttributes="Bold"
-                                    TextColor="#9CA3AF" />
-                                <Label
-                                    Text="{Binding PrixReelFormate}"
-                                    FontSize="19"
-                                    FontAttributes="Bold"
-                                    TextColor="#FFFFFF" />
-                            </VerticalStackLayout>
-                        </Border>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                            <Label
+                                Text="COTATION OFFICIELLE DU SERVEUR"
+                                FontSize="11"
+                                FontAttributes="Bold"
+                                TextColor="#9CA3AF"
+                                CharacterSpacing="1" />
+                            <Label
+                                Text="{Binding PrixReelFormate}"
+                                FontSize="24"
+                                FontAttributes="Bold"
+                                TextColor="#FBBF24" />
+                            <Label
+                                Text="{Binding VersionCoursFormatee}"
+                                FontSize="11"
+                                TextColor="#9CA3AF" />
+                        </VerticalStackLayout>
 
                         <Border
                             Grid.Column="1"
-                            Stroke="#D97706"
+                            Stroke="#10B981"
                             StrokeThickness="1"
-                            StrokeShape="RoundRectangle 10"
-                            BackgroundColor="#24180B"
-                            Padding="12,10">
-                            <VerticalStackLayout Spacing="4">
-                                <Label
-                                    Text="🪙 VALEUR APPLICATION"
-                                    FontSize="10"
-                                    FontAttributes="Bold"
-                                    TextColor="#FBBF24" />
-                                <Label
-                                    Text="{Binding ValeurJetonsFormatee}"
-                                    FontSize="19"
-                                    FontAttributes="Bold"
-                                    TextColor="#FBBF24" />
-                            </VerticalStackLayout>
+                            BackgroundColor="#140A0D"
+                            StrokeShape="RoundRectangle 8"
+                            Padding="10,6"
+                            VerticalOptions="Start">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding EstVariationPositive}" Value="False">
+                                    <Setter Property="Stroke" Value="#EF4444" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Label
+                                Text="{Binding VariationCoursFormatee}"
+                                FontSize="13"
+                                FontAttributes="Bold"
+                                TextColor="#10B981">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding EstVariationPositive}" Value="False">
+                                        <Setter Property="TextColor" Value="#EF4444" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
                         </Border>
                     </Grid>
 
-                    <!-- Courbe d'évolution du prix sur le marché -->
+                    <!-- Courbe d'historique GET /cards/{id}/quotes -->
                     <Border
                         Stroke="#2A1E24"
                         StrokeThickness="1"
                         StrokeShape="RoundRectangle 12"
                         BackgroundColor="#140A0D"
-                        Padding="12"
-                        Margin="0,4,0,0">
+                        Padding="12">
                         <VerticalStackLayout Spacing="8">
                             <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                                 <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                        <Label
-                                            Text="📈 COURBE DU MARCHÉ"
-                                            FontSize="11"
-                                            FontAttributes="Bold"
-                                            TextColor="#FFFFFF" />
-                                        <!-- Badge indiquant si le cours est en direct ou si la connexion temps réel est interrompue -->
-                                        <Label
-                                            Text="{Binding LibelleEtatFlux}"
-                                            FontSize="9"
-                                            FontAttributes="Bold"
-                                            TextColor="#10B981">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding EstEnDirect}" Value="False">
-                                                    <Setter Property="TextColor" Value="#F59E0B" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                    </HorizontalStackLayout>
+                                    <Label
+                                        Text="{Binding LibelleEtatFlux}"
+                                        FontSize="10"
+                                        FontAttributes="Bold"
+                                        TextColor="#10B981">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding EstEnDirect}" Value="False">
+                                                <Setter Property="TextColor" Value="#F59E0B" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
                                     <Label
                                         Text="{Binding HorodatageCoursFormate}"
                                         FontSize="10"
                                         TextColor="#9CA3AF" />
                                 </VerticalStackLayout>
 
-                                <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
-                                    <Border
-                                        Stroke="#10B981"
-                                        StrokeThickness="1"
-                                        BackgroundColor="#1E1014"
-                                        StrokeShape="RoundRectangle 6"
-                                        Padding="8,3">
-                                        <Border.Triggers>
-                                            <DataTrigger TargetType="Border" Binding="{Binding EstVariationPositive}" Value="False">
-                                                <Setter Property="Stroke" Value="#EF4444" />
-                                            </DataTrigger>
-                                        </Border.Triggers>
-                                        <Label
-                                            Text="{Binding VariationCoursFormatee}"
-                                            FontSize="11"
-                                            FontAttributes="Bold"
-                                            TextColor="#10B981">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding EstVariationPositive}" Value="False">
-                                                    <Setter Property="TextColor" Value="#EF4444" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                    </Border>
-                                    <Button
-                                        Text="🔄"
-                                        Command="{Binding ChargerHistoriqueCoursCommand}"
-                                        BackgroundColor="#241317"
-                                        TextColor="#FFFFFF"
-                                        CornerRadius="6"
-                                        WidthRequest="30"
-                                        HeightRequest="28"
-                                        Padding="0"
-                                        FontSize="12" />
-                                </HorizontalStackLayout>
+                                <Button
+                                    Grid.Column="1"
+                                    Text="🔄"
+                                    Command="{Binding ChargerHistoriqueCoursCommand}"
+                                    BackgroundColor="#241317"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="6"
+                                    WidthRequest="36"
+                                    HeightRequest="34"
+                                    Padding="0"
+                                    FontSize="13" />
                             </Grid>
 
-                            <!-- Sélection de la période affichée sur la courbe (5, 8 ou 12 relevés) -->
+                            <!-- Sélection de la période d'historique (5, 10 ou 20 cotations - EF022) -->
                             <HorizontalStackLayout Spacing="6" HorizontalOptions="Start">
-                                <Label Text="Période :" FontSize="10" TextColor="#9CA3AF" VerticalOptions="Center" />
-                                <Button Text="Courte (5)" Command="{Binding ChangerPeriodeCommand}" CommandParameter="5" HeightRequest="24" Padding="8,0" CornerRadius="6" FontSize="9" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
+                                <Label Text="Relevés :" FontSize="10" TextColor="#9CA3AF" VerticalOptions="Center" />
+                                <Button Text="5 derniers" Command="{Binding ChangerPeriodeCommand}" CommandParameter="5" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
                                     <Button.Triggers>
                                         <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="5">
                                             <Setter Property="BackgroundColor" Value="#E63946" />
@@ -460,17 +365,17 @@
                                         </DataTrigger>
                                     </Button.Triggers>
                                 </Button>
-                                <Button Text="Moyenne (8)" Command="{Binding ChangerPeriodeCommand}" CommandParameter="8" HeightRequest="24" Padding="8,0" CornerRadius="6" FontSize="9" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
+                                <Button Text="10 derniers" Command="{Binding ChangerPeriodeCommand}" CommandParameter="10" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
                                     <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="8">
+                                        <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="10">
                                             <Setter Property="BackgroundColor" Value="#E63946" />
                                             <Setter Property="TextColor" Value="#FFFFFF" />
                                         </DataTrigger>
                                     </Button.Triggers>
                                 </Button>
-                                <Button Text="Longue (12)" Command="{Binding ChangerPeriodeCommand}" CommandParameter="12" HeightRequest="24" Padding="8,0" CornerRadius="6" FontSize="9" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
+                                <Button Text="20 derniers" Command="{Binding ChangerPeriodeCommand}" CommandParameter="20" HeightRequest="28" Padding="10,0" CornerRadius="6" FontSize="10" FontAttributes="Bold" BackgroundColor="#241317" TextColor="#D1D5DB">
                                     <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="12">
+                                        <DataTrigger TargetType="Button" Binding="{Binding PeriodeSelectionnee}" Value="20">
                                             <Setter Property="BackgroundColor" Value="#E63946" />
                                             <Setter Property="TextColor" Value="#FFFFFF" />
                                         </DataTrigger>
@@ -478,76 +383,67 @@
                                 </Button>
                             </HorizontalStackLayout>
 
-                            <!-- Barres des derniers cours reçus de l'API -->
-                            <Grid HeightRequest="105" Margin="0,4,0,2">
-                                <!-- Lignes de repère horizontales -->
-                                <VerticalStackLayout Spacing="26" VerticalOptions="Center" Opacity="0.25">
-                                    <BoxView HeightRequest="1" Color="#4B5563" />
-                                    <BoxView HeightRequest="1" Color="#4B5563" />
-                                    <BoxView HeightRequest="1" Color="#4B5563" />
-                                </VerticalStackLayout>
+                            <!-- Graphique en barres proportionnelles -->
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                <Grid HeightRequest="105" Margin="0,4,0,2">
+                                    <HorizontalStackLayout
+                                        BindableLayout.ItemsSource="{Binding HistoriqueCours}"
+                                        Spacing="8"
+                                        HorizontalOptions="Center"
+                                        VerticalOptions="End">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="modeles:PointCotationMarche">
+                                                <VerticalStackLayout Spacing="2" VerticalOptions="End" WidthRequest="34">
+                                                    <Border
+                                                        StrokeThickness="0"
+                                                        BackgroundColor="#10B981"
+                                                        StrokeShape="RoundRectangle 4"
+                                                        WidthRequest="8"
+                                                        HeightRequest="8"
+                                                        HorizontalOptions="Center">
+                                                        <Border.Triggers>
+                                                            <DataTrigger TargetType="Border" Binding="{Binding EstEnHausse}" Value="False">
+                                                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                                            </DataTrigger>
+                                                        </Border.Triggers>
+                                                    </Border>
+                                                    <Border
+                                                        StrokeThickness="0"
+                                                        BackgroundColor="#10B981"
+                                                        Opacity="0.7"
+                                                        StrokeShape="RoundRectangle 4,4,0,0"
+                                                        WidthRequest="14"
+                                                        HeightRequest="{Binding HauteurBarre}"
+                                                        HorizontalOptions="Center"
+                                                        VerticalOptions="End">
+                                                        <Border.Triggers>
+                                                            <DataTrigger TargetType="Border" Binding="{Binding EstEnHausse}" Value="False">
+                                                                <Setter Property="BackgroundColor" Value="#E63946" />
+                                                            </DataTrigger>
+                                                        </Border.Triggers>
+                                                    </Border>
+                                                    <Label
+                                                        Text="{Binding HeureCourte}"
+                                                        FontSize="7"
+                                                        TextColor="#9CA3AF"
+                                                        HorizontalTextAlignment="Center"
+                                                        LineBreakMode="NoWrap" />
+                                                </VerticalStackLayout>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </HorizontalStackLayout>
+                                </Grid>
+                            </ScrollView>
 
-                                <!-- BindableLayout.ItemsSource permet de répéter automatiquement une barre verticale pour chaque point de la liste HistoriqueCours -->
-                                <HorizontalStackLayout
-                                    BindableLayout.ItemsSource="{Binding HistoriqueCours}"
-                                    Spacing="10"
-                                    HorizontalOptions="Center"
-                                    VerticalOptions="End">
-                                    <BindableLayout.ItemTemplate>
-                                        <DataTemplate x:DataType="modeles:PointCotationMarche">
-                                            <VerticalStackLayout Spacing="2" VerticalOptions="End" WidthRequest="30">
-                                                <!-- Point en haut de la barre (vert par défaut, ou rouge via DataTrigger si le prix baisse) -->
-                                                <Border
-                                                    StrokeThickness="0"
-                                                    BackgroundColor="#10B981"
-                                                    StrokeShape="RoundRectangle 4"
-                                                    WidthRequest="8"
-                                                    HeightRequest="8"
-                                                    HorizontalOptions="Center">
-                                                    <Border.Triggers>
-                                                        <DataTrigger TargetType="Border" Binding="{Binding EstEnHausse}" Value="False">
-                                                            <Setter Property="BackgroundColor" Value="#E63946" />
-                                                        </DataTrigger>
-                                                    </Border.Triggers>
-                                                </Border>
-                                                <!-- Barre dont la hauteur (HeightRequest) s'adapte automatiquement au prix de la voiture -->
-                                                <Border
-                                                    StrokeThickness="0"
-                                                    BackgroundColor="#10B981"
-                                                    Opacity="0.65"
-                                                    StrokeShape="RoundRectangle 4,4,0,0"
-                                                    WidthRequest="14"
-                                                    HeightRequest="{Binding HauteurBarre}"
-                                                    HorizontalOptions="Center"
-                                                    VerticalOptions="End">
-                                                    <Border.Triggers>
-                                                        <DataTrigger TargetType="Border" Binding="{Binding EstEnHausse}" Value="False">
-                                                            <Setter Property="BackgroundColor" Value="#E63946" />
-                                                        </DataTrigger>
-                                                    </Border.Triggers>
-                                                </Border>
-                                                <Label
-                                                    Text="{Binding HeureCourte}"
-                                                    FontSize="7"
-                                                    TextColor="#9CA3AF"
-                                                    HorizontalTextAlignment="Center"
-                                                    LineBreakMode="NoWrap" />
-                                            </VerticalStackLayout>
-                                        </DataTemplate>
-                                    </BindableLayout.ItemTemplate>
-                                </HorizontalStackLayout>
-                            </Grid>
-
-                            <!-- Plus bas et Plus haut sur la période -->
                             <Grid ColumnDefinitions="*,*" Margin="0,2,0,0">
                                 <Label
                                     Grid.Column="0"
-                                    Text="{Binding CoursMinFormate, StringFormat='Plus bas récent : {0}'}"
+                                    Text="{Binding CoursMinFormate, StringFormat='Plus bas période : {0}'}"
                                     FontSize="10"
                                     TextColor="#9CA3AF" />
                                 <Label
                                     Grid.Column="1"
-                                    Text="{Binding CoursMaxFormate, StringFormat='Plus haut récent : {0}'}"
+                                    Text="{Binding CoursMaxFormate, StringFormat='Plus haut période : {0}'}"
                                     FontSize="10"
                                     TextColor="#9CA3AF"
                                     HorizontalTextAlignment="End" />
@@ -556,13 +452,13 @@
                     </Border>
 
                     <Label
-                        Text="Le serveur API est la source du cours officiel : le prix évolue en direct selon le marché et correspond à Prix / 1 000 en Jetons."
-                        FontSize="12"
+                        Text="Le serveur API et le hub SignalR /hubs/market sont l'unique source officielle du cours (RM001)."
+                        FontSize="11"
                         TextColor="#6B7280" />
                 </VerticalStackLayout>
             </Border>
 
-            <!-- 6. Description & Historique -->
+            <!-- Description officielle -->
             <Border
                 Stroke="#331A20"
                 StrokeThickness="1"
@@ -571,12 +467,11 @@
                 Padding="16">
                 <VerticalStackLayout Spacing="8">
                     <Label
-                        Text="DESCRIPTION &amp; HISTORIQUE"
+                        Text="DESCRIPTION"
                         FontSize="11"
                         FontAttributes="Bold"
                         TextColor="#E63946"
                         CharacterSpacing="1" />
-
                     <Label
                         Text="{Binding Description}"
                         FontSize="13"
@@ -585,7 +480,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Offres actuellement disponibles sur le marché pour cette voiture et leurs statuts -->
+            <!-- Offres disponibles sur le marché pour cette carte (EF024) -->
             <Border
                 Stroke="#331A20"
                 StrokeThickness="1"
@@ -616,19 +511,19 @@
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <VerticalStackLayout Grid.Column="0" Spacing="2">
                                             <Label Text="{Binding LibelleMontantActuel}" FontSize="13" FontAttributes="Bold" TextColor="#FBBF24" />
-                                            <Label Text="{Binding InfoMeilleurEncherisseurFormatee}" FontSize="11" TextColor="#10B981" />
-                                            <Label Text="{Binding TempsRestantEnchereFormate}" FontSize="11" TextColor="#60A5FA" />
+                                            <Label Text="{Binding InfoStatutOffreFormatee}" FontSize="11" TextColor="#D1D5DB" LineBreakMode="WordWrap" />
+                                            <Label Text="{Binding ExpirationReservationFormatee}" IsVisible="{Binding EstReservee}" FontSize="11" TextColor="#F59E0B" />
                                         </VerticalStackLayout>
                                         <Border Grid.Column="1" StrokeThickness="1" Stroke="#10B981" BackgroundColor="#11221C" StrokeShape="RoundRectangle 6" Padding="8,4" VerticalOptions="Center">
                                             <Border.Triggers>
-                                                <DataTrigger TargetType="Border" Binding="{Binding EstReservee}" Value="True">
+                                                <DataTrigger TargetType="Border" Binding="{Binding EstReserveeActivement}" Value="True">
                                                     <Setter Property="Stroke" Value="#F59E0B" />
                                                     <Setter Property="BackgroundColor" Value="#2A1E0D" />
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Label Text="{Binding StatutLibelle}" FontSize="10" FontAttributes="Bold" TextColor="#10B981">
                                                 <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding EstReservee}" Value="True">
+                                                    <DataTrigger TargetType="Label" Binding="{Binding EstReserveeActivement}" Value="True">
                                                         <Setter Property="TextColor" Value="#F59E0B" />
                                                     </DataTrigger>
                                                 </Label.Triggers>
@@ -642,7 +537,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Historique des transactions liées à cette carte (achats, ventes, réservations, cadeaux) -->
+            <!-- Historique des opérations liées à cette carte (EF054) -->
             <Border
                 Stroke="#331A20"
                 StrokeThickness="1"
@@ -651,7 +546,7 @@
                 Padding="16">
                 <VerticalStackLayout Spacing="8">
                     <Label
-                        Text="HISTORIQUE DES TRANSACTIONS DE CETTE VOITURE"
+                        Text="HISTORIQUE DES TRANSACTIONS DE CETTE CARTE"
                         FontSize="11"
                         FontAttributes="Bold"
                         TextColor="#E63946"
@@ -659,7 +554,7 @@
 
                     <Label
                         IsVisible="{Binding AucuneOperationCarte}"
-                        Text="Aucune opération enregistrée sur ce modèle dans votre historique."
+                        Text="Aucune transaction enregistrée sur ce modèle dans votre historique."
                         FontSize="12"
                         TextColor="#9CA3AF" />
 
@@ -675,7 +570,7 @@
                                             <Label Text="{Binding Titre}" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF" LineBreakMode="TailTruncation" />
                                             <Label Text="{Binding DateFormatee}" FontSize="10" TextColor="#9CA3AF" />
                                         </VerticalStackLayout>
-                                        <Label Grid.Column="1" Text="{Binding TypeOperation}" FontSize="10" FontAttributes="Bold" TextColor="#FBBF24" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding MontantFormate}" FontSize="11" FontAttributes="Bold" TextColor="#FBBF24" VerticalOptions="Center" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -684,10 +579,10 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- 7. Boutons d'action -->
+            <!-- Boutons d'action -->
             <VerticalStackLayout Spacing="10" Margin="0,8,0,0">
                 <Button
-                    Text="🎁 OFFRIR CETTE VOITURE EN CADEAU"
+                    Text="🎁 OFFRIR UN EXEMPLAIRE EN CADEAU"
                     Command="{Binding OffrirCarteCommand}"
                     IsVisible="{Binding EstPossedeeDansGarage}"
                     BackgroundColor="#831843"

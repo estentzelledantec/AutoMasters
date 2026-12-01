@@ -11,13 +11,13 @@ using Microsoft.Maui.Controls;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel pour la page d'historique des activités (achats, ventes, boosters, cadeaux)
+/// ViewModel du journal d'activité et des notifications serveur (EF004, EF062 à EF064, RM011, REC01)
 /// </summary>
 public partial class ActiviteVueModele : ObservableObject
 {
     #region Attributs
 
-    private readonly ServiceAPI serviceApi;
+    private readonly IServiceAPI serviceApi;
     private bool rechargementEnAttente;
 
     [ObservableProperty]
@@ -31,35 +31,41 @@ public partial class ActiviteVueModele : ObservableObject
     private bool estOccupe;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AUnMessage))]
     private string message = string.Empty;
 
     [ObservableProperty]
     private int nombreTotalOperations;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LibelleNotificationsNonLues))]
+    private int nombreNotificationsNonLues;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VolumeTotalFormate))]
-    [NotifyPropertyChangedFor(nameof(VolumeTotalJetonsFormate))]
     private decimal volumeTotalEuros;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VolumeTotalFormate))]
+    private string deviseVolume = "EUR";
 
     #endregion
 
     #region Constructeurs
 
-    /// <summary>
-    /// Constructeur par défaut utilisant l'instance unique ServiceAPI.Instance.
-    /// </summary>
     public ActiviteVueModele() : this(ServiceAPI.Instance)
     {
     }
 
-    /// <summary>
-    /// Constructeur permettant de passer le service API en paramètre.
-    /// </summary>
-    public ActiviteVueModele(ServiceAPI? serviceApi)
+    public ActiviteVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = true)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
         this.serviceApi.DonneesMarcheModifiees += () => _ = ChargerActivitesAsync();
-        _ = ChargerActivitesAsync();
+
+        if (chargerAuDemarrage)
+        {
+            _ = ChargerActivitesAsync();
+        }
     }
 
     #endregion
@@ -68,18 +74,24 @@ public partial class ActiviteVueModele : ObservableObject
 
     public bool EstDisponible => !EstOccupe;
 
-    public string VolumeTotalFormate => $"{VolumeTotalEuros:N0} €";
+    public bool AUnMessage => !string.IsNullOrWhiteSpace(Message);
 
-    public string VolumeTotalJetonsFormate => Carte.FormaterMontantJetons(Math.Round(VolumeTotalEuros / Carte.TauxConversionJeton, 2));
+    public string VolumeTotalFormate => Carte.FormaterMontant(VolumeTotalEuros, DeviseVolume);
 
-    public string UtilisateurActuel => serviceApi.UtilisateurConnecte.ToUpperInvariant();
+    public string UtilisateurActuel => string.IsNullOrWhiteSpace(serviceApi.UtilisateurConnecte)
+        ? "SESSION"
+        : serviceApi.UtilisateurConnecte.ToUpperInvariant();
+
+    public string LibelleNotificationsNonLues => NombreNotificationsNonLues > 0
+        ? $"{NombreNotificationsNonLues} non lue(s)"
+        : "Tout est lu";
 
     #endregion
 
     #region Methodes
 
     /// <summary>
-    /// Charge et filtre le journal d'activité depuis ServiceAPI.
+    /// Charge l'historique chronologique officiel depuis GET /transactions et GET /notifications (EF062, EF063)
     /// </summary>
     [RelayCommand]
     public async Task ChargerActivitesAsync()
@@ -98,18 +110,22 @@ public partial class ActiviteVueModele : ObservableObject
         {
             var toutes = await serviceApi.RecupererActivitesAsync();
             NombreTotalOperations = toutes.Count;
-            VolumeTotalEuros = toutes.Sum(a => a.Montant);
+            NombreNotificationsNonLues = toutes.Count(a => a.PeutMarquerCommeLue);
+            VolumeTotalEuros = toutes.Where(a => !a.EstNotification).Sum(a => Math.Abs(a.Montant));
+            DeviseVolume = toutes.FirstOrDefault()?.Devise ?? "EUR";
 
             var filtrees = string.Equals(FiltreSelectionne, "TOUT", StringComparison.OrdinalIgnoreCase)
                 ? toutes
-                : toutes.Where(a => string.Equals(a.TypeOperation, FiltreSelectionne, StringComparison.OrdinalIgnoreCase)).ToList();
+                : (string.Equals(FiltreSelectionne, "NOTIFICATION", StringComparison.OrdinalIgnoreCase)
+                    ? toutes.Where(a => a.EstNotification).ToList()
+                    : toutes.Where(a => string.Equals(a.TypeOperation, FiltreSelectionne, StringComparison.OrdinalIgnoreCase)).ToList());
 
             Activites = new ObservableCollection<TransactionActivite>(filtrees);
             OnPropertyChanged(nameof(UtilisateurActuel));
         }
         catch (Exception ex)
         {
-            Message = $"Erreur lors du chargement de l'activité : {ex.Message}";
+            Message = $"Impossible de charger le journal d'activité : {ex.Message}";
         }
         finally
         {
@@ -123,7 +139,7 @@ public partial class ActiviteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Filtre l'historique par type d'opération ("TOUT", "BOOSTER", "ACHAT", "MISE EN VENTE", "RÉSERVATION").
+    /// Filtre par catégorie ("TOUT", "ACHAT", "VENTE", "RÉSERVATION", "ORDRE AUTO", "CADEAU", "NOTIFICATION" - EF063)
     /// </summary>
     [RelayCommand]
     public async Task FiltrerParTypeAsync(string? typeOperation)
@@ -133,12 +149,33 @@ public partial class ActiviteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Déconnecte l'utilisateur et renvoie vers la page de connexion.
+    /// Marque une notification comme lue via PATCH /notifications/{id}/read (EF064)
+    /// </summary>
+    [RelayCommand]
+    public async Task MarquerCommeLueAsync(TransactionActivite? entree)
+    {
+        if (entree == null || !entree.PeutMarquerCommeLue)
+            return;
+
+        try
+        {
+            await serviceApi.MarquerNotificationLueAsync(entree.Identifiant);
+            await ChargerActivitesAsync();
+        }
+        catch (Exception ex)
+        {
+            Message = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Ferme le flux SignalR, supprime les jetons et le cache privé, puis redirige vers la connexion (EF004, REC01)
     /// </summary>
     [RelayCommand]
     public async Task SeDeconnecterAsync()
     {
         await serviceApi.SeDeconnecterAsync();
+        Activites.Clear();
         if (Shell.Current != null)
         {
             await Shell.Current.GoToAsync("//ConnexionPage");

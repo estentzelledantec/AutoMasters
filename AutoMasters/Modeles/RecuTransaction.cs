@@ -1,0 +1,147 @@
+using System;
+using System.Globalization;
+using Newtonsoft.Json;
+
+namespace AutoMasters.Modeles;
+
+/// <summary>
+/// Reçu officiel renvoyé par le serveur après validation finale d'un achat (POST /orders/buy) ou d'un don (POST /gifts)
+/// </summary>
+public class RecuTransaction
+{
+    #region Attributs
+
+    private string identifiantTransaction = "";
+    private string identifiantOffre = "";
+    private string statut = "";
+    private decimal montant;
+    private string devise = "EUR";
+    private string cleIdempotence = "";
+    private DateTimeOffset horodatage = DateTimeOffset.UtcNow;
+
+    #endregion
+
+    #region Constructeurs
+
+    public RecuTransaction()
+    {
+    }
+
+    public RecuTransaction(
+        string identifiantTransaction,
+        string statut,
+        decimal montant,
+        string devise = "EUR",
+        string identifiantOffre = "",
+        string cleIdempotence = "",
+        DateTimeOffset? horodatage = null)
+    {
+        this.identifiantTransaction = identifiantTransaction ?? "";
+        this.statut = statut ?? "";
+        this.montant = montant;
+        this.devise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise;
+        this.identifiantOffre = identifiantOffre ?? "";
+        this.cleIdempotence = cleIdempotence ?? "";
+        this.horodatage = horodatage ?? DateTimeOffset.UtcNow;
+    }
+
+    #endregion
+
+    #region Getter/Setter
+
+    [JsonProperty("transactionId")]
+    public string IdentifiantTransaction
+    {
+        get => identifiantTransaction;
+        set => identifiantTransaction = value ?? "";
+    }
+
+    [JsonProperty("id")]
+    private string? IdentifiantAlternatif
+    {
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(identifiantTransaction))
+                identifiantTransaction = value;
+        }
+    }
+
+    [JsonProperty("offerId")]
+    public string IdentifiantOffre
+    {
+        get => identifiantOffre;
+        set => identifiantOffre = value ?? "";
+    }
+
+    [JsonProperty("status")]
+    public string Statut
+    {
+        get => statut;
+        set => statut = value ?? "";
+    }
+
+    [JsonProperty("amount")]
+    public decimal Montant
+    {
+        get => montant;
+        set => montant = value;
+    }
+
+    [JsonProperty("price")]
+    private decimal? PrixAlternatif
+    {
+        set
+        {
+            if (value.HasValue && montant == 0m)
+                montant = value.Value;
+        }
+    }
+
+    [JsonProperty("currency")]
+    public string Devise
+    {
+        get => devise;
+        set => devise = string.IsNullOrWhiteSpace(value) ? "EUR" : value;
+    }
+
+    public string CleIdempotence
+    {
+        get => cleIdempotence;
+        set => cleIdempotence = value ?? "";
+    }
+
+    [JsonProperty("createdAt")]
+    public DateTimeOffset Horodatage
+    {
+        get => horodatage;
+        set => horodatage = value;
+    }
+
+    #endregion
+
+    #region Methodes
+
+    /// <summary>
+    /// Conformément à RM005, une transaction n'est réussie que si le serveur renvoie un identifiant et un statut final positif
+    /// </summary>
+    public bool EstValideParServeur
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(identifiantTransaction))
+                return false;
+
+            string s = statut.Trim().ToLowerInvariant();
+            if (s == "failed" || s == "rejected" || s == "cancelled" || s == "error")
+                return false;
+
+            return true;
+        }
+    }
+
+    public string MontantFormate => Carte.FormaterMontant(montant, devise);
+
+    public string DateLocaleFormatee => horodatage.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss", CultureInfo.GetCultureInfo("fr-FR"));
+
+    #endregion
+}

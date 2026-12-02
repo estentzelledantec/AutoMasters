@@ -31,10 +31,18 @@ public class OrdreConditionnel
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json pour désérialiser les ordres conditionnels de l'API.
+    /// Liée à : Carte, ServiceAPI, OrdresVueModele
+    /// </summary>
     public OrdreConditionnel()
     {
     }
 
+    /// <summary>
+    /// Initialise un ordre conditionnel (achat ou vente automatique) avec son seuil de prix et sa date d'expiration.
+    /// Liée à : Carte, ServiceAPI, OrdresVueModele
+    /// </summary>
     public OrdreConditionnel(
         string identifiant,
         string utilisateur,

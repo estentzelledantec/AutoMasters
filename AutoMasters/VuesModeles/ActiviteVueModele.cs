@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,25 +12,40 @@ using Microsoft.Maui.Controls;
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel du journal d'activité et des notifications serveur (EF004, EF062 à EF064, RM011, REC01)
+/// ViewModel du journal d'activité et des notifications serveur : filtrage par catégorie (dont Boosters),
+/// désabonnement propre à la sortie de page et conservation des entrées sur HTTP 429 (EF004, EF062 à EF064, RM011, REC01).
 /// </summary>
 public partial class ActiviteVueModele : ObservableObject
 {
     #region Attributs
 
+    // Service d'accès à l'API REST et aux notifications en temps réel
     private readonly IServiceAPI serviceApi;
+    private bool ecouteActive;
     private bool rechargementEnAttente;
+    private string dernierCompteAffiche = "";
+    private List<TransactionActivite> toutesLesActivites = new();
 
+    // [ObservableProperty] génère la propriété publique et notifie la vue XAML à chaque changement
+    // [NotifyPropertyChangedFor] indique de recalculer aussi la propriété dépendante dans l'interface
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AucuneActiviteAffichee))]
     private ObservableCollection<TransactionActivite> activites = new();
 
+    // Filtre actif choisi par l'utilisateur ("TOUT", "ACHAT", "VENTE", "BOOSTER", "NOTIFICATION", etc.)
     [ObservableProperty]
     private string filtreSelectionne = "TOUT";
 
+    // Indique qu'une requête réseau est en cours pour verrouiller les actions concurrentes
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstDisponible))]
     private bool estOccupe;
 
+    // État du geste Pull-to-Refresh (tirer pour actualiser) sur la liste
+    [ObservableProperty]
+    private bool estEnActualisation;
+
+    // Message d'information ou d'avertissement affiché en haut de la page
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AUnMessage))]
     private string message = string.Empty;
@@ -53,14 +69,21 @@ public partial class ActiviteVueModele : ObservableObject
 
     #region Constructeurs
 
-    public ActiviteVueModele() : this(ServiceAPI.Instance)
+    /// <summary>
+    /// Constructeur par défaut utilisant l'instance unique de ServiceAPI sans déclencher d'appel réseau immédiat.
+    /// Lié à : ServiceAPI, ActivitePage.
+    /// </summary>
+    public ActiviteVueModele() : this(ServiceAPI.Instance, chargerAuDemarrage: false)
     {
     }
 
-    public ActiviteVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = true)
+    /// <summary>
+    /// Initialise le ViewModel d'activité avec le service API injecté (pratique pour les tests unitaires).
+    /// Lié à : IServiceAPI, ServiceAPI, ActivitePage.
+    /// </summary>
+    public ActiviteVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = false)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
-        this.serviceApi.DonneesMarcheModifiees += () => _ = ChargerActivitesAsync();
 
         if (chargerAuDemarrage)
         {
@@ -73,6 +96,8 @@ public partial class ActiviteVueModele : ObservableObject
     #region Getter/Setter
 
     public bool EstDisponible => !EstOccupe;
+
+    public bool AucuneActiviteAffichee => Activites.Count == 0;
 
     public bool AUnMessage => !string.IsNullOrWhiteSpace(Message);
 
@@ -90,47 +115,145 @@ public partial class ActiviteVueModele : ObservableObject
 
     #region Methodes
 
+    // Cycle de vie OnAppearing / OnDisappearing --------------------------------------
+
     /// <summary>
-    /// Charge l'historique chronologique officiel depuis GET /transactions et GET /notifications (EF062, EF063)
+    /// Active l'écoute des événements serveur lors de l'apparition de la page, purge l'affichage en cas de changement de compte puis charge l'historique.
+    /// Liée à : ActivitePage, IServiceAPI, ServiceAPI, TransactionActivite.
     /// </summary>
+    public async Task ActiverPageAsync()
+    {
+        string compteCourant = serviceApi.UtilisateurConnecte ?? "";
+        // StringComparison.OrdinalIgnoreCase compare deux chaînes sans tenir compte des majuscules/minuscules ni de la langue système
+        if (!string.Equals(dernierCompteAffiche, compteCourant, StringComparison.OrdinalIgnoreCase))
+        {
+            ReinitialiserAffichagePrive();
+            dernierCompteAffiche = compteCourant;
+        }
+
+        if (!ecouteActive)
+        {
+            // Abonnement à l'événement du service pour rafraîchir le journal dès qu'une opération survient
+            serviceApi.DonneesMarcheModifiees += SurDonneesServeurModifiees;
+            ecouteActive = true;
+        }
+
+        await ChargerActivitesAsync();
+    }
+
+    /// <summary>
+    /// Désabonne le ViewModel des événements du service lorsque l'utilisateur quitte la page afin d'éviter les appels inutiles en arrière-plan.
+    /// Liée à : ActivitePage, IServiceAPI, ServiceAPI.
+    /// </summary>
+    public void DesactiverPage()
+    {
+        if (ecouteActive)
+        {
+            // Désabonnement explicite pour éviter les fuites mémoire et les rechargements hors écran
+            serviceApi.DonneesMarcheModifiees -= SurDonneesServeurModifiees;
+            ecouteActive = false;
+        }
+    }
+
+    /// <summary>
+    /// Remet à zéro la liste d'activités et tous les compteurs affichés (notamment après déconnexion ou changement d'utilisateur).
+    /// Liée à : ActivitePage, TransactionActivite.
+    /// </summary>
+    public void ReinitialiserAffichagePrive()
+    {
+        toutesLesActivites.Clear();
+        Activites = new ObservableCollection<TransactionActivite>();
+        NombreTotalOperations = 0;
+        NombreNotificationsNonLues = 0;
+        VolumeTotalEuros = 0m;
+        Message = string.Empty;
+    }
+
+    /// <summary>
+    /// Réagit aux notifications serveur en vidant l'écran si la session a expiré ou en relançant le chargement si aucune limite de débit n'est active.
+    /// Liée à : IServiceAPI, ServiceAPI, ActivitePage.
+    /// </summary>
+    private void SurDonneesServeurModifiees()
+    {
+        if (!serviceApi.EstAuthentifie)
+        {
+            ReinitialiserAffichagePrive();
+            return;
+        }
+
+        if (!serviceApi.EstEnPauseLimitation)
+        {
+            _ = ChargerActivitesAsync();
+        }
+    }
+
+    /// <summary>
+    /// Charge l'historique chronologique officiel depuis GET /transactions et GET /notifications, calcule les statistiques puis applique le filtre actif (EF062, EF063).
+    /// Liée à : ActivitePage, IServiceAPI, ServiceAPI, TransactionActivite, LimitationDebitApiException.
+    /// </summary>
+    // [RelayCommand] génère automatiquement la commande ChargerActivitesCommand utilisable en binding XAML
     [RelayCommand]
     public async Task ChargerActivitesAsync()
     {
+        if (!serviceApi.EstAuthentifie)
+        {
+            ReinitialiserAffichagePrive();
+            EstEnActualisation = false;
+            return;
+        }
+
         if (EstOccupe)
         {
             rechargementEnAttente = true;
+            EstEnActualisation = false;
             return;
         }
 
         EstOccupe = true;
         rechargementEnAttente = false;
-        Message = string.Empty;
 
         try
         {
+            dernierCompteAffiche = serviceApi.UtilisateurConnecte ?? "";
             var toutes = await serviceApi.RecupererActivitesAsync();
+            toutesLesActivites = toutes;
+
             NombreTotalOperations = toutes.Count;
+            // Requête LINQ : compte uniquement les notifications qui n'ont pas encore été marquées comme lues
             NombreNotificationsNonLues = toutes.Count(a => a.PeutMarquerCommeLue);
-            VolumeTotalEuros = toutes.Where(a => !a.EstNotification).Sum(a => Math.Abs(a.Montant));
+            // Requête LINQ : additionne la valeur absolue des transactions validées en excluant les notifications et les statuts annulés/échoués
+            VolumeTotalEuros = toutes
+                .Where(a => !a.EstNotification &&
+                            !string.Equals(a.Statut, "cancelled", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(a.Statut, "canceled", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(a.Statut, "expired", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(a.Statut, "rejected", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(a.Statut, "failed", StringComparison.OrdinalIgnoreCase))
+                .Sum(a => Math.Abs(a.Montant));
             DeviseVolume = toutes.FirstOrDefault()?.Devise ?? "EUR";
 
-            var filtrees = string.Equals(FiltreSelectionne, "TOUT", StringComparison.OrdinalIgnoreCase)
-                ? toutes
-                : (string.Equals(FiltreSelectionne, "NOTIFICATION", StringComparison.OrdinalIgnoreCase)
-                    ? toutes.Where(a => a.EstNotification).ToList()
-                    : toutes.Where(a => string.Equals(a.TypeOperation, FiltreSelectionne, StringComparison.OrdinalIgnoreCase)).ToList());
-
-            Activites = new ObservableCollection<TransactionActivite>(filtrees);
+            AppliquerFiltreEnMemoire();
             OnPropertyChanged(nameof(UtilisateurActuel));
+
+            if (!serviceApi.EstEnPauseLimitation)
+                Message = string.Empty;
+        }
+        catch (LimitationDebitApiException ex429)
+        {
+            // Conserve les entrées déjà affichées avec indication de pause temporaire
+            Message = $"⏸️ {ex429.Message}";
         }
         catch (Exception ex)
         {
-            Message = $"Impossible de charger le journal d'activité : {ex.Message}";
+            Message = toutesLesActivites.Count > 0
+                ? $"⚠️ Actualisation temporairement suspendue (données précédentes conservées) : {ex.Message}"
+                : $"Impossible de charger le journal d'activité : {ex.Message}";
         }
         finally
         {
             EstOccupe = false;
-            if (rechargementEnAttente)
+            EstEnActualisation = false;
+            if (rechargementEnAttente && !serviceApi.EstEnPauseLimitation)
             {
                 rechargementEnAttente = false;
                 _ = ChargerActivitesAsync();
@@ -139,18 +262,45 @@ public partial class ActiviteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Filtre par catégorie ("TOUT", "ACHAT", "VENTE", "RÉSERVATION", "ORDRE AUTO", "CADEAU", "NOTIFICATION" - EF063)
+    /// Filtre localement en mémoire la liste des activités selon la catégorie sélectionnée sans refaire d'appel API.
+    /// Liée à : ActivitePage, TransactionActivite.
     /// </summary>
+    private void AppliquerFiltreEnMemoire()
+    {
+        // Requête LINQ + StringComparison.OrdinalIgnoreCase : sélectionne tout, uniquement les notifications ou un type précis d'opération
+        var filtrees = string.Equals(FiltreSelectionne, "TOUT", StringComparison.OrdinalIgnoreCase)
+            ? toutesLesActivites
+            : (string.Equals(FiltreSelectionne, "NOTIFICATION", StringComparison.OrdinalIgnoreCase)
+                ? toutesLesActivites.Where(a => a.EstNotification).ToList()
+                : toutesLesActivites.Where(a => string.Equals(a.TypeOperation, FiltreSelectionne, StringComparison.OrdinalIgnoreCase)).ToList());
+
+        Activites = new ObservableCollection<TransactionActivite>(filtrees);
+    }
+
+    /// <summary>
+    /// Change la catégorie de filtre active ("TOUT", "ACHAT", "VENTE", "RÉSERVATION", "ORDRE AUTO", "CADEAU", "BOOSTER", "NOTIFICATION" - EF063) et met à jour l'affichage local.
+    /// Liée à : ActivitePage, IServiceAPI, TransactionActivite.
+    /// </summary>
+    // [RelayCommand] lie les boutons de filtres XAML à cette méthode asynchrone
     [RelayCommand]
     public async Task FiltrerParTypeAsync(string? typeOperation)
     {
         FiltreSelectionne = string.IsNullOrWhiteSpace(typeOperation) ? "TOUT" : typeOperation.Trim();
-        await ChargerActivitesAsync();
+        if (toutesLesActivites.Count > 0)
+        {
+            AppliquerFiltreEnMemoire();
+        }
+        else if (!serviceApi.EstEnPauseLimitation)
+        {
+            await ChargerActivitesAsync();
+        }
     }
 
     /// <summary>
-    /// Marque une notification comme lue via PATCH /notifications/{id}/read (EF064)
+    /// Marque une notification comme lue sur le serveur via PATCH /notifications/{id}/read puis recharge le journal (EF064).
+    /// Liée à : ActivitePage, IServiceAPI, ServiceAPI, TransactionActivite, LimitationDebitApiException.
     /// </summary>
+    // [RelayCommand] permet de déclencher l'action depuis un bouton de la liste des notifications
     [RelayCommand]
     public async Task MarquerCommeLueAsync(TransactionActivite? entree)
     {
@@ -162,6 +312,10 @@ public partial class ActiviteVueModele : ObservableObject
             await serviceApi.MarquerNotificationLueAsync(entree.Identifiant);
             await ChargerActivitesAsync();
         }
+        catch (LimitationDebitApiException ex429)
+        {
+            Message = $"⏸️ {ex429.Message}";
+        }
         catch (Exception ex)
         {
             Message = ex.Message;
@@ -169,15 +323,19 @@ public partial class ActiviteVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Ferme le flux SignalR, supprime les jetons et le cache privé, puis redirige vers la connexion (EF004, REC01)
+    /// Ferme la session utilisateur, vide les données privées en mémoire puis redirige vers l'écran de connexion (EF004, REC01).
+    /// Liée à : ActivitePage, ConnexionPage, IServiceAPI, ServiceAPI.
     /// </summary>
+    // [RelayCommand] associe le bouton de déconnexion de la vue à cette méthode
     [RelayCommand]
     public async Task SeDeconnecterAsync()
     {
+        DesactiverPage();
         await serviceApi.SeDeconnecterAsync();
-        Activites.Clear();
+        ReinitialiserAffichagePrive();
         if (Shell.Current != null)
         {
+            // Shell.Current.GoToAsync("//...") réinitialise la pile de navigation pour empêcher le retour arrière après déconnexion
             await Shell.Current.GoToAsync("//ConnexionPage");
         }
     }

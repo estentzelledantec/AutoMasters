@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- Navigation et titres principaux (UX001, ENF009) -->
+  <data name="NomApplication" xml:space="preserve">
+    <value>AutoMasters</value>
+  </data>
+  <data name="OngletConnexion" xml:space="preserve">
+    <value>Connexion</value>
+  </data>
+  <data name="OngletCatalogue" xml:space="preserve">
+    <value>Catalogue</value>
+  </data>
+  <data name="OngletMarche" xml:space="preserve">
+    <value>Marché</value>
+  </data>
+  <data name="OngletOrdres" xml:space="preserve">
+    <value>Ordres</value>
+  </data>
+  <data name="OngletGarage" xml:space="preserve">
+    <value>Garage</value>
+  </data>
+  <data name="OngletActivite" xml:space="preserve">
+    <value>Activité</value>
+  </data>
+
+  <!-- Connexion et inscription (EF001, EF004) -->
+  <data name="TitreAccesGarage" xml:space="preserve">
+    <value>Accès au Garage</value>
+  </data>
+  <data name="TitreNouveauPilote" xml:space="preserve">
+    <value>Nouveau Pilote</value>
+  </data>
+  <data name="SousTitreConnexion" xml:space="preserve">
+    <value>Connectez-vous pour gérer votre collection, vos offres et vos boosters.</value>
+  </data>
+  <data name="SousTitreInscription" xml:space="preserve">
+    <value>Créez votre compte joueur pour entrer sur la place de marché.</value>
+  </data>
+  <data name="LibelleIdentifiant" xml:space="preserve">
+    <value>IDENTIFIANT</value>
+  </data>
+  <data name="LibelleNomAffichage" xml:space="preserve">
+    <value>NOM D'AFFICHAGE</value>
+  </data>
+  <data name="LibelleMotDePasse" xml:space="preserve">
+    <value>MOT DE PASSE</value>
+  </data>
+  <data name="DotationInitialeServeur" xml:space="preserve">
+    <value>⚡ Dotation initiale serveur : 25 000 € · 1 carte offerte · 3 boosters gratuits</value>
+  </data>
+  <data name="BoutonDeconnexion" xml:space="preserve">
+    <value>Déconnexion</value>
+  </data>
+
+  <!-- États communs et messages clés (UX002, EF031, HTTP 429) -->
+  <data name="TitreOffrePublieeEnAttente" xml:space="preserve">
+    <value>Offre publiée — en attente d'un acheteur</value>
+  </data>
+  <data name="MessageActualisationSuspendue" xml:space="preserve">
+    <value>Actualisation temporairement suspendue (données précédentes conservées).</value>
+  </data>
+  <data name="EtatVideActiviteTitre" xml:space="preserve">
+    <value>Aucune opération enregistrée</value>
+  </data>
+  <data name="EtatVideActiviteDescription" xml:space="preserve">
+    <value>Vos achats, ventes, réservations, ordres automatiques, cadeaux et notifications serveur apparaîtront ici.</value>
+  </data>
+  <data name="BoutonPublierOffre" xml:space="preserve">
+    <value>+ PUBLIER UNE OFFRE DE VENTE</value>
+  </data>
+</root>

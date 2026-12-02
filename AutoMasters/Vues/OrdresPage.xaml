@@ -46,6 +46,7 @@
                     FontAttributes="Bold"
                     BackgroundColor="#221215"
                     TextColor="#A0A0A0"
+                    SemanticProperties.Description="Afficher mes offres de vente en cours"
                     Command="{Binding ChangerOngletCommand}"
                     CommandParameter="0">
                     <Button.Triggers>
@@ -65,6 +66,7 @@
                     FontAttributes="Bold"
                     BackgroundColor="#221215"
                     TextColor="#A0A0A0"
+                    SemanticProperties.Description="Afficher mes réservations temporaires"
                     Command="{Binding ChangerOngletCommand}"
                     CommandParameter="1">
                     <Button.Triggers>
@@ -84,6 +86,7 @@
                     FontAttributes="Bold"
                     BackgroundColor="#221215"
                     TextColor="#A0A0A0"
+                    SemanticProperties.Description="Afficher mes ordres conditionnels automatiques"
                     Command="{Binding ChangerOngletCommand}"
                     CommandParameter="2">
                     <Button.Triggers>
@@ -112,8 +115,8 @@
         <!-- Zone centrale -->
         <RefreshView
             Grid.Row="3"
-            IsRefreshing="{Binding EstOccupe}"
-            Command="{Binding ChargerDonneesCommand}"
+            IsRefreshing="{Binding EstEnActualisation}"
+            Command="{Binding ActualiserDonneesCommand}"
             RefreshColor="#E63946">
 
             <Grid>
@@ -149,7 +152,7 @@
                                 </Border.GestureRecognizers>
                                 <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="12">
                                     <Border Grid.Column="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="58" BackgroundColor="#201518">
-                                        <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
+                                        <Image Source="{Binding Carte.ImageUrlVignette}" Aspect="AspectFill" />
                                     </Border>
 
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -208,7 +211,7 @@
                                 <VerticalStackLayout Spacing="10">
                                     <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="12">
                                         <Border Grid.Column="0" StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="58" BackgroundColor="#201518">
-                                            <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
+                                            <Image Source="{Binding Carte.ImageUrlVignette}" Aspect="AspectFill" />
                                         </Border>
 
                                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -382,6 +385,7 @@
                     Text="◀ Précédent"
                     Command="{Binding PagePrecedenteCommand}"
                     IsEnabled="{Binding PeutAllerPagePrecedente}"
+                    SemanticProperties.Description="Page précédente de mes ordres"
                     BackgroundColor="#241317"
                     TextColor="#FFFFFF"
                     BorderColor="#3D1E25"
@@ -399,6 +403,7 @@
                             Text="{Binding SaisiePage}"
                             Keyboard="Numeric"
                             ReturnCommand="{Binding AllerAPageCommand}"
+                            SemanticProperties.Description="Numéro de page des ordres"
                             FontSize="12"
                             FontAttributes="Bold"
                             TextColor="#FFFFFF"
@@ -415,6 +420,7 @@
                     Text="Suivant ▶"
                     Command="{Binding PageSuivanteCommand}"
                     IsEnabled="{Binding PeutAllerPageSuivante}"
+                    SemanticProperties.Description="Page suivante de mes ordres"
                     BackgroundColor="#E63946"
                     TextColor="#FFFFFF"
                     CornerRadius="8"

@@ -1,14 +1,17 @@
 using System;
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente une carte automobile du catalogue officiel renvoyé par l'API (GET /cards)
+/// Classe qui représente une carte automobile du catalogue officiel renvoyé par l'API (GET /cards).
+/// Liée à : ServiceAPI, CatalogueVueModele, FicheCarteVueModele, CartePossedee, Offre, OrdreConditionnel
 /// </summary>
-public class Carte
+// ObservableObject (de CommunityToolkit.Mvvm) fournit OnPropertyChanged pour mettre à jour l'interface XAML automatiquement
+public class Carte : ObservableObject
 {
     #region Attributs
 
@@ -34,10 +37,18 @@ public class Carte
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide requis par Newtonsoft.Json lors de la lecture des cartes depuis l'API.
+    /// Liée à : ServiceAPI
+    /// </summary>
     public Carte()
     {
     }
 
+    /// <summary>
+    /// Initialise une carte automobile avec ses caractéristiques principales et traduit sa rareté serveur.
+    /// Liée à : ServiceAPI, CatalogueVueModele
+    /// </summary>
     public Carte(
         string identifiant,
         string marque,
@@ -140,6 +151,7 @@ public class Carte
     /// <summary>
     /// Lecture directe de l'objet "quote" renvoyé par GET /cards et GET /cards/{id} sans aucune modification du montant
     /// </summary>
+    // JObject permet de lire les sous-champs de l'objet JSON imbriqué "quote" (price, change, currency, version, timestamp)
     [JsonProperty("quote")]
     private JObject? CotationApi
     {
@@ -172,7 +184,7 @@ public class Carte
                 versionCours = numVersion;
             }
 
-            // RM011 : la date du cours est interprétée en UTC puis convertie dans le fuseau local de l'appareil
+            // RM011 : DateTimeOffset.TryParse lit la date UTC du serveur puis ToLocalTime() la convertit dans le fuseau local
             var texteHorodatage = value["timestamp"]?.ToString();
             if (!string.IsNullOrWhiteSpace(texteHorodatage) &&
                 DateTimeOffset.TryParse(texteHorodatage, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset dateConvertie))
@@ -256,11 +268,13 @@ public class Carte
     #region Methodes
 
     /// <summary>
-    /// Lit un nombre JSON directement en decimal sans passer par la culture locale ni par double (RM012)
+    /// Lit un nombre JSON directement en decimal sans passer par la culture locale ni par double (RM012).
+    /// Liée à : ServiceTempsReel, ServiceAPI
     /// </summary>
     public static bool EssayerLireDecimalJson(JToken? jeton, out decimal valeur)
     {
         valeur = 0m;
+        // JToken représente n'importe quel nœud JSON (nombre, texte, objet, null) renvoyé par Newtonsoft.Json
         if (jeton == null || jeton.Type == JTokenType.Null)
             return false;
 
@@ -282,6 +296,7 @@ public class Carte
                 return true;
             }
 
+            // CultureInfo.InvariantCulture utilise toujours le point comme séparateur décimal, quelle que soit la langue de l'appareil
             string texteInvariant = jval.ToString(CultureInfo.InvariantCulture).Replace(" ", "").Replace(',', '.');
             return decimal.TryParse(texteInvariant, NumberStyles.Float | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out valeur);
         }
@@ -291,7 +306,8 @@ public class Carte
     }
 
     /// <summary>
-    /// Traduit le libellé de rareté reçu du serveur ("common", "rare", "epic", "legendary") en français sans déduction locale
+    /// Traduit le libellé de rareté reçu du serveur ("common", "rare", "epic", "legendary") en français sans déduction locale.
+    /// Liée à : CarteAttribueeBooster, CatalogueVueModele, ServiceAPI
     /// </summary>
     public static string TraduireRareteServeur(string? rareteServeur)
     {
@@ -308,10 +324,12 @@ public class Carte
     }
 
     /// <summary>
-    /// Formate un montant decimal dans la devise indiquée par l'API (EUR -> €, CRD -> CRD) sans altérer sa valeur
+    /// Formate un montant decimal dans la devise indiquée par l'API (EUR vers €, CRD vers CRD) sans altérer sa valeur.
+    /// Liée à : PointCotationMarche, CartePossedee, Offre, OrdreConditionnel, Portefeuille, RecuTransaction, TransactionActivite, CarteAttribueeBooster
     /// </summary>
     public static string FormaterMontant(decimal montant, string? devise = "EUR")
     {
+        // CultureInfo("fr-FR") affiche deux décimales avec virgule et espace des milliers à la française
         var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
         string codeDevise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise.Trim().ToUpperInvariant();
         string symbole = codeDevise == "EUR" ? "€" : codeDevise;
@@ -368,126 +386,51 @@ public class Carte
         ? $"{NombreOffres} offre(s) active(s)"
         : (ExemplairesEnCirculation > 0 ? $"{ExemplairesEnCirculation:N0} ex." : Rarete);
 
+    /// <summary>
+    /// Version allégée de l'URL d'image pour les grilles et listes (réduit par 7 la mémoire bitmap décodée sur Android sans altérer ImageUrl)
+    /// </summary>
+    public string ImageUrlVignette
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(imageUrl))
+                return "";
+
+            // StringComparison.OrdinalIgnoreCase compare le texte sans tenir compte des majuscules/minuscules
+            if (imageUrl.Contains("images.unsplash.com", StringComparison.OrdinalIgnoreCase))
+            {
+                return imageUrl
+                    .Replace("w=1080", "w=400", StringComparison.OrdinalIgnoreCase)
+                    .Replace("q=80", "q=72", StringComparison.OrdinalIgnoreCase);
+            }
+
+            return imageUrl;
+        }
+    }
+
+    /// <summary>
+    /// Notifie sur place uniquement les libellés de cotation modifiés par SignalR sans recréer toute la liste à l'écran.
+    /// Liée à : CartePossedee, CatalogueVueModele, FicheCarteVueModele, ServiceAPI
+    /// </summary>
+    public void ActualiserAffichageCotation()
+    {
+        // OnPropertyChanged avertit le moteur XAML de relire uniquement ces propriétés affichées
+        OnPropertyChanged(nameof(PrixOfficiel));
+        OnPropertyChanged(nameof(PrixReelFormate));
+        OnPropertyChanged(nameof(ValeurFormatee));
+        OnPropertyChanged(nameof(VariationCours));
+        OnPropertyChanged(nameof(VariationCoursFormatee));
+        OnPropertyChanged(nameof(EstVariationPositive));
+        OnPropertyChanged(nameof(HorodatageCoursFormate));
+    }
+
+    /// <summary>
+    /// Retourne un résumé textuel de la carte (marque, modèle, année, rareté et prix) utile pour l'affichage ou le débogage.
+    /// Liée à : Carte
+    /// </summary>
     public override string ToString()
     {
         return $"{Marque} {Modele} ({Annee}) - {Rarete} - {PrixReelFormate}";
-    }
-
-    #endregion
-}
-
-/// <summary>
-/// Classe qui représente un point officiel d'historique de cotation renvoyé par GET /cards/{id}/quotes
-/// </summary>
-public class PointCotationMarche
-{
-    #region Attributs
-
-    private string identifiantCarte = "";
-    private decimal prix;
-    private decimal variation;
-    private string devise = "EUR";
-    private string horodatage = "";
-    private long version;
-    private double hauteurBarre = 40;
-
-    #endregion
-
-    #region Constructeurs
-
-    public PointCotationMarche()
-    {
-    }
-
-    public PointCotationMarche(decimal prix, decimal variation, string horodatage, double hauteurBarre = 40, string devise = "EUR", long version = 0)
-    {
-        this.prix = prix;
-        this.variation = variation;
-        this.horodatage = horodatage ?? "";
-        this.hauteurBarre = hauteurBarre;
-        this.devise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise;
-        this.version = version;
-    }
-
-    #endregion
-
-    #region Getter/Setter
-
-    [JsonProperty("cardId")]
-    public string IdentifiantCarte
-    {
-        get => identifiantCarte;
-        set => identifiantCarte = value ?? "";
-    }
-
-    [JsonProperty("price")]
-    public decimal Prix
-    {
-        get => prix;
-        set => prix = value;
-    }
-
-    [JsonProperty("change")]
-    public decimal Variation
-    {
-        get => variation;
-        set => variation = value;
-    }
-
-    [JsonProperty("currency")]
-    public string Devise
-    {
-        get => devise;
-        set => devise = string.IsNullOrWhiteSpace(value) ? "EUR" : value;
-    }
-
-    [JsonProperty("timestamp")]
-    public string Horodatage
-    {
-        get => horodatage;
-        set => horodatage = value ?? "";
-    }
-
-    [JsonProperty("version")]
-    public long Version
-    {
-        get => version;
-        set => version = value;
-    }
-
-    public double HauteurBarre
-    {
-        get => hauteurBarre;
-        set => hauteurBarre = value;
-    }
-
-    #endregion
-
-    #region Methodes
-
-    public string PrixFormate => Carte.FormaterMontant(Prix, Devise);
-
-    public string VariationFormatee
-    {
-        get
-        {
-            var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
-            if (Variation >= 0m)
-                return string.Format(cultureFr, "+{0:N2} %", Variation);
-            return string.Format(cultureFr, "{0:N2} %", Variation);
-        }
-    }
-
-    public bool EstEnHausse => Variation >= 0m;
-
-    public string HeureCourte
-    {
-        get
-        {
-            if (DateTimeOffset.TryParse(Horodatage, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset dateConvertie))
-                return dateConvertie.ToLocalTime().ToString("HH:mm:ss");
-            return Horodatage;
-        }
     }
 
     #endregion

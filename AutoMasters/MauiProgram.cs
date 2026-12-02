@@ -52,6 +52,7 @@ public static class MauiProgram
         constructeur.Services.AddTransient<MarcheVueModele>();
         constructeur.Services.AddTransient<CreationOffreVueModele>();
         constructeur.Services.AddTransient<GarageVueModele>();
+        constructeur.Services.AddTransient<BoosterVueModele>();
         constructeur.Services.AddTransient<OrdresVueModele>();
         constructeur.Services.AddTransient<ActiviteVueModele>();
 

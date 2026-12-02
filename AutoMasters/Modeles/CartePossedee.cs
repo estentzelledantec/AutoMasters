@@ -1,13 +1,16 @@
 using System;
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Newtonsoft.Json;
 
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente un exemplaire ou une position possédée dans le portefeuille serveur (GET /portfolio)
+/// Classe qui représente un exemplaire ou une position possédée dans le portefeuille serveur (GET /portfolio).
+/// Liée à : Carte, Portefeuille, ServiceAPI, GarageVueModele, CreationOffreVueModele
 /// </summary>
-public class CartePossedee
+// ObservableObject permet de notifier l'interface XAML dès qu'une propriété (sélection ou valorisation) change
+public class CartePossedee : ObservableObject
 {
     #region Attributs
 
@@ -28,10 +31,18 @@ public class CartePossedee
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json lors du chargement du portefeuille.
+    /// Liée à : Portefeuille, ServiceAPI
+    /// </summary>
     public CartePossedee()
     {
     }
 
+    /// <summary>
+    /// Initialise une position possédée dans le garage à partir de sa carte, sa valeur actuelle et son coût d'achat.
+    /// Liée à : Carte, Portefeuille, GarageVueModele
+    /// </summary>
     public CartePossedee(
         string identifiantExemplaire,
         Carte carte,
@@ -170,7 +181,7 @@ public class CartePossedee
     public bool EstSelectionnee
     {
         get => estSelectionnee;
-        set => estSelectionnee = value;
+        set => SetProperty(ref estSelectionnee, value);
     }
 
     #endregion
@@ -248,6 +259,26 @@ public class CartePossedee
         ? "🏷 Engagée sur le marché"
         : "✓ Libre";
 
+    /// <summary>
+    /// Rafraîchit sur place la valorisation et la plus/moins-value sans reconstruire toute la liste du Garage.
+    /// Liée à : Carte, GarageVueModele, ServiceAPI
+    /// </summary>
+    public void ActualiserAffichagePosition()
+    {
+        carte?.ActualiserAffichageCotation();
+        // OnPropertyChanged signale à l'interface XAML de recalculer l'affichage de chaque propriété liée
+        OnPropertyChanged(nameof(ValeurActuelle));
+        OnPropertyChanged(nameof(ValeurTotalePosition));
+        OnPropertyChanged(nameof(ValeurActuelleFormatee));
+        OnPropertyChanged(nameof(GainPerte));
+        OnPropertyChanged(nameof(EstEnGain));
+        OnPropertyChanged(nameof(GainPerteFormate));
+    }
+
+    /// <summary>
+    /// Retourne une représentation textuelle simple de la carte possédée (nom, quantité et valeur).
+    /// Liée à : Carte
+    /// </summary>
     public override string ToString()
     {
         return $"{Carte.Marque} {Carte.Modele} (x{Quantite}) - {ValeurActuelleFormatee}";

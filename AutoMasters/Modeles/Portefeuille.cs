@@ -25,12 +25,21 @@ public class Portefeuille
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json lors de la lecture du portefeuille depuis GET /portfolio.
+    /// Liée à : CartePossedee, ServiceAPI, GarageVueModele
+    /// </summary>
     public Portefeuille()
     {
     }
 
+    /// <summary>
+    /// Initialise un portefeuille avec la liste des cartes possédées, le solde disponible et la devise.
+    /// Liée à : CartePossedee, ServiceAPI, GarageVueModele
+    /// </summary>
     public Portefeuille(IEnumerable<CartePossedee>? cartes, decimal solde = 0m, string devise = "EUR")
     {
+        // ObservableCollection permet à l'écran Garage de se rafraîchir automatiquement si la collection change
         cartesPossedees = new ObservableCollection<CartePossedee>(cartes ?? Enumerable.Empty<CartePossedee>());
         this.solde = solde;
         this.devise = string.IsNullOrWhiteSpace(devise) ? "EUR" : devise;
@@ -154,6 +163,7 @@ public class Portefeuille
         {
             string icone = EstEnGain ? "▲ +" : "▼ ";
             string montant = Carte.FormaterMontant(TotalGainPerte, Devise);
+            // CultureInfo("fr-FR") garantit l'affichage français des pourcentages (virgule décimale)
             var cultureFr = CultureInfo.GetCultureInfo("fr-FR");
 
             if (pourcentagePerformanceServeur.HasValue)
@@ -171,6 +181,10 @@ public class Portefeuille
         }
     }
 
+    /// <summary>
+    /// Retourne un résumé textuel du portefeuille (nombre de cartes, valeur totale et solde).
+    /// Liée à : Carte, CartePossedee, GarageVueModele
+    /// </summary>
     public override string ToString()
     {
         return $"Portefeuille : {NombreTotalCartes} cartes ({ValeurTotaleFormatee}) · Solde : {SoldeFormate}";

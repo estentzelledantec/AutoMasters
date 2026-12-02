@@ -1,171 +1,311 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- x:Class relie cette vue à ConnexionPage.xaml.cs -->
-<!-- x:DataType="vm:ConnexionVueModele" indique le ViewModel utilisé pour les Bindings -->
-<!-- BackgroundColor="#10080B" définit la couleur de fond sombre de la page -->
-<!-- Shell.NavBarIsVisible="False" masque la barre de navigation du haut sur l'écran de connexion -->
+<!-- Vue XAML d'authentification : connexion JWT (POST /auth/login) et création de compte joueur (POST /auth/register) -->
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:AutoMasters.VuesModeles"
+    xmlns:res="clr-namespace:AutoMasters.Resources.Strings"
     x:Class="AutoMasters.Vues.ConnexionPage"
     x:DataType="vm:ConnexionVueModele"
     BackgroundColor="#10080B"
     Shell.NavBarIsVisible="False"
-    Title="Connexion">
+    Title="{x:Static res:TextesApplication.OngletConnexion}">
 
-    <!-- ScrollView permet de faire défiler la page si l'écran est trop petit -->
-    <ScrollView>
-        <!-- VerticalStackLayout empile les éléments verticalement les uns sous les autres -->
-        <!-- Padding="28,40" ajoute une marge intérieure (28 à gauche/droite, 40 en haut/bas) -->
-        <!-- Spacing="18" laisse un espace de 18 pixels entre chaque élément -->
-        <!-- VerticalOptions="Center" et HorizontalOptions="Center" centrent le bloc au milieu de l'écran -->
-        <!-- MaximumWidthRequest="420" limite la largeur maximale du formulaire sur PC -->
-        <VerticalStackLayout
-            Padding="28,40"
-            Spacing="18"
-            VerticalOptions="Center"
-            MaximumWidthRequest="420"
-            HorizontalOptions="Center">
+    <Grid>
+        <!-- Halo supérieur discret aux couleurs AutoMasters -->
+        <BoxView HeightRequest="240" VerticalOptions="Start" InputTransparent="True">
+            <BoxView.Background>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#33E63946" Offset="0.0" />
+                    <GradientStop Color="#0010080B" Offset="1.0" />
+                </LinearGradientBrush>
+            </BoxView.Background>
+        </BoxView>
 
-            <!-- Logo AutoMasters -->
-            <!-- Stroke="#E63946" : couleur rouge de la bordure -->
-            <!-- StrokeThickness="2" : épaisseur de la bordure (2 pixels) -->
-            <!-- WidthRequest="72" et HeightRequest="72" : largeur et hauteur du carré (72x72 pixels) -->
-            <!-- HorizontalOptions="Center" : centre le cadre horizontalement -->
-            <!-- StrokeShape="RoundRectangle 16" : arrondit les 4 coins avec un rayon de 16 -->
-            <!-- BackgroundColor="#221215" : couleur de fond à l'intérieur du cadre -->
-            <Border
-                Stroke="#E63946"
-                StrokeThickness="2"
-                WidthRequest="72"
-                HeightRequest="72"
-                HorizontalOptions="Center"
-                StrokeShape="RoundRectangle 16"
-                BackgroundColor="#221215">
-                <!-- FontSize="34" : taille de l'icône, centrée horizontalement et verticalement dans le cadre -->
-                <Label
-                    Text="🏎️"
-                    FontSize="34"
-                    HorizontalOptions="Center"
-                    VerticalOptions="Center" />
-            </Border>
+        <ScrollView>
+            <VerticalStackLayout
+                Padding="22,32,22,28"
+                Spacing="20"
+                VerticalOptions="Center"
+                MaximumWidthRequest="440"
+                HorizontalOptions="Center">
 
-            <!-- Titre de l'application -->
-            <!-- HorizontalTextAlignment="Center" : centre le texte -->
-            <!-- CharacterSpacing="2" : espace légèrement les lettres entre elles -->
-            <!-- FormattedString avec plusieurs Span permet d'écrire AUTO en blanc et MASTERS en rouge dans le même Label -->
-            <!-- FontAttributes="Bold" : met le texte en gras -->
-            <Label HorizontalTextAlignment="Center" CharacterSpacing="2">
-                <Label.FormattedText>
-                    <FormattedString>
-                        <Span Text="AUTO" TextColor="#FFFFFF" FontAttributes="Bold" FontSize="26" />
-                        <Span Text=" " />
-                        <Span Text="MASTERS" TextColor="#E63946" FontAttributes="Bold" FontSize="26" />
-                    </FormattedString>
-                </Label.FormattedText>
-            </Label>
+                <!-- En-tête de marque AutoMasters -->
+                <HorizontalStackLayout Spacing="14" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Border
+                        Stroke="#E63946"
+                        StrokeThickness="2"
+                        WidthRequest="58"
+                        HeightRequest="58"
+                        StrokeShape="RoundRectangle 29"
+                        BackgroundColor="#221015">
+                        <Border.Shadow>
+                            <Shadow Brush="#E63946" Offset="0,0" Radius="14" Opacity="0.35" />
+                        </Border.Shadow>
+                        <Label
+                            Text="🏎️"
+                            FontSize="28"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center" />
+                    </Border>
 
-            <!-- Sous-titre de la page -->
-            <!-- Margin="0,-8,0,12" : marge extérieure (rapproche le texte du titre en haut de 8px et laisse 12px en bas) -->
-            <Label
-                Text="Collecte · Échange · Compétition"
-                FontSize="12"
-                TextColor="#A0A0A0"
-                CharacterSpacing="1"
-                HorizontalTextAlignment="Center"
-                Margin="0,-8,0,12" />
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label CharacterSpacing="2">
+                            <Label.FormattedText>
+                                <FormattedString>
+                                    <Span Text="AUTO" TextColor="#FFFFFF" FontAttributes="Bold" FontSize="26" />
+                                    <Span Text=" " />
+                                    <Span Text="MASTERS" TextColor="#E63946" FontAttributes="Bold" FontSize="26" />
+                                </FormattedString>
+                            </Label.FormattedText>
+                        </Label>
+                        <Label
+                            Text="BOURSE &amp; CARTES AUTOMOBILES"
+                            FontSize="10"
+                            FontAttributes="Bold"
+                            TextColor="#FBBF24"
+                            CharacterSpacing="1.6" />
+                    </VerticalStackLayout>
+                </HorizontalStackLayout>
 
-            <!-- Champ de saisie de l'identifiant -->
-            <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="IDENTIFIANT"
-                    FontSize="11"
-                    FontAttributes="Bold"
-                    TextColor="#A0A0A0"
-                    CharacterSpacing="1" />
-                <!-- Border qui entoure la zone de texte (Entry) avec une bordure fine (StrokeThickness="1") et des coins arrondis (RoundRectangle 10) -->
+                <!-- Carte principale d'accès au compte -->
                 <Border
-                    Stroke="#331A20"
+                    Stroke="#382026"
                     StrokeThickness="1"
-                    BackgroundColor="#1E1014"
-                    StrokeShape="RoundRectangle 10"
-                    HeightRequest="50"
-                    Padding="14,0">
-                    <!-- Entry : zone de saisie reliée à la propriété Identifiant du ViewModel (Text="{Binding Identifiant}") -->
-                    <!-- Placeholder : texte d'aide affiché en gris tant que le champ est vide -->
-                    <!-- ClearButtonVisibility="WhileEditing" : affiche une petite croix pour effacer le texte pendant la saisie -->
-                    <Entry
-                        Text="{Binding Identifiant}"
-                        Placeholder="Identifiant"
-                        PlaceholderColor="#666666"
-                        TextColor="#FFFFFF"
-                        Keyboard="Text"
-                        ClearButtonVisibility="WhileEditing"
-                        VerticalOptions="Center" />
+                    BackgroundColor="#180C10"
+                    StrokeShape="RoundRectangle 22">
+                    <Border.Shadow>
+                        <Shadow Brush="#000000" Offset="0,10" Radius="24" Opacity="0.45" />
+                    </Border.Shadow>
+
+                    <VerticalStackLayout Spacing="0">
+                        <!-- Liseré supérieur dégradé rouge / or -->
+                        <BoxView HeightRequest="4">
+                            <BoxView.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="#E63946" Offset="0.0" />
+                                    <GradientStop Color="#F59E0B" Offset="0.65" />
+                                    <GradientStop Color="#E63946" Offset="1.0" />
+                                </LinearGradientBrush>
+                            </BoxView.Background>
+                        </BoxView>
+
+                        <VerticalStackLayout Padding="22,20,22,22" Spacing="16">
+
+                            <!-- Titre contextuel de la carte (Connexion / Inscription en XAML pur) -->
+                            <VerticalStackLayout Spacing="6">
+                                <Label
+                                    Text="{x:Static res:TextesApplication.TitreAccesGarage}"
+                                    FontSize="20"
+                                    FontAttributes="Bold"
+                                    TextColor="#FFFFFF">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding EstModeInscription}" Value="True">
+                                            <Setter Property="Text" Value="{x:Static res:TextesApplication.TitreNouveauPilote}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label
+                                    Text="{x:Static res:TextesApplication.SousTitreConnexion}"
+                                    FontSize="12"
+                                    TextColor="#9CA3AF"
+                                    LineBreakMode="WordWrap">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding EstModeInscription}" Value="True">
+                                            <Setter Property="Text" Value="{x:Static res:TextesApplication.SousTitreInscription}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <BoxView HeightRequest="2" WidthRequest="40" HorizontalOptions="Start" Color="#E63946" Margin="0,4,0,0" />
+                            </VerticalStackLayout>
+
+                            <!-- Champ de saisie de l'identifiant -->
+                            <VerticalStackLayout Spacing="6">
+                                <Label
+                                    Text="{x:Static res:TextesApplication.LibelleIdentifiant}"
+                                    FontSize="10"
+                                    FontAttributes="Bold"
+                                    TextColor="#9CA3AF"
+                                    CharacterSpacing="1.2" />
+                                <Border
+                                    Stroke="#331A20"
+                                    StrokeThickness="1"
+                                    BackgroundColor="#11080B"
+                                    StrokeShape="RoundRectangle 12"
+                                    HeightRequest="50"
+                                    Padding="12,0">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <Label Grid.Column="0" Text="👤" FontSize="15" VerticalOptions="Center" Opacity="0.8" />
+                                        <Entry
+                                            Grid.Column="1"
+                                            Text="{Binding Identifiant}"
+                                            Placeholder="Identifiant"
+                                            PlaceholderColor="#666666"
+                                            TextColor="#FFFFFF"
+                                            Keyboard="Text"
+                                            ClearButtonVisibility="WhileEditing"
+                                            SemanticProperties.Description="Champ identifiant du joueur"
+                                            SemanticProperties.Hint="Saisissez votre identifiant de connexion"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <!-- Champ optionnel Nom d'affichage visible uniquement en mode création de compte -->
+                            <VerticalStackLayout Spacing="6" IsVisible="{Binding EstModeInscription}">
+                                <Label
+                                    Text="{x:Static res:TextesApplication.LibelleNomAffichage}"
+                                    FontSize="10"
+                                    FontAttributes="Bold"
+                                    TextColor="#9CA3AF"
+                                    CharacterSpacing="1.2" />
+                                <Border
+                                    Stroke="#331A20"
+                                    StrokeThickness="1"
+                                    BackgroundColor="#11080B"
+                                    StrokeShape="RoundRectangle 12"
+                                    HeightRequest="50"
+                                    Padding="12,0">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <Label Grid.Column="0" Text="🏷️" FontSize="15" VerticalOptions="Center" Opacity="0.8" />
+                                        <Entry
+                                            Grid.Column="1"
+                                            Text="{Binding NomAffichage}"
+                                            Placeholder="Nom affiché"
+                                            PlaceholderColor="#666666"
+                                            TextColor="#FFFFFF"
+                                            Keyboard="Text"
+                                            ClearButtonVisibility="WhileEditing"
+                                            SemanticProperties.Description="Champ nom d'affichage du profil"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <!-- Champ de saisie du mot de passe -->
+                            <VerticalStackLayout Spacing="6">
+                                <Label
+                                    Text="{x:Static res:TextesApplication.LibelleMotDePasse}"
+                                    FontSize="10"
+                                    FontAttributes="Bold"
+                                    TextColor="#9CA3AF"
+                                    CharacterSpacing="1.2" />
+                                <Border
+                                    Stroke="#331A20"
+                                    StrokeThickness="1"
+                                    BackgroundColor="#11080B"
+                                    StrokeShape="RoundRectangle 12"
+                                    HeightRequest="50"
+                                    Padding="12,0">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <Label Grid.Column="0" Text="🔒" FontSize="15" VerticalOptions="Center" Opacity="0.8" />
+                                        <Entry
+                                            Grid.Column="1"
+                                            Text="{Binding MotDePasse}"
+                                            Placeholder="••••••••••••"
+                                            PlaceholderColor="#666666"
+                                            TextColor="#FFFFFF"
+                                            IsPassword="True"
+                                            ClearButtonVisibility="WhileEditing"
+                                            SemanticProperties.Description="Champ mot de passe"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <!-- Rappel de la dotation serveur en mode création de compte -->
+                            <Border
+                                IsVisible="{Binding EstModeInscription}"
+                                Stroke="#D97706"
+                                StrokeThickness="1"
+                                BackgroundColor="#24180B"
+                                StrokeShape="RoundRectangle 12"
+                                Padding="12,10">
+                                <Label
+                                    Text="{x:Static res:TextesApplication.DotationInitialeServeur}"
+                                    FontSize="11"
+                                    FontAttributes="Bold"
+                                    TextColor="#FBBF24"
+                                    LineBreakMode="WordWrap" />
+                            </Border>
+
+                            <!-- Message d'erreur encadré -->
+                            <Border
+                                IsVisible="{Binding AUnMessage}"
+                                Stroke="#E63946"
+                                StrokeThickness="1"
+                                BackgroundColor="#2A1215"
+                                StrokeShape="RoundRectangle 10"
+                                Padding="12,8">
+                                <Label
+                                    Text="{Binding Message}"
+                                    TextColor="#FCA5A5"
+                                    FontSize="12"
+                                    HorizontalTextAlignment="Center"
+                                    LineBreakMode="WordWrap" />
+                            </Border>
+
+                            <!-- Bouton principal Se connecter / Créer mon compte -->
+                            <Button
+                                Text="{Binding TexteBoutonPrincipal}"
+                                FontAttributes="Bold"
+                                FontSize="15"
+                                TextColor="#FFFFFF"
+                                BackgroundColor="#E63946"
+                                CornerRadius="14"
+                                HeightRequest="52"
+                                Margin="0,4,0,0"
+                                IsEnabled="{Binding EstDisponible}"
+                                SemanticProperties.Description="Valider la connexion ou la création du compte"
+                                Command="{Binding SeConnecterCommand}">
+                                <Button.Shadow>
+                                    <Shadow Brush="#E63946" Offset="0,4" Radius="12" Opacity="0.35" />
+                                </Button.Shadow>
+                            </Button>
+
+                            <!-- Roue de chargement animée -->
+                            <ActivityIndicator
+                                Color="#E63946"
+                                IsRunning="{Binding EstOccupe}"
+                                IsVisible="{Binding EstOccupe}"
+                                HeightRequest="32" />
+
+                            <!-- Séparateur discret -->
+                            <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10" Margin="0,2">
+                                <BoxView Grid.Column="0" HeightRequest="1" Color="#2C171D" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="OU" FontSize="10" FontAttributes="Bold" TextColor="#6B7280" VerticalOptions="Center" />
+                                <BoxView Grid.Column="2" HeightRequest="1" Color="#2C171D" VerticalOptions="Center" />
+                            </Grid>
+
+                            <!-- Bascule vers création de compte ou retour connexion -->
+                            <Button
+                                Text="{Binding TexteBasculeMode}"
+                                FontSize="12"
+                                FontAttributes="Bold"
+                                TextColor="#E5E7EB"
+                                BackgroundColor="#211116"
+                                BorderColor="#382026"
+                                BorderWidth="1"
+                                CornerRadius="12"
+                                HeightRequest="44"
+                                IsEnabled="{Binding EstDisponible}"
+                                SemanticProperties.Description="Basculer entre le mode connexion et le mode création de compte"
+                                Command="{Binding BasculerModeInscriptionCommand}" />
+
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
                 </Border>
+
+                <!-- Bandeau récapitulatif bas de page -->
+                <HorizontalStackLayout Spacing="14" HorizontalOptions="Center" Opacity="0.8">
+                    <Label Text="📈 Cotations live" FontSize="11" TextColor="#9CA3AF" />
+                    <Label Text="•" FontSize="11" TextColor="#4B5563" />
+                    <Label Text="⚡ Boosters" FontSize="11" TextColor="#9CA3AF" />
+                    <Label Text="•" FontSize="11" TextColor="#4B5563" />
+                    <Label Text="🔒 Échanges sécurisés" FontSize="11" TextColor="#9CA3AF" />
+                </HorizontalStackLayout>
+
             </VerticalStackLayout>
-
-            <!-- Champ de saisie du mot de passe -->
-            <VerticalStackLayout Spacing="6">
-                <Label
-                    Text="MOT DE PASSE"
-                    FontSize="11"
-                    FontAttributes="Bold"
-                    TextColor="#A0A0A0"
-                    CharacterSpacing="1" />
-                <Border
-                    Stroke="#331A20"
-                    StrokeThickness="1"
-                    BackgroundColor="#1E1014"
-                    StrokeShape="RoundRectangle 10"
-                    HeightRequest="50"
-                    Padding="14,0">
-                    <!-- IsPassword="True" : remplace les caractères tapés par des points pour cacher le mot de passe -->
-                    <Entry
-                        Text="{Binding MotDePasse}"
-                        Placeholder="••••••••••••"
-                        PlaceholderColor="#666666"
-                        TextColor="#FFFFFF"
-                        IsPassword="True"
-                        ClearButtonVisibility="WhileEditing"
-                        VerticalOptions="Center" />
-                </Border>
-            </VerticalStackLayout>
-
-            <!-- Bouton de connexion -->
-            <!-- CornerRadius="12" : arrondit les angles du bouton -->
-            <!-- IsEnabled="{Binding EstDisponible}" : désactive le bouton pendant que la connexion est en cours -->
-            <!-- Command="{Binding SeConnecterCommand}" : exécute la méthode SeConnecterAsync() du ViewModel au clic -->
-            <Button
-                Text="SE CONNECTER"
-                FontAttributes="Bold"
-                FontSize="15"
-                TextColor="#FFFFFF"
-                BackgroundColor="#E63946"
-                CornerRadius="12"
-                HeightRequest="52"
-                IsEnabled="{Binding EstDisponible}"
-                Command="{Binding SeConnecterCommand}" />
-
-            <!-- ActivityIndicator : roue de chargement animée -->
-            <!-- IsRunning et IsVisible="{Binding EstOccupe}" : tourne et s'affiche uniquement pendant l'appel à l'API -->
-            <ActivityIndicator
-                Color="#E63946"
-                IsRunning="{Binding EstOccupe}"
-                IsVisible="{Binding EstOccupe}"
-                HeightRequest="36" />
-
-            <!-- Message d'erreur -->
-            <!-- LineBreakMode="WordWrap" : renvoie automatiquement le texte à la ligne s'il est long -->
-            <!-- IsVisible="{Binding AUnMessage}" : n'affiche ce Label que s'il y a un message d'erreur -->
-            <Label
-                Text="{Binding Message}"
-                TextColor="#E63946"
-                FontSize="13"
-                HorizontalTextAlignment="Center"
-                LineBreakMode="WordWrap"
-                IsVisible="{Binding AUnMessage}" />
-
-        </VerticalStackLayout>
-    </ScrollView>
+        </ScrollView>
+    </Grid>
 </ContentPage>

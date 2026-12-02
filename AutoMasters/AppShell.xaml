@@ -4,7 +4,8 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vues="clr-namespace:AutoMasters.Vues"
-    Title="AutoMasters"
+    xmlns:res="clr-namespace:AutoMasters.Resources.Strings"
+    Title="{x:Static res:TextesApplication.NomApplication}"
     BackgroundColor="#10080B"
     ForegroundColor="#FFFFFF"
     TitleColor="#FFFFFF"
@@ -22,47 +23,47 @@
     <!-- Page de connexion affichée au lancement -->
     <ShellContent
         Route="ConnexionPage"
-        Title="Connexion"
+        Title="{x:Static res:TextesApplication.OngletConnexion}"
         ContentTemplate="{DataTemplate vues:ConnexionPage}" />
 
     <!-- Barre de navigation avec les 5 onglets principaux -->
     <TabBar Route="OngletsPrincipaux">
         <!-- Onglet 1 : Catalogue des voitures -->
-        <Tab Title="Catalogue" Route="Catalogue">
+        <Tab Title="{x:Static res:TextesApplication.OngletCatalogue}" Route="Catalogue">
             <ShellContent
-                Title="Catalogue"
+                Title="{x:Static res:TextesApplication.OngletCatalogue}"
                 ContentTemplate="{DataTemplate vues:CataloguePage}"
                 Route="CataloguePage" />
         </Tab>
 
         <!-- Onglet 2 : Marché -->
-        <Tab Title="Marché" Route="Marche">
+        <Tab Title="{x:Static res:TextesApplication.OngletMarche}" Route="Marche">
             <ShellContent
-                Title="Marché"
+                Title="{x:Static res:TextesApplication.OngletMarche}"
                 ContentTemplate="{DataTemplate vues:MarchePage}"
                 Route="MarchePage" />
         </Tab>
 
         <!-- Onglet 3 : Mes ventes et réservations -->
-        <Tab Title="Ordres" Route="Ordres">
+        <Tab Title="{x:Static res:TextesApplication.OngletOrdres}" Route="Ordres">
             <ShellContent
-                Title="Ordres"
+                Title="{x:Static res:TextesApplication.OngletOrdres}"
                 ContentTemplate="{DataTemplate vues:OrdresPage}"
                 Route="OrdresPage" />
         </Tab>
 
         <!-- Onglet 4 : Garage personnel -->
-        <Tab Title="Garage" Route="Garage">
+        <Tab Title="{x:Static res:TextesApplication.OngletGarage}" Route="Garage">
             <ShellContent
-                Title="Garage"
+                Title="{x:Static res:TextesApplication.OngletGarage}"
                 ContentTemplate="{DataTemplate vues:GaragePage}"
                 Route="GaragePage" />
         </Tab>
 
         <!-- Onglet 5 : Historique des activités -->
-        <Tab Title="Activité" Route="Activite">
+        <Tab Title="{x:Static res:TextesApplication.OngletActivite}" Route="Activite">
             <ShellContent
-                Title="Activité"
+                Title="{x:Static res:TextesApplication.OngletActivite}"
                 ContentTemplate="{DataTemplate vues:ActivitePage}"
                 Route="ActivitePage" />
         </Tab>

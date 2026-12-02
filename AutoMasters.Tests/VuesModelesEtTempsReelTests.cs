@@ -33,12 +33,17 @@ public class VuesModelesEtTempsReelTests
 
     #region Methodes
 
+    /// <summary>
+    /// Vérifie le fonctionnement du catalogue : chargement initial, filtrage combiné par marque et rareté, réinitialisation, tri par prix décroissant, puis maintien du cache hors ligne sans crash en cas de coupure réseau (EF012, EF013, REC02, REC14).
+    /// Teste : CatalogueVueModele, ServiceAPI, Carte, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task CatalogueVueModele_RechercheFiltreMarqueRareteTriEtRepliCacheHorsLigne_REC02_REC14()
     {
         bool reseauActif = true;
         var gestionnaire = new GestionnaireHttpSimule(_ =>
         {
+            // Simule une coupure réseau (HttpRequestException) lorsque le drapeau reseauActif passe à false.
             if (!reseauActif)
                 throw new HttpRequestException("Coupure Wi-Fi");
 
@@ -79,6 +84,10 @@ public class VuesModelesEtTempsReelTests
         Assert.Equal(3, vm.Cartes.Count);
     }
 
+    /// <summary>
+    /// Vérifie la mise à jour en temps réel d'une fiche carte via SignalR : actualisation immédiate du cours et de l'historique sur un événement plus récent, rejet d'une version antérieure arrivée en retard, et signalement explicite lorsque le flux est interrompu (REC03, REC04, §17.2).
+    /// Teste : FicheCarteVueModele, ServiceTempsReel, ServiceAPI, Carte, PointCotationMarche, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task FicheCarteVueModele_MiseAJourTempsReelSous2SecondesEtSignalementCoupure_REC03_REC04()
     {
@@ -92,6 +101,7 @@ public class VuesModelesEtTempsReelTests
             return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""items"":[],""totalPages"":1}");
         });
 
+        // ServiceTempsReel gère le flux SignalR et permet ici de déclencher manuellement des événements sans vrai serveur WebSocket.
         var tempsReel = new ServiceTempsReel("https://api-cartes-g2.fldsio.com/");
         var service = new ServiceAPI(gestionnaire, tempsReel);
         var vm = new FicheCarteVueModele(service);
@@ -123,6 +133,10 @@ public class VuesModelesEtTempsReelTests
         Assert.Contains("INTERROMPU", vm.LibelleEtatFlux);
     }
 
+    /// <summary>
+    /// Vérifie la protection contre les doubles achats sur le marché : si une première tentative échoue sur panne réseau, aucun reçu n'est affiché et la seconde tentative réutilise exactement la même Idempotency-Key avant de valider le reçu serveur (RM006, REC05).
+    /// Teste : MarcheVueModele, ServiceAPI, Offre, Carte, RecuTransaction, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task MarcheVueModele_AchatReutiliseCleIdempotenceSurPanneReseauPuisValideRecu_RM006_REC05()
     {
@@ -167,12 +181,17 @@ public class VuesModelesEtTempsReelTests
         Assert.NotNull(vm.DernierRecuTransaction);
         Assert.Equal("tx-900", vm.DernierRecuTransaction!.IdentifiantTransaction);
 
+        // Filtre avec LINQ les requêtes POST envoyées sur /orders/buy pour vérifier que la même clé d'idempotence a été renvoyée.
         var requetesBuy = gestionnaire.RequetesRecues.Where(r => r.CheminEtRequete.Contains("orders/buy")).ToList();
         Assert.Equal(2, requetesBuy.Count);
         Assert.False(string.IsNullOrWhiteSpace(requetesBuy[0].CleIdempotence));
         Assert.Equal(requetesBuy[0].CleIdempotence, requetesBuy[1].CleIdempotence);
     }
 
+    /// <summary>
+    /// Vérifie la création d'un ordre conditionnel actif puis la gestion d'un conflit HTTP 409 lors d'une tentative d'annulation d'un ordre déjà exécuté côté serveur, avec resynchronisation automatique vers le statut executed (REC09, REC10).
+    /// Teste : OrdresVueModele, ServiceAPI, OrdreConditionnel, Carte, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task OrdresVueModele_AnnulationOrdreDejaExecute409_ResynchroniseStatutExecute_REC09_REC10()
     {
@@ -218,6 +237,10 @@ public class VuesModelesEtTempsReelTests
         Assert.False(vm.MesOrdresAuto[0].EstActif);
     }
 
+    /// <summary>
+    /// Vérifie le don d'une carte depuis le garage dans les deux issues possibles : refus en 404 si le destinataire n'existe pas (la carte reste dans le portefeuille), puis transfert validé lorsque le destinataire existe (REC12, REC13).
+    /// Teste : GarageVueModele, ServiceAPI, CartePossedee, RecuTransaction, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task GarageVueModele_DonCarteValideEtRefusDestinataireInvalide_REC12_REC13()
     {

@@ -7,28 +7,34 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AutoMasters.Modeles;
+using AutoMasters.Resources.Strings;
 using AutoMasters.Services;
 using Microsoft.Maui.Controls;
 
 namespace AutoMasters.VuesModeles;
 
 /// <summary>
-/// ViewModel permettant de publier une offre de vente officielle sur le marché via POST /offers (EF031, RM003, RM005)
+/// ViewModel permettant de publier une offre de vente officielle sur le marché via POST /offers (EF031, RM003, RM005).
 /// </summary>
+// [QueryProperty] récupère automatiquement l'exemplaire transmis en paramètre de navigation depuis GaragePage
 [QueryProperty(nameof(ExemplairePreselectionne), "exemplaire")]
 public partial class CreationOffreVueModele : ObservableObject
 {
     #region Attributs
 
+    // Service API utilisé pour lire le portefeuille et publier l'offre sur le serveur
     private readonly IServiceAPI serviceApi;
 
+    // [ObservableProperty] génère la propriété observable liée à la liste des cartes libres du joueur
     [ObservableProperty]
     private ObservableCollection<CartePossedee> cartesPossedees = new ObservableCollection<CartePossedee>();
 
+    // [NotifyPropertyChangedFor] actualise le texte du cours conseillé dès qu'on choisit un autre véhicule
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoursConseilleFormate))]
     private CartePossedee? carteSelectionnee;
 
+    // Reçoit l'exemplaire éventuellement présélectionné lors de la navigation depuis le Garage
     [ObservableProperty]
     private CartePossedee? exemplairePreselectionne;
 
@@ -51,11 +57,19 @@ public partial class CreationOffreVueModele : ObservableObject
 
     #region Constructeurs
 
-    public CreationOffreVueModele() : this(ServiceAPI.Instance)
+    /// <summary>
+    /// Constructeur par défaut utilisant ServiceAPI.Instance sans lancement automatique du chargement.
+    /// Lié à : ServiceAPI, CreationOffrePage.
+    /// </summary>
+    public CreationOffreVueModele() : this(ServiceAPI.Instance, chargerAuDemarrage: false)
     {
     }
 
-    public CreationOffreVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = true)
+    /// <summary>
+    /// Initialise le ViewModel de création d'offre avec le service API fourni.
+    /// Lié à : IServiceAPI, ServiceAPI, CreationOffrePage.
+    /// </summary>
+    public CreationOffreVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = false)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
         if (chargerAuDemarrage)
@@ -82,6 +96,10 @@ public partial class CreationOffreVueModele : ObservableObject
 
     #region Methodes
 
+    /// <summary>
+    /// Méthode partielle appelée automatiquement par CommunityToolkit.Mvvm lorsqu'un exemplaire présélectionné arrive via la navigation Shell.
+    /// Liée à : CreationOffrePage, GarageVueModele, CartePossedee.
+    /// </summary>
     partial void OnExemplairePreselectionneChanged(CartePossedee? value)
     {
         if (value != null)
@@ -91,8 +109,10 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Sélectionne un exemplaire possédé dans la liste et pré-remplit le prix avec le cours officiel si le champ est vide
+    /// Sélectionne un exemplaire possédé dans la liste et pré-remplit le prix avec le cours officiel si le champ est encore vide.
+    /// Liée à : CreationOffrePage, CartePossedee, Carte.
     /// </summary>
+    // [RelayCommand] expose SelectionnerCarteCommand pour sélectionner un exemplaire au clic dans la vue
     [RelayCommand]
     public void SelectionnerCarte(CartePossedee? carte)
     {
@@ -101,14 +121,15 @@ public partial class CreationOffreVueModele : ObservableObject
 
         foreach (var element in CartesPossedees)
         {
+            // ReferenceEquals vérifie s'il s'agit exactement du même objet en mémoire
             element.EstSelectionnee = ReferenceEquals(element, carte);
         }
 
-        CartesPossedees = new ObservableCollection<CartePossedee>(CartesPossedees);
         CarteSelectionnee = carte;
 
         if (string.IsNullOrWhiteSpace(PrixSaisi) && carte.Carte != null && carte.Carte.PrixOfficiel > 0m)
         {
+            // CultureInfo.InvariantCulture formate le décimal avec un point standard pour éviter les surprises de séparateur
             PrixSaisi = Math.Round(carte.Carte.PrixOfficiel, 2).ToString("0.##", CultureInfo.InvariantCulture);
         }
 
@@ -116,8 +137,10 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Remplit le champ de prix avec la cotation officielle actuelle du serveur
+    /// Remplit le champ de saisie du prix avec la cotation officielle actuelle renvoyée par le serveur.
+    /// Liée à : CreationOffrePage, CartePossedee, Carte.
     /// </summary>
+    // [RelayCommand] lie le bouton "Appliquer le cours" du formulaire XAML
     [RelayCommand]
     public void AppliquerCoursOfficiel()
     {
@@ -127,11 +150,16 @@ public partial class CreationOffreVueModele : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Recherche un exemplaire dans la liste affichée à partir de son identifiant puis le marque comme sélectionné.
+    /// Liée à : CartePossedee, CreationOffrePage.
+    /// </summary>
     private void SelectionnerParIdentifiant(string? identifiantCible)
     {
         if (string.IsNullOrWhiteSpace(identifiantCible) || CartesPossedees.Count == 0)
             return;
 
+        // Requête LINQ FirstOrDefault + StringComparison.OrdinalIgnoreCase : retrouve la première carte qui correspond à l'identifiant
         var correspondance = CartesPossedees.FirstOrDefault(c =>
             string.Equals(c.IdentifiantExemplaire ?? c.Identifiant, identifiantCible, StringComparison.OrdinalIgnoreCase));
 
@@ -141,6 +169,10 @@ public partial class CreationOffreVueModele : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Filtre les cartes du portefeuille pour ne garder que les exemplaires libres (non engagés) et sélectionne automatiquement un exemplaire par défaut.
+    /// Liée à : CartePossedee, Portefeuille, CreationOffrePage.
+    /// </summary>
     private void AfficherListeEligibles(IEnumerable<CartePossedee>? source)
     {
         string? idDejaChoisi = CarteSelectionnee?.IdentifiantExemplaire
@@ -149,6 +181,7 @@ public partial class CreationOffreVueModele : ObservableObject
             ?? ExemplairePreselectionne?.Identifiant;
 
         // RM003 et EF031 : seuls les exemplaires possédés non engagés dans une autre opération sont éligibles
+        // Requête LINQ : filtre les exemplaires valides qui ne sont ni en vente ni bloqués dans un ordre
         var eligibles = (source ?? Enumerable.Empty<CartePossedee>())
             .Where(c => c != null && !c.EstEngageeDansOperation)
             .ToList();
@@ -179,8 +212,10 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Charge les exemplaires libres depuis GET /portfolio
+    /// Charge les exemplaires libres du joueur depuis GET /portfolio afin de remplir la liste de sélection.
+    /// Liée à : CreationOffrePage, IServiceAPI, ServiceAPI, Portefeuille, CartePossedee.
     /// </summary>
+    // [RelayCommand] permet de charger ou recharger les cartes disponibles depuis la vue
     [RelayCommand]
     public async Task ChargerVehiculesGarageAsync()
     {
@@ -205,8 +240,10 @@ public partial class CreationOffreVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Valide le montant decimal saisi et publie l'offre sur le serveur via POST /offers (EF031, RM005, RM012)
+    /// Vérifie le prix saisi, demande une confirmation utilisateur puis publie l'offre sur le serveur via POST /offers (EF031, RM005, RM012).
+    /// Liée à : CreationOffrePage, MarchePage, GaragePage, IServiceAPI, ServiceAPI, CartePossedee, Offre, TextesApplication.
     /// </summary>
+    // [RelayCommand] relie le bouton de validation de l'offre à cette méthode asynchrone
     [RelayCommand]
     public async Task CreerOffreAsync()
     {
@@ -227,6 +264,7 @@ public partial class CreationOffreVueModele : ObservableObject
             return;
         }
 
+        // Convertit les virgules en points et utilise CultureInfo.InvariantCulture pour accepter aussi bien "1250,50" que "1250.50"
         string prixNettoye = (PrixSaisi ?? string.Empty).Replace(" ", string.Empty).Replace(',', '.');
         if (!decimal.TryParse(prixNettoye, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal prixFinal))
         {
@@ -245,6 +283,7 @@ public partial class CreationOffreVueModele : ObservableObject
         if (pageActive != null)
         {
             // UX006 : confirmation explicite avant publication de l'offre
+            // DisplayAlertAsync affiche une boîte de dialogue modale native de confirmation avant l'envoi au serveur
             bool confirmer = await pageActive.DisplayAlertAsync(
                 "Confirmation de mise en vente",
                 $"Confirmez-vous la publication de cette offre sur le marché ?\n\n• Carte : {CarteSelectionnee.Carte.NomComplet}\n• Prix demandé : {Carte.FormaterMontant(prixFinal, CarteSelectionnee.Devise)}\n• Cours officiel : {CarteSelectionnee.Carte.PrixReelFormate}",
@@ -268,14 +307,17 @@ public partial class CreationOffreVueModele : ObservableObject
 
             if (pageActive != null)
             {
+                // Précise clairement que la mise en vente est en attente d'un acheteur (le solde est crédité uniquement après achat confirmé par le serveur)
+                // DisplayAlertAsync informe le joueur que la mise en vente a bien été enregistrée
                 await pageActive.DisplayAlertAsync(
-                    "Offre publiée sur le marché",
-                    $"✅ Votre {CarteSelectionnee.Carte.NomComplet} est désormais en vente au prix de {offreCreee.PrixReelFormate}.",
+                    TextesApplication.TitreOffrePublieeEnAttente,
+                    $"✅ Votre {CarteSelectionnee.Carte.NomComplet} est désormais en vente au prix de {offreCreee.PrixReelFormate}.\n\nVotre solde sera crédité dès qu'un autre joueur aura acheté cette carte et que le serveur aura confirmé la transaction.",
                     "OK");
             }
 
             if (Shell.Current != null)
             {
+                // Shell.Current.GoToAsync("..") revient à la page précédente après publication réussie
                 await Shell.Current.GoToAsync("..");
             }
         }
@@ -289,11 +331,17 @@ public partial class CreationOffreVueModele : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Ferme le formulaire de création d'offre et retourne à l'écran précédent sans rien publier.
+    /// Liée à : CreationOffrePage, GaragePage, MarchePage.
+    /// </summary>
+    // [RelayCommand] relie le bouton Annuler de la vue
     [RelayCommand]
     public async Task AnnulerAsync()
     {
         if (Shell.Current != null)
         {
+            // Shell.Current.GoToAsync("..") dépile la page courante dans la navigation Shell
             await Shell.Current.GoToAsync("..");
         }
     }

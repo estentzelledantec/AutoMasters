@@ -21,10 +21,18 @@ public class ErreurApi
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json pour lire les réponses d'erreur HTTP de l'API.
+    /// Liée à : ServiceAPI
+    /// </summary>
     public ErreurApi()
     {
     }
 
+    /// <summary>
+    /// Initialise une erreur API avec son message lisible, son code métier éventuel et son identifiant de corrélation.
+    /// Liée à : ServiceAPI
+    /// </summary>
     public ErreurApi(string message, string? code = null, string? identifiantCorrelation = null)
     {
         this.message = message;
@@ -103,6 +111,10 @@ public class ErreurApi
 
     #region Methodes
 
+    /// <summary>
+    /// Formate l'erreur en texte lisible en préfixant le code d'erreur entre crochets lorsqu'il est présent.
+    /// Liée à : ServiceAPI
+    /// </summary>
     public override string ToString()
     {
         string? msg = Message;

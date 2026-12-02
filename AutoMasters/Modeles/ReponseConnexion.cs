@@ -17,10 +17,18 @@ public class ReponseConnexion
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json lors de la lecture de la réponse d'authentification.
+    /// Liée à : ServiceAPI, ConnexionVueModele
+    /// </summary>
     public ReponseConnexion()
     {
     }
 
+    /// <summary>
+    /// Initialise une réponse de connexion avec le jeton d'accès JWT, le jeton de rafraîchissement et l'expiration.
+    /// Liée à : ServiceAPI, ConnexionVueModele
+    /// </summary>
     public ReponseConnexion(string jetonAcces, string? jetonRafraichissement = null, DateTime? dateExpiration = null)
     {
         this.jetonAcces = jetonAcces;

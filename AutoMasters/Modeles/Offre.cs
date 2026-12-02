@@ -6,8 +6,10 @@ using Newtonsoft.Json;
 namespace AutoMasters.Modeles;
 
 /// <summary>
-/// Classe qui représente une offre de vente officielle sur le marché (GET /cards/{id}/offers et POST /offers)
+/// Classe qui représente une offre de vente officielle sur le marché (GET /cards/{id}/offers et POST /offers).
+/// Liée à : Carte, ServiceAPI, MarcheVueModele, FicheCarteVueModele, CreationOffreVueModele
 /// </summary>
+// ObservableObject permet d'avertir l'interface XAML quand le compte à rebours ou les boutons d'action évoluent
 public class Offre : ObservableObject
 {
     #region Attributs
@@ -18,6 +20,7 @@ public class Offre : ObservableObject
     private Carte? carte;
     private string vendeur = "";
     private string utilisateurCourant = "";
+    private string nomAffichageUtilisateurCourant = "";
     private decimal prix;
     private string devise = "EUR";
     private string statut = "active";
@@ -32,10 +35,18 @@ public class Offre : ObservableObject
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json lors de la désérialisation des offres du marché.
+    /// Liée à : ServiceAPI, MarcheVueModele
+    /// </summary>
     public Offre()
     {
     }
 
+    /// <summary>
+    /// Initialise une offre de vente avec son identifiant, l'exemplaire mis en vente, son prix et sa carte liée.
+    /// Liée à : Carte, ServiceAPI, MarcheVueModele, CreationOffreVueModele
+    /// </summary>
     public Offre(
         string identifiant,
         string identifiantExemplaire,
@@ -120,6 +131,14 @@ public class Offre : ObservableObject
             ? (AutoMasters.Services.ServiceAPI.Instance.UtilisateurConnecte ?? "")
             : utilisateurCourant;
         set => utilisateurCourant = value ?? "";
+    }
+
+    public string NomAffichageUtilisateurCourant
+    {
+        get => string.IsNullOrWhiteSpace(nomAffichageUtilisateurCourant)
+            ? (AutoMasters.Services.ServiceAPI.Instance.NomAffichageConnecte ?? "")
+            : nomAffichageUtilisateurCourant;
+        set => nomAffichageUtilisateurCourant = value ?? "";
     }
 
     [JsonProperty("price")]
@@ -210,10 +229,12 @@ public class Offre : ObservableObject
     #region Methodes
 
     /// <summary>
-    /// Rafraîchit en direct le compte à rebours de réservation et la visibilité des boutons d'action en XAML
+    /// Rafraîchit en direct le compte à rebours de réservation et la visibilité des boutons d'action en XAML.
+    /// Liée à : MarcheVueModele, FicheCarteVueModele
     /// </summary>
     public void ActualiserAffichageOffre()
     {
+        // OnPropertyChanged force l'interface graphique à réévaluer chaque propriété liée à cette offre
         OnPropertyChanged(nameof(EstMonOffre));
         OnPropertyChanged(nameof(EstReservee));
         OnPropertyChanged(nameof(EstReserveeActivement));
@@ -266,12 +287,39 @@ public class Offre : ObservableObject
     /// </summary>
     public bool ReservationEstExpiree => EstReservee && dateExpiration.HasValue && SecondesRestantesReservation <= 0;
 
-    public bool EstMonOffre => !string.IsNullOrWhiteSpace(vendeur) &&
-        string.Equals(vendeur.Trim(), UtilisateurCourant.Trim(), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Compare une identité reçue du serveur (vendeur ou réservataire) avec l'utilisateur actuellement connecté.
+    /// Liée à : ServiceAPI, MarcheVueModele, FicheCarteVueModele
+    /// </summary>
+    private bool CorrespondAUtilisateurCourant(string? identiteServeur)
+    {
+        if (string.IsNullOrWhiteSpace(identiteServeur))
+            return false;
 
-    public bool EstReserveeParMoi => EstReserveeActivement &&
-        !string.IsNullOrWhiteSpace(reservePar) &&
-        string.Equals(reservePar.Trim(), UtilisateurCourant.Trim(), StringComparison.OrdinalIgnoreCase);
+        string valeur = identiteServeur.Trim();
+        string login = UtilisateurCourant.Trim();
+        string nomAffiche = NomAffichageUtilisateurCourant.Trim();
+
+        // StringComparison.OrdinalIgnoreCase ignore la casse (majuscules/minuscules) lors de la comparaison des pseudos
+        if (!string.IsNullOrWhiteSpace(login) &&
+            (string.Equals(valeur, login, StringComparison.OrdinalIgnoreCase) ||
+             valeur.StartsWith(login + " ", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(nomAffiche) &&
+            string.Equals(valeur, nomAffiche, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool EstMonOffre => CorrespondAUtilisateurCourant(vendeur);
+
+    public bool EstReserveeParMoi => EstReserveeActivement && CorrespondAUtilisateurCourant(reservePar);
 
     public bool EstReserveeParAutre => EstReserveeActivement && !EstReserveeParMoi;
 
@@ -369,11 +417,16 @@ public class Offre : ObservableObject
             DateTime expUtc = dateExpiration.Value.Kind == DateTimeKind.Utc
                 ? dateExpiration.Value
                 : dateExpiration.Value.ToUniversalTime();
+            // TimeSpan.FromSeconds convertit le nombre de secondes restantes en format minutes:secondes
             TimeSpan restant = TimeSpan.FromSeconds(secRestantes);
             return $"⏱️ Expire à {expUtc.ToLocalTime():HH:mm:ss} ({(int)restant.TotalMinutes:D2}:{restant.Seconds:D2} restantes)";
         }
     }
 
+    /// <summary>
+    /// Retourne une description textuelle courte de l'offre (numéro, carte, prix et statut).
+    /// Liée à : Carte, MarcheVueModele
+    /// </summary>
     public override string ToString()
     {
         return $"Offre #{Identifiant} - {Carte?.NomComplet ?? IdentifiantCarte} à {PrixReelFormate} ({StatutLibelle})";

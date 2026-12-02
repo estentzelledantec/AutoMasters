@@ -8,14 +8,17 @@ Projet réalisé en binôme par **Ewenn** et **Maxime** (BTS SIO SLAM — 2ème 
 
 **AutoMasters** est une application cliente multi-plateforme (**.NET 10 MAUI** pour **Android** et **Windows**) respectant strictement le patron **MVVM** (`Modeles`, `Vues`, `VuesModeles`, `Services`) et connectée en **HTTPS** ainsi qu'en **SignalR** à l'API officielle du Groupe 2 (`https://api-cartes-g2.fldsio.com/`).
 
-Conformément aux exigences du cahier des charges, **le serveur est l'unique source de vérité** pour les cours, les raretés, les propriétés, les soldes, les réservations, l'exécution des ordres conditionnels et la validation des transactions :
+Conformément aux exigences du cahier des charges, **le serveur est l'unique source de vérité** pour les cours, les raretés, les tirages de boosters, les propriétés, les soldes, les réservations, l'exécution des ordres conditionnels et la validation des transactions :
 
-- **Authentification sécurisée (`EF001–EF004`)** : Connexion via `POST /auth/login`, conservation chiffrée des jetons dans `SecureStorage`, renouvellement unique via `POST /auth/refresh` sur réponse `401`, et déconnexion propre fermant le flux SignalR et purgeant le cache de lecture privé.
-- **Catalogue officiel (`EF010–EF014`, `RM001`, `RM002`)** : Grille 2 colonnes consommant `GET /cards` avec recherche textuelle (annulation des requêtes obsolètes via `CancellationTokenSource`), filtrage par marque et par rareté, tri (`A-Z`, cours croissant/décroissant, rareté), pagination sans doublon et repli explicite sur le cache hors ligne en cas de coupure réseau (`REC14`).
-- **Fiche carte & flux temps réel SignalR (`EF020–EF024`, `REC03`, `REC04`)** : Affichage fidèle des données `GET /cards/{id}`, courbe d'historique `GET /cards/{id}/quotes` sélectionnable (`5`, `10` ou `20` relevés), mise à jour immédiate (`< 2 s`) dès réception d'un événement `quote.updated` sur `/hubs/market` et signalement explicite en cas d'interruption du flux temps réel.
-- **Place de Marché & Réservations (`EF030–EF034`, `RM004–RM006`)** : Publication (`POST /offers`), modification (`PATCH /offers/{id}`), retrait (`DELETE /offers/{id}`), réservation temporaire (`POST /offers/{id}/reservations`, `DELETE /reservations/{id}`) avec compte à rebours UTC et resynchronisation automatique à expiration (`REC08`), et achat immédiat (`POST /orders/buy`) protégé par en-tête `Idempotency-Key` et validé uniquement sur réception d'un `RecuTransaction` serveur contenant `transactionId`.
+- **Authentification sécurisée & Inscription (`EF001–EF004`)** : Connexion via `POST /auth/login` et création de compte joueur via `POST /auth/register` (dotation serveur de 25 000 € + 1 carte + 3 boosters), conservation chiffrée des jetons dans `SecureStorage`, renouvellement unique via `POST /auth/refresh` sur réponse `401`, et déconnexion propre fermant le flux SignalR et purgeant intégralement les caches privés.
+- **Catalogue officiel & Cache partagé (`EF010–EF014`, `RM001`, `RM002`)** : Grille 2 colonnes consommant `GET /cards` avec recherche textuelle annulable (`CancellationTokenSource`), filtrage par marque et rareté, tri (`A-Z`, cours croissant/décroissant, rareté), pagination sans doublon, mise à jour des cotations en mémoire et repli explicite sur le cache hors ligne en cas de coupure réseau (`REC14`).
+- **Fiche carte & Flux temps réel SignalR (`EF020–EF024`, `REC03`, `REC04`)** : Affichage fidèle des données `GET /cards/{id}`, courbe d'historique `GET /cards/{id}/quotes` sélectionnable (`5`, `10` ou `20` relevés), mise à jour immédiate (`< 2 s`) en mémoire dès réception d'un événement `quote.updated` sur `/hubs/market` et signalement explicite en cas d'interruption du flux temps réel.
+- **Boosters gratuits officiels côté serveur (`GET /boosters`, `POST /boosters/open`, `booster.opened`)** : Stock personnel de 3 boosters gratuits rechargés par le serveur (1 toutes les 30 minutes, compte à rebours local calculé depuis `serverTime` et `rechargeInSeconds` sans appel API chaque seconde), ouverture sans corps de requête protégée par une clé `Idempotency-Key` liée au compte (conservée sur perte réseau, `429` ou `500`), animation interactive de révélation des 3 exemplaires tirés par le serveur (`acquisitionCost = 0`), actualisation unique de `GET /portfolio` et `GET /boosters`, écoute de l'événement privé `booster.opened` et isolation stricte entre comptes (`alice` / `bob`).
+- **Place de Marché à la demande & Réservations (`EF030–EF034`, `RM004–RM006`)** : Chargement des offres à la demande uniquement pour le petit lot affiché (8 cartes max, concurrence plafonnée à 3), publication (`POST /offers`), modification (`PATCH /offers/{id}`), retrait (`DELETE /offers/{id}`), réservation temporaire (`POST /offers/{id}/reservations`, `DELETE /reservations/{id}`) avec compte à rebours UTC (`REC08`), et achat immédiat (`POST /orders/buy`) protégé par `Idempotency-Key` et validé uniquement sur réception d'un `RecuTransaction` serveur contenant `transactionId`.
 - **Ordres conditionnels serveur (`EF040–EF044`, `RM007`, `RM008`)** : Création, modification de seuil et annulation via `GET / POST / PATCH / DELETE /conditional-orders` sans aucun moteur d'exécution côté client, avec resynchronisation immédiate sur conflit `409` (`REC10`).
-- **Portefeuille, Cadeaux & Journal d'activité (`EF050–EF064`, `RM009–RM012`)** : Valorisation officielle, solde liquide et plus/moins-values issus de `GET /portfolio` (gestion propre des coûts nuls/absents), dons irréversibles via `POST /gifts` après confirmation, et historique combinant `GET /transactions`, `GET /notifications` et `PATCH /notifications/{id}/read`.
+- **Portefeuille, Cadeaux & Journal d'activité (`EF050–EF064`, `RM009–RM012`)** : Valorisation officielle, solde liquide et plus/moins-values issus de `GET /portfolio` (gestion propre des coûts nuls/absents), dons irréversibles via `POST /gifts` après confirmation, et historique combinant `GET /transactions`, `GET /notifications` et `PATCH /notifications/{id}/read` (avec filtre `Boosters`).
+- **Accessibilité & Ressources centralisées (`UX004`, `ENF009`)** : Libellés `SemanticProperties.Description` sur les contrôles interactifs des 8 pages pour les lecteurs d'écran, et centralisation des textes partagés dans `Resources/Strings/TextesApplication.resx` (`TextesApplication.cs`) avec formats locaux `fr-FR` et dates converties en fuseau local (`RM011`).
+- **Gestion stricte de `HTTP 429` (`Retry-After`) & Cycle de vie des écrans** : Arrêt immédiat des lots en cours dès le premier `429 Too Many Requests`, suspension des nouveaux appels pendant la durée `Retry-After` (ou attente croissante `5s/10s/20s/30s`), conservation à l'écran des données précédentes avec mention *« Actualisation temporairement suspendue »*, et désabonnement systématique des écrans dans `OnDisappearing`.
 
 ---
 
@@ -49,18 +52,20 @@ dotnet build AutoMasters.slnx
 ```powershell
 dotnet test AutoMasters.Tests/AutoMasters.Tests.csproj
 ```
-La suite xUnit vérifie de manière déterministe (sans dépendre d'un réseau externe grâce à `GestionnaireHttpSimule`) :
+La suite xUnit (**37 tests automatisés**) vérifie de manière déterministe via `GestionnaireHttpSimule` :
 - la précision `decimal` sans altération des cours (`RM001`, `RM012`), les calculs de portefeuille gagnant/perdant/coût nul/vide (`REC11`) et l'expiration des réservations (`REC08`),
-- les réponses HTTP `200`, `400`, `401` (renouvellement `/auth/refresh` réussi ou expiré `REC15`), `403`, `404`, `409` (`OFFER_NOT_AVAILABLE`, `ORDER_ALREADY_EXECUTED`), `422` (`INSUFFICIENT_FUNDS`), `429`, `500`, ainsi que les pertes réseau, délais dépassés, JSON malformés, le refus de HTTP en clair et l'idempotence (`RM005`, `RM006`),
-- les ViewModels et la réactivité temps réel SignalR (`REC02`, `REC03`, `REC04`, `REC09`, `REC10`, `REC12`, `REC13`, `REC14`).
+- les réponses HTTP `200`, `400`, `401` (renouvellement `/auth/refresh` réussi ou expiré `REC15`), `403`, `404`, `409` (`OFFER_NOT_AVAILABLE`, `ORDER_ALREADY_EXECUTED`, `NO_BOOSTERS_AVAILABLE`, `BOOSTER_CATALOG_INCOMPLETE`), `422` (`INSUFFICIENT_FUNDS`, `INVALID_IDEMPOTENCY_KEY`), `429` (`Retry-After`), `500`, ainsi que les pertes réseau, délais dépassés, JSON malformés, le refus de HTTP en clair et l'idempotence (`RM005`, `RM006`),
+- le contrat serveur des **Boosters** (`GET /boosters`, `POST /boosters/open` sans corps, réutilisation de clé d'idempotence et isolation stricte entre `alice` et `bob`),
+- la sobriété réseau sur un **catalogue simulé de 300 cartes** (`<= 8` lectures d'offres avec concurrence `<= 3`, `0` appel réseau lors des variations `quote.updated`, pause `429 Retry-After` et conservation des données déjà affichées),
+- le parcours inter-comptes (`Bob` publie une offre sur la 250ème carte → `Charlie` la voit immédiatement sur le Marché), la réservation G2 sans champ `buyer` dans *Mes Réservations* et la présence des réservations/ordres actifs dans le journal *Activité*.
 
 ---
 
 ## 3. Configuration API et comptes de démonstration
 
 - **URL de base HTTPS** : `https://api-cartes-g2.fldsio.com/` (configurable par injection dans le constructeur de `ServiceAPI`, qui refuse toute adresse distante HTTP non chiffrée).
-- **Hub temps réel SignalR** : `https://api-cartes-g2.fldsio.com/hubs/market` (`quote.updated`, `offer.updated`, `reservation.updated`, `order.executed`, `gift.received`).
-- **Comptes étudiants de démonstration** : `alice`, `bob`, `charlie`.
+- **Hub temps réel SignalR** : `https://api-cartes-g2.fldsio.com/hubs/market` (`quote.updated`, `offer.updated`, `reservation.updated`, `order.executed`, `gift.received`, `booster.opened`).
+- **Comptes étudiants de démonstration** : `alice`, `bob`, `charlie` (ou création d'un nouveau compte via `POST /auth/register`).
   *(Conformément à `ENF011` et à la section 12, aucun mot de passe ni jeton secret n'est stocké dans le dépôt Git.)*
 
 ---
@@ -68,16 +73,20 @@ La suite xUnit vérifie de manière déterministe (sans dépendre d'un réseau e
 ## 4. Structure du dépôt
 
 - `AutoMasters/` : Projet client `.NET MAUI` multi-ciblé (`net10.0`, `net10.0-android`, `net10.0-windows10.0.19041.0`)
-  - `Modeles/` : Modèles métier typés `decimal` et horodatages UTC convertis en heure locale (`Carte`, `PointCotationMarche`, `CartePossedee`, `Portefeuille`, `Offre`, `OrdreConditionnel`, `RecuTransaction`, `TransactionActivite`, `DemandeConnexion`, `ReponseConnexion`, `ErreurApi`).
+  - `Modeles/` : Modèles métier typés `decimal` et horodatages UTC convertis en heure locale (`Carte`, `PointCotationMarche`, `CartePossedee`, `Portefeuille`, `Booster` / `StockBooster` / `CarteAttribueeBooster`, `Offre`, `OrdreConditionnel`, `RecuTransaction`, `TransactionActivite`, `DemandeConnexion`, `ReponseConnexion`, `ErreurApi`, `LimitationDebitApiException`).
   - `Services/` : Contrats injectables `IServiceAPI` / `IServiceTempsReel` et implémentations `ServiceAPI` / `ServiceTempsReel`.
-  - `VuesModeles/` : ViewModels MVVM découplés de l'interface (`CommunityToolkit.Mvvm`).
-  - `Vues/` : 8 pages XAML utilisant exclusivement des `DataTrigger` pour le style dynamique.
-  - `Platforms/Android/` & `Platforms/Windows/` : Manifestes et points d'entrée natifs (`usesCleartextTraffic="false"` sur Android).
-- `AutoMasters.Tests/` : Projet de tests automatisés xUnit (`ModelesEtReglesMetierTests`, `ServiceApiTests`, `VuesModelesEtTempsReelTests`, `GestionnaireHttpSimule`).
-- `Preparation_Oral_Ewenn_Maxime.html` : Dossier technique complet (répartition 50/50 de l'oral, diagrammes UML §8–9, dictionnaire de données, sécurité §12, matrice de traçabilité et feuille de recette `REC01–REC15`).
+  - `VuesModeles/` : 9 ViewModels MVVM découplés de l'interface (`CommunityToolkit.Mvvm`, dont `BoosterVueModele`).
+  - `Vues/` : 8 pages XAML utilisant exclusivement des `DataTrigger` pour le style dynamique, dotées de `SemanticProperties.Description` (`UX004`) et gérant proprement `OnAppearing` / `OnDisappearing`.
+  - `Resources/Strings/` : Ressources centralisées `TextesApplication.resx` et `TextesApplication.cs` (`ENF009`).
+  - `Platforms/Android/` & `Platforms/Windows/` : Manifestes et points d'entrée natifs (`usesCleartextTraffic="false"` et `EmbedAssembliesIntoApk=true` sur Android).
+- `AutoMasters.Tests/` : Projet de tests automatisés xUnit (`ModelesEtReglesMetierTests`, `ServiceApiTests`, `VuesModelesEtTempsReelTests`, `BoostersEtLimitationDebitTests`, `GestionnaireHttpSimule`).
+- `Preparation_Oral_Ewenn_Maxime.html` : Dossier technique complet (répartition 50/50 de l'oral incluant Boosters et sobriété réseau `429`, diagrammes UML §8–9, dictionnaire de données, sécurité §12, matrice de traçabilité et feuille de recette `REC01–REC15`).
 
 ---
 
-## 5. Particularité documentée de l'API externe (§2.3)
+## 5. Particularité documentée de l'API externe & Sobriété réseau (§2.3)
 
-- Le schéma OpenAPI officiel (`/openapi/v1.json`) expose les offres par carte via `GET /cards/{id}/offers` (ainsi que le compteur `offersCount` sur `GET /cards`) plutôt qu'une route globale unique `GET /offers`. Pour afficher la place de marché complète sans jamais détourner d'autre point de terminaison, `ServiceAPI.RecupererOffresAsync()` interroge `GET /cards/{id}/offers` avec concurrence bornée sur les cartes ayant des offres actives et se resynchronise automatiquement sur réception des événements SignalR `offer.updated` et `reservation.updated`.
+- Le schéma OpenAPI officiel (`/openapi/v1.json`) expose les offres par carte via `GET /cards/{id}/offers` plutôt qu'une route globale unique `GET /offers`. Afin d'éviter tout balayage massif d'un catalogue de 300 cartes et toute rafale HTTP :
+  1. `MarcheVueModele` charge uniquement le petit lot de cartes affiché à l'écran (`8` cartes maximum par tranche, concurrence limitée à `3`) et `OrdresVueModele` n'interroge que les cartes engagées du portefeuille de l'utilisateur.
+  2. Les variations de cours (`quote.updated`) mettent à jour les prix uniquement en mémoire sans jamais recharger les offres, tandis que le catalogue, le portefeuille et les offres récemment lues sont partagés en cache entre écrans.
+  3. Dès réception d'un code `429 Too Many Requests`, le lot en cours s'interrompt immédiatement, les nouveaux appels sont suspendus pendant la durée `Retry-After` et l'interface conserve les dernières données valides à l'écran.

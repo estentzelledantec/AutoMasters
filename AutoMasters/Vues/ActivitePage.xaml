@@ -4,9 +4,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:AutoMasters.VuesModeles"
              xmlns:modeles="clr-namespace:AutoMasters.Modeles"
+             xmlns:res="clr-namespace:AutoMasters.Resources.Strings"
              x:Class="AutoMasters.Vues.ActivitePage"
              x:DataType="vm:ActiviteVueModele"
-             Title="Activité"
+             Title="{x:Static res:TextesApplication.OngletActivite}"
              BackgroundColor="#10080B"
              Shell.NavBarIsVisible="False">
 
@@ -29,6 +30,7 @@
             <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
                 <Button Text="↻"
                         Command="{Binding ChargerActivitesCommand}"
+                        SemanticProperties.Description="Actualiser le journal d'activité et les notifications"
                         BackgroundColor="#1A0E12"
                         TextColor="#FFFFFF"
                         FontSize="16"
@@ -36,8 +38,9 @@
                         CornerRadius="12"
                         HeightRequest="42"
                         WidthRequest="44" />
-                <Button Text="Déconnexion"
+                <Button Text="{x:Static res:TextesApplication.BoutonDeconnexion}"
                         Command="{Binding SeDeconnecterCommand}"
+                        SemanticProperties.Description="Se déconnecter du compte et effacer la session locale"
                         BackgroundColor="#2A1215"
                         TextColor="#E63946"
                         FontSize="12"
@@ -155,6 +158,14 @@
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
+                <Button Text="⚡ Boosters" Command="{Binding FiltrerParTypeCommand}" CommandParameter="BOOSTER" BackgroundColor="#1A0E12" TextColor="#FBBF24" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="BOOSTER">
+                            <Setter Property="BackgroundColor" Value="#D97706" />
+                            <Setter Property="TextColor" Value="#10080B" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
                 <Button Text="🔔 Notifications" Command="{Binding FiltrerParTypeCommand}" CommandParameter="NOTIFICATION" BackgroundColor="#1A0E12" TextColor="#10B981" FontSize="12" FontAttributes="Bold" CornerRadius="16" HeightRequest="36" Padding="14,0">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding FiltreSelectionne}" Value="NOTIFICATION">
@@ -180,7 +191,7 @@
 
         <!-- Liste chronologique des transactions et notifications -->
         <RefreshView Grid.Row="4"
-                     IsRefreshing="{Binding EstOccupe}"
+                     IsRefreshing="{Binding EstEnActualisation}"
                      Command="{Binding ChargerActivitesCommand}"
                      RefreshColor="#E63946">
             <CollectionView ItemsSource="{Binding Activites}"
@@ -189,24 +200,6 @@
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
                 </CollectionView.ItemsLayout>
-
-                <CollectionView.EmptyView>
-                    <VerticalStackLayout VerticalOptions="Center"
-                                         HorizontalOptions="Center"
-                                         Padding="32"
-                                         Spacing="10">
-                        <Label Text="📜" FontSize="44" HorizontalTextAlignment="Center" />
-                        <Label Text="Aucune opération enregistrée"
-                               TextColor="#FFFFFF"
-                               FontSize="17"
-                               FontAttributes="Bold"
-                               HorizontalTextAlignment="Center" />
-                        <Label Text="Vos achats, ventes, réservations, ordres automatiques, cadeaux et notifications serveur apparaîtront ici."
-                               TextColor="#A0A0A0"
-                               FontSize="13"
-                               HorizontalTextAlignment="Center" />
-                    </VerticalStackLayout>
-                </CollectionView.EmptyView>
 
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="modeles:TransactionActivite">
@@ -235,6 +228,9 @@
                                         </DataTrigger>
                                         <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="ORDRE AUTO">
                                             <Setter Property="BackgroundColor" Value="#8B5CF6" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Border" Binding="{Binding TypeOperation}" Value="BOOSTER">
+                                            <Setter Property="BackgroundColor" Value="#D97706" />
                                         </DataTrigger>
                                         <DataTrigger TargetType="Border" Binding="{Binding EstNotification}" Value="True">
                                             <Setter Property="BackgroundColor" Value="#0D9488" />
@@ -300,6 +296,26 @@
                 </CollectionView.ItemTemplate>
             </CollectionView>
         </RefreshView>
+
+        <!-- État vide autonome compatible WinUI et Android sans bloquer le glisser-actualiser -->
+        <VerticalStackLayout Grid.Row="4"
+                             IsVisible="{Binding AucuneActiviteAffichee}"
+                             InputTransparent="True"
+                             VerticalOptions="Center"
+                             HorizontalOptions="Center"
+                             Padding="32"
+                             Spacing="10">
+            <Label Text="📜" FontSize="44" HorizontalTextAlignment="Center" />
+            <Label Text="{x:Static res:TextesApplication.EtatVideActiviteTitre}"
+                   TextColor="#FFFFFF"
+                   FontSize="17"
+                   FontAttributes="Bold"
+                   HorizontalTextAlignment="Center" />
+            <Label Text="{x:Static res:TextesApplication.EtatVideActiviteDescription}"
+                   TextColor="#A0A0A0"
+                   FontSize="13"
+                   HorizontalTextAlignment="Center" />
+        </VerticalStackLayout>
 
     </Grid>
 </ContentPage>

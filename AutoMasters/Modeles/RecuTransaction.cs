@@ -23,10 +23,18 @@ public class RecuTransaction
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json pour lire le reçu d'achat ou de don renvoyé par le serveur.
+    /// Liée à : ServiceAPI, MarcheVueModele, FicheCarteVueModele, GarageVueModele
+    /// </summary>
     public RecuTransaction()
     {
     }
 
+    /// <summary>
+    /// Initialise un reçu de transaction officiel avec son identifiant serveur, son statut, son montant et son horodatage.
+    /// Liée à : ServiceAPI, MarcheVueModele, FicheCarteVueModele, GarageVueModele
+    /// </summary>
     public RecuTransaction(
         string identifiantTransaction,
         string statut,

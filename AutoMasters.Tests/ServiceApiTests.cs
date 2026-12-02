@@ -33,13 +33,22 @@ public class ServiceApiTests
 
     #region Methodes
 
+    /// <summary>
+    /// Vérifie l'exigence de sécurité (§12) : le constructeur de ServiceAPI refuse une URL HTTP non chiffrée vers un serveur distant afin d'imposer HTTPS.
+    /// Teste : ServiceAPI.
+    /// </summary>
     [Fact]
     public void Constructeur_RefuseUrlHttpNonChiffreeVersServeurDistant_SecuriteSection12()
     {
+        // Assert.Throws vérifie qu'une méthode synchrone lève bien l'exception attendue (ici InvalidOperationException).
         Assert.Throws<InvalidOperationException>(() =>
             new ServiceAPI(null, null, "http://api-cartes-g2.fldsio.com/"));
     }
 
+    /// <summary>
+    /// Vérifie le cycle complet d'authentification (REC01, EF004) : stockage du jeton JWT et de l'utilisateur à la connexion, mise en cache du catalogue, puis purge complète de la session et du cache privé à la déconnexion.
+    /// Teste : ServiceAPI, ServiceTempsReel, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task SeConnecterEtSeDeconnecter_GereSessionEtPurgeCachePrive_REC01()
     {
@@ -74,6 +83,10 @@ public class ServiceApiTests
         Assert.Empty(service.ObtenirCatalogueCacheHorsLigne());
     }
 
+    /// <summary>
+    /// Vérifie la reprise transparente après expiration du jeton (REC15) : sur un premier HTTP 401, ServiceAPI appelle une seule fois /auth/refresh puis rejoue la requête initiale avec le nouveau jeton.
+    /// Teste : ServiceAPI, Portefeuille, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task Requete401_TenteUneSeuleFoisRefreshPuisRejoueRequete_REC15()
     {
@@ -116,6 +129,10 @@ public class ServiceApiTests
         Assert.Equal("nouveau-jwt", service.Jeton);
     }
 
+    /// <summary>
+    /// Vérifie que si le rafraîchissement du jeton (/auth/refresh) renvoie lui aussi 401, ServiceAPI ne boucle pas indéfiniment, purge la session et lève une UnauthorizedAccessException (REC15).
+    /// Teste : ServiceAPI, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task Requete401_SiRefreshEchoue_PurgeSessionSansBoucleInfinie_REC15()
     {
@@ -134,11 +151,16 @@ public class ServiceApiTests
         var service = new ServiceAPI(gestionnaire);
         service.DefinirSessionPourTest("alice", "jwt-expire", "refresh-expire");
 
+        // Assert.ThrowsAsync vérifie qu'une méthode asynchrone échoue bien avec le type d'exception attendu.
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RecupererPortefeuilleAsync());
         Assert.Equal(1, appelsRefresh);
         Assert.False(service.EstAuthentifie);
     }
 
+    /// <summary>
+    /// Vérifie la récupération paginée du catalogue sans doublon lorsqu'une carte apparaît sur deux pages consécutives, et contrôle que l'historique des cours conserve les montants exacts du serveur (RM001, EF014).
+    /// Teste : ServiceAPI, Carte, PointCotationMarche, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task RecupererCatalogueetHistoriqueCours_PagineSansDoublonEtSansReechelonnerCours_RM001_EF014()
     {
@@ -183,6 +205,10 @@ public class ServiceApiTests
         Assert.Equal(17.10m, historique[1].Prix);
     }
 
+    /// <summary>
+    /// Vérifie qu'un achat d'offre transmet l'en-tête Idempotency-Key et l'identifiant d'offre en POST, mémorise X-Correlation-ID et retourne un reçu validé par le serveur (RM005, RM006, REC05).
+    /// Teste : ServiceAPI, RecuTransaction, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task AcheterOffreAsync_EnvoieCleIdempotenceEtValideRecuServeur_RM005_RM006_REC05()
     {
@@ -213,6 +239,10 @@ public class ServiceApiTests
         Assert.Contains(@"""offerId"":""offre-42""", derniereReq.CorpsJson);
     }
 
+    /// <summary>
+    /// Vérifie qu'une réponse HTTP 200 sans identifiant de transaction est rejetée afin de ne jamais valider un achat incomplet ou ambigu (RM005).
+    /// Teste : ServiceAPI, RecuTransaction, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task AcheterOffreAsync_RefuseReponse200SansTransactionId_RM005()
     {
@@ -222,10 +252,15 @@ public class ServiceApiTests
         var service = new ServiceAPI(gestionnaire);
         service.DefinirSessionPourTest("charlie", "jwt-charlie");
 
+        // Assert.ThrowsAsync confirme que ServiceAPI refuse explicitement cette réponse incomplète.
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.AcheterOffreAsync("offre-42", "cle-idem-sans-tx"));
     }
 
+    /// <summary>
+    /// Test paramétré vérifiant que les codes d'erreur HTTP métier (400, 403, 404, 409, 422, 429 et 500) sont traduits en messages français compréhensibles sans jamais exposer de trace technique interne (StackTrace) sur une erreur 500 (§12, §14.2, REC06, REC07, REC10, REC13).
+    /// Teste : ServiceAPI, GestionnaireHttpSimule.
+    /// </summary>
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, @"{""code"":""INVALID_INPUT"",""message"":""Champ manquant""}", "Champ manquant")]
     [InlineData(HttpStatusCode.Forbidden, @"{""code"":""FORBIDDEN""}", "non autorisée")]
@@ -246,7 +281,8 @@ public class ServiceApiTests
         var service = new ServiceAPI(gestionnaire);
         service.DefinirSessionPourTest("bob", "jwt-bob");
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        // Assert.ThrowsAnyAsync accepte InvalidOperationException ainsi que ses classes dérivées (comme LimitationDebitApiException pour le statut 429).
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
             service.AcheterOffreAsync("offre-test", "cle-test"));
 
         Assert.Contains(fragmentAttendu, exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -254,10 +290,15 @@ public class ServiceApiTests
         Assert.DoesNotContain("StackTrace", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Vérifie la gestion des pannes techniques critiques : coupure réseau pendant un don, délai d'attente dépassé lors d'une mise en vente et JSON corrompu sur le catalogue doivent tous lever une erreur explicite sans annoncer de faux succès (§14.2).
+    /// Teste : ServiceAPI, Carte, CartePossedee, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task PanneReseauEtTimeoutEtJsonMalforme_LeventErreurExpliciteSansAnnoncerSucces_Point1_Section14_2()
     {
         // 1. Perte réseau pendant un don (POST /gifts) : ne doit jamais annoncer que la carte a été offerte !
+        // HttpRequestException simule une coupure réseau ou un serveur injoignable.
         var gestionnairePanne = new GestionnaireHttpSimule((_, _) =>
             throw new HttpRequestException("Network unreachable"));
         var servicePanne = new ServiceAPI(gestionnairePanne);
@@ -270,6 +311,7 @@ public class ServiceApiTests
         Assert.False(servicePanne.EstConnexionEnDirect);
 
         // 2. Délai dépassé (Timeout)
+        // TaskCanceledException est l'exception levée par HttpClient quand le délai d'attente (timeout) expire.
         var gestionnaireTimeout = new GestionnaireHttpSimule((_, _) =>
             throw new TaskCanceledException("Request timed out"));
         var serviceTimeout = new ServiceAPI(gestionnaireTimeout);
@@ -286,6 +328,10 @@ public class ServiceApiTests
             serviceJson.RecupererCatalogueAsync());
     }
 
+    /// <summary>
+    /// Vérifie que le fil d'activité regroupe les transactions et les notifications serveur (avec signe négatif sur un achat et statut non lu sur une notification), puis permet de marquer une notification comme lue (EF062, EF064).
+    /// Teste : ServiceAPI, Activite, GestionnaireHttpSimule.
+    /// </summary>
     [Fact]
     public async Task ActivitesEtNotifications_CombineTransactionsEtMarqueNotificationLue_EF062_EF064()
     {

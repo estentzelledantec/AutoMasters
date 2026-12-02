@@ -28,10 +28,18 @@ public class TransactionActivite
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé par Newtonsoft.Json pour désérialiser les transactions et notifications de l'API.
+    /// Liée à : ServiceAPI, ActiviteVueModele
+    /// </summary>
     public TransactionActivite()
     {
     }
 
+    /// <summary>
+    /// Initialise une entrée d'activité (transaction ou notification) avec son type normalisé, son montant et sa date.
+    /// Liée à : ServiceAPI, ActiviteVueModele
+    /// </summary>
     public TransactionActivite(
         string identifiant,
         string typeOperation,
@@ -171,9 +179,15 @@ public class TransactionActivite
 
     #region Methodes
 
+    /// <summary>
+    /// Uniformise le type d'opération envoyé par le serveur (en anglais ou français) vers une catégorie lisible unique.
+    /// Liée à : ServiceAPI, ActiviteVueModele
+    /// </summary>
     public static string NormaliserCategorieOperation(string? typeBrut)
     {
         string t = (typeBrut ?? "").Trim().ToUpperInvariant();
+        if (t.Contains("BOOSTER"))
+            return "BOOSTER";
         if (t.Contains("BUY") || t.Contains("ACHAT") || t.Contains("PURCHASE"))
             return "ACHAT";
         if (t.Contains("SELL") || t.Contains("SALE") || t.Contains("VENTE") || t.Contains("OFFER"))
@@ -202,6 +216,8 @@ public class TransactionActivite
                 return "Confirmée";
             if (s == "pending" || s == "active")
                 return "En cours";
+            if (s == "reserved")
+                return "Réservée";
             if (s == "cancelled" || s == "canceled")
                 return "Annulée";
             if (s == "expired")
@@ -231,9 +247,13 @@ public class TransactionActivite
         }
     }
 
-    // RM011 : affichage dans le fuseau horaire local de l'appareil
+    // RM011 : DateTimeOffset.ToLocalTime() convertit l'heure UTC du serveur vers le fuseau local et CultureInfo("fr-FR") applique le format français
     public string DateFormatee => dateOperation.ToLocalTime().ToString("dd/MM/yyyy à HH:mm:ss", CultureInfo.GetCultureInfo("fr-FR"));
 
+    /// <summary>
+    /// Retourne un résumé textuel de l'opération (catégorie, titre, montant et date) pour l'affichage ou les logs.
+    /// Liée à : Carte, ActiviteVueModele
+    /// </summary>
     public override string ToString()
     {
         return $"[{TypeOperation}] {Titre} - {MontantFormate} ({DateFormatee})";

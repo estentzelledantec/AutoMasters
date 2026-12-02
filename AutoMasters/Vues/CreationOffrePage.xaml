@@ -37,6 +37,7 @@
                     WidthRequest="40"
                     HeightRequest="40"
                     Padding="0"
+                    SemanticProperties.Description="Fermer la fenêtre de création d'offre"
                     Command="{Binding AnnulerCommand}" />
             </Grid>
 
@@ -102,7 +103,7 @@
                                         HeightRequest="50"
                                         WidthRequest="64"
                                         BackgroundColor="#242426">
-                                        <Image Source="{Binding Carte.ImageUrl}" Aspect="AspectFill" />
+                                        <Image Source="{Binding Carte.ImageUrlVignette}" Aspect="AspectFill" />
                                     </Border>
 
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -147,6 +148,7 @@
                         Grid.Column="1"
                         Text="Appliquer le cours"
                         Command="{Binding AppliquerCoursOfficielCommand}"
+                        SemanticProperties.Description="Remplir automatiquement le prix avec le cours officiel actuel"
                         BackgroundColor="#241317"
                         BorderColor="#E63946"
                         BorderWidth="1"
@@ -170,6 +172,7 @@
                         TextColor="#FFFFFF"
                         Keyboard="Numeric"
                         FontSize="16"
+                        SemanticProperties.Description="Prix de vente demandé en euros"
                         Text="{Binding PrixSaisi}" />
                 </Border>
                 <Label
@@ -204,6 +207,7 @@
                     HeightRequest="50"
                     CornerRadius="10"
                     IsEnabled="{Binding EstDisponible}"
+                    SemanticProperties.Description="Publier l'offre de vente sur le marché officiel"
                     Command="{Binding CreerOffreCommand}" />
 
                 <Button
@@ -215,6 +219,7 @@
                     BorderWidth="1"
                     HeightRequest="44"
                     CornerRadius="10"
+                    SemanticProperties.Description="Annuler et revenir à l'écran précédent"
                     Command="{Binding AnnulerCommand}" />
             </VerticalStackLayout>
 

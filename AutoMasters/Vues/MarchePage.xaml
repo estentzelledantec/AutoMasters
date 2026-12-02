@@ -101,6 +101,7 @@
                         BackgroundColor="Transparent"
                         CancelButtonColor="#E63946"
                         HeightRequest="42"
+                        SemanticProperties.Description="Rechercher des offres de vente sur le marché"
                         Text="{Binding TexteRecherche}" />
                 </Border>
 
@@ -109,6 +110,7 @@
                     IsVisible="{Binding AFiltreCarteSpecifique}"
                     Text="Tout voir"
                     Command="{Binding EffacerFiltreCarteCommand}"
+                    SemanticProperties.Description="Afficher les offres de toutes les voitures"
                     BackgroundColor="#241317"
                     BorderColor="#E63946"
                     BorderWidth="1"
@@ -180,31 +182,15 @@
             </Border>
         </VerticalStackLayout>
 
-        <!-- Liste des offres de vente & Bouton flottant (+) -->
+        <!-- Liste des offres de vente, état vide fiable sur Windows/Android & Bouton flottant (+) -->
         <Grid Grid.Row="2">
             <RefreshView
-                IsRefreshing="{Binding EstOccupe}"
-                Command="{Binding ChargerOffresCommand}"
+                IsRefreshing="{Binding EstEnActualisation}"
+                Command="{Binding ActualiserOffresCommand}"
                 RefreshColor="#E63946">
                 <CollectionView
                     ItemsSource="{Binding OffresFiltrees}"
                     SelectionMode="None">
-                    <CollectionView.EmptyView>
-                        <VerticalStackLayout Spacing="12" HorizontalOptions="Center" VerticalOptions="Center" Padding="32">
-                            <Label Text="🏷️" FontSize="48" HorizontalOptions="Center" />
-                            <Label
-                                Text="Aucune offre active sur le marché"
-                                FontSize="18"
-                                FontAttributes="Bold"
-                                TextColor="#FFFFFF"
-                                HorizontalOptions="Center" />
-                            <Label
-                                Text="Publiez une offre de vente depuis votre portefeuille à l'aide du bouton +."
-                                FontSize="13"
-                                TextColor="#9CA3AF"
-                                HorizontalTextAlignment="Center" />
-                        </VerticalStackLayout>
-                    </CollectionView.EmptyView>
 
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="m:Offre">
@@ -269,7 +255,7 @@
                                             WidthRequest="84"
                                             BackgroundColor="#242426">
                                             <Image
-                                                Source="{Binding Carte.ImageUrl}"
+                                                Source="{Binding Carte.ImageUrlVignette}"
                                                 Aspect="AspectFill" />
                                         </Border>
 
@@ -445,6 +431,55 @@
                 </CollectionView>
             </RefreshView>
 
+            <!-- État vide explicite (rendu garanti sur Windows WinUI et Android sans bloquer le bouton +) -->
+            <ScrollView
+                IsVisible="{Binding AucuneOffreAffichee}"
+                VerticalOptions="Center"
+                HorizontalOptions="Center">
+                <Border
+                    Stroke="#331A20"
+                    StrokeThickness="1"
+                    BackgroundColor="#180D11"
+                    StrokeShape="RoundRectangle 16"
+                    Padding="22,20"
+                    Margin="12"
+                    MaximumWidthRequest="520">
+                    <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
+                        <Label Text="🏷️" FontSize="42" HorizontalTextAlignment="Center" />
+                        <Label
+                            Text="Aucune offre active sur cette page"
+                            FontSize="17"
+                            FontAttributes="Bold"
+                            TextColor="#FFFFFF"
+                            HorizontalTextAlignment="Center" />
+                        <Label
+                            Text="{Binding ResumeSelectionPage}"
+                            FontSize="12"
+                            TextColor="#D1D5DB"
+                            HorizontalTextAlignment="Center"
+                            LineBreakMode="WordWrap" />
+                        <Label
+                            Text="Tapez une marque ou un modèle dans la barre de recherche ci-dessus (ex : Porsche, Ferrari, Renault…) pour charger ses offres à la demande, ou passez à la page suivante."
+                            FontSize="12"
+                            TextColor="#9CA3AF"
+                            HorizontalTextAlignment="Center"
+                            LineBreakMode="WordWrap" />
+                        <Button
+                            Text="+ PUBLIER UNE OFFRE DE VENTE"
+                            Command="{Binding OuvrirCreationOffreCommand}"
+                            BackgroundColor="#E63946"
+                            TextColor="#FFFFFF"
+                            FontSize="12"
+                            FontAttributes="Bold"
+                            CornerRadius="10"
+                            HeightRequest="42"
+                            Padding="18,0"
+                            Margin="0,6,0,0"
+                            HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                </Border>
+            </ScrollView>
+
             <!-- Bouton flottant (+) pour publier une offre -->
             <Button
                 Text="+"
@@ -458,6 +493,7 @@
                 HorizontalOptions="End"
                 VerticalOptions="End"
                 Margin="0,0,12,16"
+                SemanticProperties.Description="Publier une nouvelle offre de vente"
                 Command="{Binding OuvrirCreationOffreCommand}" />
         </Grid>
 
@@ -477,6 +513,7 @@
                     Text="◀ Précédent"
                     Command="{Binding PagePrecedenteCommand}"
                     IsEnabled="{Binding PeutAllerPagePrecedente}"
+                    SemanticProperties.Description="Page précédente de la place de marché"
                     BackgroundColor="#241317"
                     TextColor="#FFFFFF"
                     BorderColor="#3D1E25"
@@ -494,6 +531,7 @@
                             Text="{Binding SaisiePage}"
                             Keyboard="Numeric"
                             ReturnCommand="{Binding AllerAPageCommand}"
+                            SemanticProperties.Description="Numéro de page du marché"
                             FontSize="12"
                             FontAttributes="Bold"
                             TextColor="#FFFFFF"
@@ -510,6 +548,7 @@
                     Text="Suivant ▶"
                     Command="{Binding PageSuivanteCommand}"
                     IsEnabled="{Binding PeutAllerPageSuivante}"
+                    SemanticProperties.Description="Page suivante de la place de marché"
                     BackgroundColor="#E63946"
                     TextColor="#FFFFFF"
                     CornerRadius="8"

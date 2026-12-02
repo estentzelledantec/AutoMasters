@@ -472,7 +472,7 @@
                 <span class="hero-badge">BTS SIO SLAM 2ÈME ANNÉE · .NET 10 MAUI (ANDROID &amp; WINDOWS) + API REST &amp; SIGNALR</span>
                 <h1>Organisation de l'Oral &amp; Répartition du Projet — Ewenn &amp; Maxime</h1>
                 <p>
-                    Application cliente multi-cible (<strong>Android</strong> &amp; <strong>Windows</strong>) connectée en <strong>HTTPS</strong> et <strong>SignalR</strong> (<code>/hubs/market</code>) à l'API officielle du Groupe 2 (<code>https://api-cartes-g2.fldsio.com/</code>), où le serveur demeure l'unique source de vérité des cours, des propriétés, des soldes, des ordres et des transactions, vérifiée par <strong>27 tests automatisés xUnit</strong>.
+                    Application cliente multi-cible (<strong>Android</strong> &amp; <strong>Windows</strong>) connectée en <strong>HTTPS</strong> et <strong>SignalR</strong> (<code>/hubs/market</code>) à l'API officielle du Groupe 2 (<code>https://api-cartes-g2.fldsio.com/</code>), où le serveur demeure l'unique source de vérité des cours, des tirages de boosters, des propriétés, des soldes, des ordres et des transactions, vérifiée par <strong>37 tests automatisés xUnit</strong>.
                 </p>
             </div>
 
@@ -481,40 +481,40 @@
             <div class="grid-2">
                 <div class="card card-ewenn" data-role="ewenn">
                     <span class="tag-ewenn">PÔLE 1 · EWENN (50 %)</span>
-                    <h3>Socle Multi-Cible, Authentification JWT, Catalogue, Cours Temps Réel &amp; Portefeuille</h3>
-                    <p class="subtitle">Périmètre : architecture MVVM, session sécurisée, consultation des cartes, cotations en direct et valorisation patrimoniale.</p>
+                    <h3>Socle Multi-Cible, Auth &amp; Inscription JWT, Catalogue, Cours Temps Réel, Portefeuille &amp; Boosters Serveur</h3>
+                    <p class="subtitle">Périmètre : architecture MVVM, session sécurisée, consultation des cartes, cotations en direct, portefeuille et contrat officiel des boosters gratuits.</p>
                     <ul class="clean-list">
                         <li>
                             <strong>1. Architecture MVVM, Injection DI, Cible Android &amp; Session JWT (EF001–EF004, ENF001, ENF007) :</strong><br />
-                            Configuration de <code>MauiProgram.cs</code> (contrats <code>IServiceAPI</code> / <code>IServiceTempsReel</code>), multi-ciblage <code>net10.0-android</code> + <code>net10.0-windows</code> (<code>AndroidManifest.xml</code> avec <code>usesCleartextTraffic="false"</code>), <code>ConnexionPage</code>, stockage dans <code>SecureStorage</code>, renouvellement unique via <code>POST /auth/refresh</code> sur <code>401</code> et déconnexion propre purgeant le cache privé.
+                            Configuration de <code>MauiProgram.cs</code> (contrats <code>IServiceAPI</code> / <code>IServiceTempsReel</code>), multi-ciblage <code>net10.0-android</code> + <code>net10.0-windows</code> (<code>AndroidManifest.xml</code> avec <code>usesCleartextTraffic="false"</code>), <code>ConnexionPage</code> (<code>POST /auth/login</code> et création de compte <code>POST /auth/register</code>), stockage dans <code>SecureStorage</code>, renouvellement unique via <code>POST /auth/refresh</code> sur <code>401</code> et déconnexion propre purgeant tous les caches privés.
                         </li>
                         <li>
                             <strong>2. Catalogue Officiel &amp; Fiche Carte en Temps Réel (EF010–EF024, RM001, RM002, REC02–REC04, REC14) :</strong><br />
-                            Grille 2 colonnes <code>CataloguePage</code> (recherche annulable via <code>CancellationTokenSource</code>, filtre marque + rareté, tri A-Z / Cours / Rareté, pagination sans doublon, repli cache hors ligne) et <code>FicheCartePage</code> affichant le cours exact en <code>decimal</code> (<code>EUR</code>), la courbe <code>GET /cards/{id}/quotes</code> (5, 10 ou 20 relevés) et la mise à jour instantanée (<code>&lt; 2 s</code>) sur <code>quote.updated</code>.
+                            Grille 2 colonnes <code>CataloguePage</code> (recherche annulable via <code>CancellationTokenSource</code>, filtre marque + rareté, tri A-Z / Cours / Rareté, pagination sans doublon, cache partagé 60 s et repli hors ligne) et <code>FicheCartePage</code> affichant le cours exact en <code>decimal</code> (<code>EUR</code>), la courbe <code>GET /cards/{id}/quotes</code> (5, 10 ou 20 relevés) et la mise à jour instantanée en mémoire (<code>&lt; 2 s</code>) sur <code>quote.updated</code>.
                         </li>
                         <li>
-                            <strong>3. Portefeuille Serveur, Calculs P&amp;L &amp; Dons Irréversibles (EF050–EF061, RM009, RM010, REC11–REC13) :</strong><br />
-                            <code>GaragePage</code> consommant <code>GET /portfolio</code> (valorisation totale, solde disponible, coût d'acquisition nul/absent géré proprement, plus/moins-values en <code>€</code> et <code>%</code>) et transfert gratuit via <code>POST /gifts</code> validé uniquement après confirmation du serveur.
+                            <strong>3. Portefeuille Serveur, Boosters Gratuits Officiels &amp; Dons Irréversibles (EF050–EF061, RM009, RM010, REC11–REC13) :</strong><br />
+                            <code>GaragePage</code> et <code>BoosterVueModele</code> : consultation unique de <code>GET /boosters</code> (stock max 3, compte à rebours local calculé depuis <code>serverTime</code> / <code>rechargeInSeconds</code> sans appel par seconde), ouverture sans corps <code>POST /boosters/open</code> avec <code>Idempotency-Key</code> liée au compte, révélation interactive des 3 exemplaires tirés par le serveur (<code>acquisitionCost = 0</code>), valorisation <code>GET /portfolio</code> et don <code>POST /gifts</code>.
                         </li>
                     </ul>
                 </div>
 
                 <div class="card card-maxime" data-role="maxime">
                     <span class="tag-maxime">PÔLE 2 · MAXIME (50 %)</span>
-                    <h3>Place de Marché Idempotente, Réservations, Ordres Serveur, SignalR &amp; Tests</h3>
-                    <p class="subtitle">Périmètre : transactions d'achat/vente autoritaires, verrous temporaires, ordres conditionnels serveur, hub SignalR et activité.</p>
+                    <h3>Marché à la Demande, Sobriété Réseau <code>429 Retry-After</code>, Réservations, Ordres Serveur, SignalR &amp; Tests</h3>
+                    <p class="subtitle">Périmètre : chargement ciblé sans rafale, gestion de <code>HTTP 429</code>, transactions idempotentes, réservations, ordres serveur et hub SignalR.</p>
                     <ul class="clean-list">
                         <li>
-                            <strong>1. Place de Marché, Achat Immédiat Idempotent &amp; Reçu Serveur (EF030–EF034, RM005, RM006, REC05–REC07) :</strong><br />
-                            <code>MarchePage</code> et <code>CreationOffrePage</code> : publication d'offre (<code>POST /offers</code>), modification de prix (<code>PATCH /offers/{id}</code>), retrait (<code>DELETE /offers/{id}</code>), récapitulatif avant achat et appel <code>POST /orders/buy</code> avec clé <code>Idempotency-Key</code> stable par intention et vérification stricte du <code>RecuTransaction</code> (<code>transactionId</code>).
+                            <strong>1. Place de Marché à la Demande, Pause <code>429 Retry-After</code> &amp; Achat Idempotent (EF030–EF034, RM005, RM006, REC05–REC07) :</strong><br />
+                            <code>MarchePage</code> et <code>CreationOffrePage</code> : chargement des offres uniquement pour la tranche affichée (<code>8</code> cartes max, concurrence <code>&lt;= 3</code>, zéro scan des 300 cartes), arrêt immédiat et mise en pause <code>Retry-After</code> sur <code>HTTP 429</code> avec conservation des données affichées, publication/modification/retrait d'offres et achat <code>POST /orders/buy</code> validé par <code>RecuTransaction</code>.
                         </li>
                         <li>
                             <strong>2. Réservations Temporaires &amp; Ordres Conditionnels Serveur (EF033, EF040–EF044, RM004, RM007, RM008, REC08–REC10) :</strong><br />
-                            <code>OrdresPage</code> à 3 sous-onglets : suivi seconde par seconde des réservations (<code>POST /offers/{id}/reservations</code>, <code>DELETE /reservations/{id}</code>) avec désactivation et resynchronisation automatique à expiration UTC, et gestion 100 % serveur de <code>/conditional-orders</code> (resynchronisation immédiate sur conflit <code>409</code>).
+                            <code>OrdresPage</code> à 3 sous-onglets : interrogation ciblée des seules cartes engagées du portefeuille, suivi seconde par seconde des réservations (arrêté dès <code>OnDisappearing</code>) avec resynchronisation automatique à expiration UTC, et gestion 100 % serveur de <code>/conditional-orders</code> (resynchronisation immédiate sur conflit <code>409</code>).
                         </li>
                         <li>
-                            <strong>3. Client SignalR <code>/hubs/market</code>, Journal d'Activité &amp; Notifications (EF062–EF064, ENF004) :</strong><br />
-                            <code>ServiceTempsReel.cs</code> (reconnexion progressive 0s/2s/5s/10s/30s sur les 5 événements officiels) et <code>ActivitePage</code> agrégeant <code>GET /transactions</code>, <code>GET /notifications</code> et <code>PATCH /notifications/{id}/read</code>.
+                            <strong>3. Client SignalR <code>/hubs/market</code>, Regroupement d'Événements &amp; Journal d'Activité (EF062–EF064, ENF004) :</strong><br />
+                            <code>ServiceTempsReel.cs</code> (6 événements officiels dont <code>booster.opened</code>, mise à jour en mémoire seule sur <code>quote.updated</code>, regroupement <code>350 ms</code> des événements d'état) et <code>ActivitePage</code> agrégeant <code>GET /transactions</code>, <code>GET /notifications</code> (avec filtre <code>Boosters</code>) et <code>PATCH /notifications/{id}/read</code>.
                         </li>
                     </ul>
                 </div>
@@ -523,8 +523,8 @@
             <div class="card">
                 <strong>Équilibre exact des composants réalisés :</strong>
                 <div class="balance-bar">
-                    <div class="balance-ewenn">EWENN : 4 Vues XAML · 4 ViewModels · 6 Modèles · Cible Android · 13 Tests (50 %)</div>
-                    <div class="balance-maxime">MAXIME : 4 Vues XAML · 4 ViewModels · 4 Modèles · SignalR · 14 Tests (50 %)</div>
+                    <div class="balance-ewenn">EWENN : 4 Vues XAML · 5 ViewModels (dont BoosterVueModele) · 8 Modèles · Android · 17 Tests (50 %)</div>
+                    <div class="balance-maxime">MAXIME : 4 Vues XAML · 4 ViewModels · 5 Modèles (dont 429) · SignalR &amp; Anti-Rafale · 17 Tests (50 %)</div>
                 </div>
             </div>
 
@@ -553,27 +553,27 @@
                     </tr>
                     <tr data-role="ewenn">
                         <td><span class="tag-ewenn">EWENN</span></td>
-                        <td><strong>Portefeuille &amp; Cadeaux</strong></td>
-                        <td><code>GaragePage.xaml</code>, <code>GarageVueModele.cs</code></td>
-                        <td><code>Portefeuille</code>, <code>CartePossedee</code> · <code>RecupererPortefeuilleAsync()</code>, <code>OffrirCarteAsync()</code> (<code>POST /gifts</code>) · Tests <code>REC11</code>, <code>REC12</code>, <code>REC13</code></td>
+                        <td><strong>Portefeuille, Boosters Serveur &amp; Cadeaux</strong></td>
+                        <td><code>GaragePage.xaml</code>, <code>GarageVueModele.cs</code>, <code>BoosterVueModele.cs</code> (<code>OnAppearing / OnDisappearing</code>)</td>
+                        <td><code>Portefeuille</code>, <code>CartePossedee</code>, <code>Booster</code>, <code>StockBooster</code>, <code>CarteAttribueeBooster</code> · <code>RecupererPortefeuilleAsync()</code>, <code>RecupererStockBoostersAsync()</code>, <code>OuvrirBoosterAsync()</code> (<code>POST /boosters/open</code> sans corps + <code>Idempotency-Key</code> par compte), <code>OffrirCarteAsync()</code> · Tests Boosters &amp; <code>REC11–REC13</code></td>
                     </tr>
                     <tr data-role="maxime">
                         <td><span class="tag-maxime">MAXIME</span></td>
-                        <td><strong>Marché &amp; Achat Idempotent</strong></td>
+                        <td><strong>Marché à la Demande, Pause <code>429</code> &amp; Achat</strong></td>
                         <td><code>MarchePage.xaml</code>, <code>MarcheVueModele.cs</code>, <code>CreationOffrePage.xaml</code>, <code>CreationOffreVueModele.cs</code></td>
-                        <td><code>Offre</code>, <code>RecuTransaction</code> · <code>RecupererOffresAsync()</code>, <code>CreerOffreAsync()</code>, <code>ModifierOffreAsync()</code>, <code>RetirerOffreAsync()</code>, <code>AcheterOffreAsync()</code> (<code>Idempotency-Key</code>) · Tests <code>RM005</code>, <code>RM006</code>, <code>REC05–REC07</code></td>
+                        <td><code>Offre</code>, <code>RecuTransaction</code>, <code>LimitationDebitApiException</code> · <code>RecupererOffresCartesAsync()</code> (max 8 cartes, concurrence 3), <code>ExtraireDelaiRetryAfter()</code>, <code>Creer / Modifier / RetirerOffreAsync()</code>, <code>AcheterOffreAsync()</code> · Tests 300 cartes, <code>429 Retry-After</code> &amp; <code>REC05–REC07</code></td>
                     </tr>
                     <tr data-role="maxime">
                         <td><span class="tag-maxime">MAXIME</span></td>
                         <td><strong>Réservations &amp; Ordres Serveur</strong></td>
                         <td><code>OrdresPage.xaml</code>, <code>OrdresVueModele.cs</code></td>
-                        <td><code>OrdreConditionnel</code> · <code>ReserverOffreAsync()</code>, <code>AnnulerReservationAsync()</code>, <code>VerifierCompteursReservations()</code>, <code>RecupererOrdresConditionnelsAsync()</code>, <code>Creer / Modifier / AnnulerOrdreConditionnelAsync()</code> · Tests <code>REC08–REC10</code></td>
+                        <td><code>OrdreConditionnel</code> · <code>RecupererMesOffresEtReservationsAsync()</code>, <code>ReserverOffreAsync()</code>, <code>AnnulerReservationAsync()</code>, <code>VerifierCompteursReservations()</code>, <code>Recuperer / Creer / Modifier / AnnulerOrdreConditionnelAsync()</code> · Tests <code>REC08–REC10</code></td>
                     </tr>
                     <tr data-role="maxime">
                         <td><span class="tag-maxime">MAXIME</span></td>
                         <td><strong>SignalR, Activité &amp; Simulateur HTTP</strong></td>
-                        <td><code>ActivitePage.xaml</code>, <code>ActiviteVueModele.cs</code></td>
-                        <td><code>IServiceTempsReel</code>, <code>ServiceTempsReel</code>, <code>TransactionActivite</code>, <code>GestionnaireHttpSimule</code> · <code>ConnecterAsync()</code>, <code>RecupererActivitesAsync()</code>, <code>MarquerNotificationLueAsync()</code> · Tests codes HTTP <code>400..500</code> &amp; pannes réseau</td>
+                        <td><code>ActivitePage.xaml</code> (dont filtre <code>Boosters</code>), <code>ActiviteVueModele.cs</code></td>
+                        <td><code>IServiceTempsReel</code>, <code>ServiceTempsReel</code> (6 événements dont <code>booster.opened</code>), <code>TransactionActivite</code>, <code>GestionnaireHttpSimule</code> · Mise à jour cours en mémoire + debounce <code>350 ms</code> · Tests codes HTTP <code>400..500</code> &amp; pannes réseau</td>
                     </tr>
                 </tbody>
             </table>
@@ -590,15 +590,15 @@
                 <div class="step" data-role="maxime">
                     <div class="step-time">03:00 → 06:00</div>
                     <div>
-                        <h4><span class="tag-maxime">MAXIME</span> Intégrité Transactionnelle, SignalR <code>/hubs/market</code> &amp; Suite xUnit</h4>
-                        <p>Explication du principe fondamental : aucune opération n'est validée localement sans statut <code>2xx</code> ni <code>transactionId</code> serveur (<code>RM005</code>), déduplication par <code>Idempotency-Key</code> (<code>RM006</code>), écoute temps réel SignalR et exécution en direct des 27 tests xUnit.</p>
+                        <h4><span class="tag-maxime">MAXIME</span> Intégrité Transactionnelle, Sobriété Réseau (<code>429 Retry-After</code>), SignalR &amp; Suite xUnit</h4>
+                        <p>Explication du chargement des offres à la demande (<code>8</code> cartes max, concurrence <code>&lt;= 3</code>), de la mise en pause <code>Retry-After</code> sur <code>HTTP 429</code> conservant les données affichées, de l'idempotence (<code>RM005</code>, <code>RM006</code>) et exécution en direct des <strong>37 tests xUnit</strong>.</p>
                     </div>
                 </div>
                 <div class="step" data-role="ewenn">
                     <div class="step-time">06:00 → 10:30</div>
                     <div>
-                        <h4><span class="tag-ewenn">DÉMO EWENN</span> Connexion, Catalogue Paginé, Fiche Temps Réel &amp; Portefeuille</h4>
-                        <p>Connexion avec <code>bob</code>, filtrage combiné Marque + Rareté + Tri sur les 300 cartes officielles, ouverture d'une fiche véhicule avec mise à jour automatique du cours SignalR en moins de 2 secondes (<code>REC03</code>) et inspection du portefeuille officiel <code>GET /portfolio</code>.</p>
+                        <h4><span class="tag-ewenn">DÉMO EWENN</span> Connexion, Catalogue Paginé, Fiche Temps Réel, Portefeuille &amp; Ouverture de Booster</h4>
+                        <p>Connexion avec <code>bob</code>, filtrage combiné sur les 300 cartes officielles, suivi du cours SignalR en mémoire (<code>REC03</code>), puis ouverture d'un booster gratuit officiel dans le Garage (<code>GET /boosters</code>, <code>POST /boosters/open</code> sans corps avec révélation des 3 exemplaires reçus du serveur et compte à rebours local).</p>
                     </div>
                 </div>
                 <div class="step" data-role="maxime">
@@ -625,6 +625,14 @@
             <div class="card" data-role="maxime">
                 <p><strong><span class="tag-maxime">MAXIME</span> Que se passe-t-il si l'utilisateur tente d'annuler un ordre automatique au moment exact où le serveur l'exécute ?</strong></p>
                 <p class="subtitle" style="margin-top:6px; margin-bottom:0;">L'évaluation étant 100 % côté serveur (<code>RM007</code>), <code>DELETE /conditional-orders/{id}</code> renvoie un code <code>409 Conflict</code> (<code>ORDER_ALREADY_EXECUTED</code>). <code>OrdresVueModele</code> intercepte ce conflit, affiche un message explicite et rappelle immédiatement <code>GET /conditional-orders</code> pour afficher l'état réel <code>EXÉCUTÉ</code> sans incohérence locale (<code>REC10</code>, couvert par test xUnit).</p>
+            </div>
+            <div class="card" data-role="ewenn">
+                <p><strong><span class="tag-ewenn">EWENN</span> Comment fonctionne l'ouverture d'un booster gratuit sans risque de double tirage ni fuite entre comptes ?</strong></p>
+                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">À l'entrée sur le Garage, l'application consulte <code>GET /boosters</code> une seule fois et calcule le compte à rebours localement depuis <code>serverTime</code> et <code>rechargeInSeconds</code> (zéro appel par seconde). Au clic sur <em>Ouvrir</em>, le bouton est désactivé et une clé <code>Idempotency-Key</code> est liée à l'identifiant du compte : si la connexion coupe, ou en cas de <code>429</code> / <code>500</code>, la même clé est réutilisée sur <code>POST /boosters/open</code> (sans corps) pour récupérer le reçu initial de 3 cartes tirées par le serveur. À la déconnexion, l'affichage et les caches sont intégralement vidés afin que Bob ne réutilise jamais l'état d'Alice.</p>
+            </div>
+            <div class="card" data-role="maxime">
+                <p><strong><span class="tag-maxime">MAXIME</span> Comment évitez-vous de surcharger l'API avec les 300 cartes du catalogue et comment gérez-vous un code <code>429 Too Many Requests</code> ?</strong></p>
+                <p class="subtitle" style="margin-top:6px; margin-bottom:0;"><code>MarcheVueModele</code> ne balaye jamais les 300 cartes : il charge les offres à la demande uniquement pour la tranche affichée (<code>8</code> cartes maximum, concurrence plafonnée à <code>3</code>), <code>OrdresVueModele</code> n'interroge que les cartes engagées du portefeuille, et <code>quote.updated</code> actualise les prix en mémoire sans aucun appel HTTP d'offres. Si le serveur renvoie <code>429</code>, le lot s'arrête immédiatement, <code>ServiceAPI</code> suspend tout nouvel appel pendant le délai <code>Retry-After</code> (ou backoff <code>5s/10s/20s/30s</code>) et les écrans conservent leurs données déjà affichées avec la mention « Actualisation temporairement suspendue ».</p>
             </div>
         </section>
 
@@ -886,13 +894,87 @@
                 </div>
             </div>
 
+            <!-- 9.1.4 Diagramme de Composants & 9.1.7 Diagramme d'Activité -->
+            <div class="card">
+                <h3>9.1.4 Diagramme de Composants — Architecture MVVM, DI, Cache &amp; Ressources (§9.1, §13, ENF006, ENF009, UX004)</h3>
+                <div class="uml-box"><pre>  +------------------------------------------------------------------------------------+
+  |  COUCHE PRÉSENTATION (AutoMasters/Vues + Resources)                                |
+  |  [ConnexionPage] [CataloguePage] [FicheCartePage] [MarchePage] [CreationOffrePage] |
+  |  [OrdresPage]    [GaragePage]    [ActivitePage]   [AppShell]                       |
+  |  - DataTriggers XAML purs | SemanticProperties (UX004) | TextesApplication.resx    |
+  +-----------------------------------------+------------------------------------------+
+                                            | Data Binding + RelayCommand (OnAppearing / OnDisappearing)
+                                            v
+  +------------------------------------------------------------------------------------+
+  |  COUCHE APPLICATION (AutoMasters/VuesModeles — CommunityToolkit.Mvvm)              |
+  |  [ConnexionVM] [CatalogueVM] [FicheCarteVM] [MarcheVM] [CreationOffreVM]           |
+  |  [OrdresVM]    [GarageVM]    [BoosterVM]    [ActiviteVM]                           |
+  +--------------------------+-------------------------------------+-------------------+
+                             | Injection de dépendances (MauiProgram.cs)
+                             v                                     v
+  +-------------------------------------------+   +------------------------------------+
+  |  CONTRAT IServiceAPI -> ServiceAPI        |   |  CONTRAT IServiceTempsReel         |
+  |  - HttpClient HTTPS + X-Correlation-ID    |&lt;--|  -> ServiceTempsReel (SignalR)     |
+  |  - Pause globale HTTP 429 (Retry-After)   |   |  - /hubs/market (6 événements)     |
+  |  - Cache partagé isolé par compte         |   |  - Reconnexion progressive + sync  |
+  |  - SecureStorage.Default (JWT chiffrés)   |   +------------------------------------+
+  +--------------------+----------------------+
+                       |
+                       v
+  +------------------------------------------------------------------------------------+
+  |  COUCHE DOMAINE (AutoMasters/Modeles — 100 % decimal, UTC -&gt; Local)                |
+  |  [Carte] [PointCotationMarche] [CartePossedee] [Portefeuille] [Offre]              |
+  |  [OrdreConditionnel] [RecuTransaction] [TransactionActivite] [Booster/StockBooster]|
+  +------------------------------------------------------------------------------------+
+  |  PROJET DE TESTS (AutoMasters.Tests — 37 tests xUnit + GestionnaireHttpSimule)     |
+  +------------------------------------------------------------------------------------+</pre></div>
+            </div>
+
+            <div class="card">
+                <h3>9.1.7 Diagramme d'Activité — Parcours Transactionnel Complet (Sélection → Confirmation → Synchronisation)</h3>
+                <div class="uml-box"><pre>  (Début)
+     |
+     v
+  [Sélection d'une offre active sur MarchePage / OrdresPage]
+     |
+     v
+  &lt;Est-ce mon offre ?&gt; --(Oui)--&gt; [Afficher Modifier Prix / Retirer] --&gt; (Fin)
+     | (Non)
+     v
+  [Afficher récapitulatif UX006 : Carte, Vendeur, Prix, Solde après achat]
+     |
+     v
+  &lt;Utilisateur confirme ?&gt; --(Non)--&gt; (Fin sans appel API)
+     | (Oui)
+     v
+  [Désactiver le bouton (EstOccupe=true) + Créer/réutiliser Idempotency-Key (RM006)]
+     |
+     v
+  [Envoyer POST /orders/buy avec Bearer JWT + Idempotency-Key + X-Correlation-ID]
+     |
+     +--(409 OFFER_NOT_AVAILABLE)--&gt; [Expliquer conflit + Rafraîchir offres (REC07)] --&gt; (Fin)
+     +--(422 INSUFFICIENT_FUNDS)---&gt; [Afficher solde insuffisant] ----------------------&gt; (Fin)
+     +--(429 RATE_LIMITED)---------&gt; [Pause Retry-After + Conserver données] -----------&gt; (Fin)
+     +--(Panne réseau / Timeout)---&gt; [Conserver même clé pour reprise sûre (REC06)] ----&gt; (Fin)
+     |
+     v (200 OK avec transactionId &amp; statut positif — RM005)
+  [Afficher RecuTransaction officiel + Libérer la clé d'idempotence]
+     |
+     v
+  [Invalider caches privés + Synchroniser GET /portfolio, offres et Activité]
+     |
+     v
+  (Fin réussie)</pre></div>
+            </div>
+
             <!-- 8.2 Diagrammes d'états -->
             <div class="card">
-                <h3>8.2 &amp; 9.1.6 Cycles d'États Officiels &amp; Déploiement Multi-Plateforme</h3>
+                <h3>8.2 &amp; 9.1.6 Cycles d'États Officiels &amp; Déploiement Multi-Plateforme (§9.1.8)</h3>
                 <ul class="clean-list">
                     <li><strong>Cycle d'état d'une Offre (Serveur) :</strong> <code>active (🟢 DISPONIBLE)</code> → <em>[POST /reservations]</em> → <code>reserved (🔒 RÉSERVÉE)</code> → <em>[DELETE /reservations ou Expiration UTC]</em> → <code>active</code>. Depuis <code>active</code> ou <code>reserved</code> : <em>[POST /orders/buy validé]</em> → <code>sold (✅ VENDUE)</code> | <em>[DELETE /offers par vendeur si non réservée]</em> → <code>cancelled (✕ RETIRÉE)</code>.</li>
                     <li><strong>Cycle d'état d'un Ordre Conditionnel (Serveur) :</strong> <code>active (⏳ ACTIF)</code> → <code>executing (⚙️ EN COURS)</code> → <code>executed (✅ EXÉCUTÉ)</code> | <code>cancelled (✕ ANNULÉ)</code> | <code>expired (⌛ EXPIRÉ)</code> | <code>rejected (⚠️ REJETÉ)</code>.</li>
-                    <li><strong>Déploiement (§9.1 / ENF001) :</strong> Application compilée en <code>net10.0-android</code> (APK API 24+, Keystore Android, trafic clair désactivé) et <code>net10.0-windows10.0.19041.0</code> (DPAPI Windows) dialoguant en TLS HTTPS et WebSockets sécurisés (WSS SignalR) avec <code>https://api-cartes-g2.fldsio.com/</code>.</li>
+                    <li><strong>Cycle d'état Connexion Temps Réel (SignalR) :</strong> <code>Déconnectée</code> → <em>[Connexion JWT]</em> → <code>Connexion</code> → <code>Connectée (EN DIRECT)</code> → <em>[Perte réseau]</em> → <code>Reconnexion (HORS LIGNE · COURS PÉRIMÉ)</code> → <em>[Reconnected + resync REST]</em> → <code>Connectée</code> | <em>[Déconnexion]</em> → <code>Arrêtée</code>.</li>
+                    <li><strong>Déploiement (§9.1.8 / ENF001) :</strong> Application compilée en <code>net10.0-android</code> (APK autonome <code>EmbedAssembliesIntoApk=true</code>, API 24+, Keystore Android, <code>usesCleartextTraffic="false"</code>) et <code>net10.0-windows10.0.19041.0</code> (DPAPI Windows) dialoguant en TLS HTTPS et WebSockets sécurisés (WSS SignalR) avec <code>https://api-cartes-g2.fldsio.com/</code>.</li>
                 </ul>
             </div>
         </section>
@@ -1006,10 +1088,22 @@
                         <td>Rechargement immédiat des offres ou des ordres conditionnels (<code>REC06</code>, <code>REC10</code>).</td>
                     </tr>
                     <tr>
-                        <td><code>429 / 5xx / Timeout / Réseau</code></td>
-                        <td>Limitation de débit, panne serveur ou Wi-Fi</td>
+                        <td><code>409 NO_BOOSTERS_AVAILABLE</code><br /><code>422 INVALID_IDEMPOTENCY_KEY</code></td>
+                        <td>Stock de boosters à 0 ou clé d'idempotence absente/invalide</td>
+                        <td>« Aucun booster disponible pour le moment. Patientez jusqu'à la prochaine recharge affichée. »</td>
+                        <td>Synchronise l'échéance <code>GET /boosters</code> sans consommer de crédit ni générer de carte locale.</td>
+                    </tr>
+                    <tr>
+                        <td><code>429 Too Many Requests</code> + <code>Retry-After</code></td>
+                        <td>Limitation de débit sur l'API partagée</td>
+                        <td>« ⏸️ Trop de requêtes envoyées : actualisation temporairement suspendue pendant X s. »</td>
+                        <td>Arrêt immédiat du lot en cours, pause stricte <code>Retry-After</code> et conservation à l'écran des données précédentes.</td>
+                    </tr>
+                    <tr>
+                        <td><code>5xx / Timeout / Réseau</code></td>
+                        <td>Panne serveur ou coupure Wi-Fi</td>
                         <td>Message générique propre (sans trace technique interne sur <code>5xx</code>)</td>
-                        <td>Journalisation technique avec <code>X-Correlation-ID</code> sans secret ; mode lecture hors ligne (<code>REC14</code>).</td>
+                        <td>Journalisation technique avec <code>X-Correlation-ID</code> sans secret ; conservation clé d'idempotence &amp; mode lecture hors ligne (<code>REC14</code>).</td>
                     </tr>
                 </tbody>
             </table>
@@ -1049,6 +1143,39 @@
                     </tr>
                 </tbody>
             </table>
+
+            <h2 class="section-title">4. Journal des Décisions d'Architecture — ADR (§9.3)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ADR</th>
+                        <th>Contexte &amp; Options étudiées</th>
+                        <th>Décision retenue &amp; Conséquences</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>ADR-01</strong><br>Autorité serveur stricte</td>
+                        <td>Risque de divergence prix/soldes/propriétés si le client recalcule ou anticipe une transaction.</td>
+                        <td><strong>Zéro recalcul financier local</strong> : toute écriture exige un retour HTTP <code>2xx</code> + reçu/ID serveur (`RM001`, `RM005`, `RM008`). Garantie d'intégrité entre tous les comptes.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>ADR-02</strong><br>Offres à la demande &amp; Pause 429</td>
+                        <td>L'API expose <code>GET /cards/{id}/offers</code> sans route globale ; balayer 300 cartes déclenchait 600 requêtes et des erreurs <code>429</code>.</td>
+                        <td><strong>Lot borné à 8 cartes</strong> (concurrence <code>&lt;= 3</code>), cache partagé 20 s, mise à jour <code>quote.updated</code> en mémoire et pause globale <code>Retry-After</code> conservant l'affichage.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>ADR-03</strong><br>APK Android autonome &amp; Vignettes</td>
+                        <td>Fast Deployment (<code>xamarin.sync</code>) provoquait des crashs <code>SIGBUS</code> sur émulateur et les images HD ralentissaient le scroll Android.</td>
+                        <td><code>EmbedAssembliesIntoApk=true</code> en Debug/Release + vignettes <code>w=400</code> dans les grilles + <code>ObservableObject</code> sur <code>Carte</code>/<code>CartePossedee</code> (0 crash, scroll fluide).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>ADR-04</strong><br>Ressources `.resx` &amp; Accessibilité</td>
+                        <td>Exigences <code>ENF009</code> (ressources centralisées) et <code>UX004</code> (lecteurs d'écran).</td>
+                        <td>Ajout de <code>Resources/Strings/TextesApplication.resx</code> + <code>TextesApplication.cs</code> et de <code>SemanticProperties.Description</code> sur les contrôles des 8 pages XAML.</td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
         <!-- ===================================================================== -->
@@ -1056,9 +1183,9 @@
         <!-- ===================================================================== -->
         <section id="panel-recette" class="page-panel">
             <div class="hero">
-                <span class="hero-badge">SECTIONS 14 &amp; 15 · 27 TESTS AUTOMATISÉS XUNIT RÉUSSIS</span>
-                <h1>Matrice de Traçabilité, Preuves de Tests &amp; Feuille de Recette (REC01–REC15)</h1>
-                <p>Correspondance complète entre les exigences du cahier des charges, les classes du projet et les tests automatisés vérifiables par <code>dotnet test</code>.</p>
+                <span class="hero-badge">SECTIONS 14 &amp; 15 · 37 TESTS AUTOMATISÉS XUNIT RÉUSSIS</span>
+                <h1>Matrice de Traçabilité, Preuves de Tests &amp; Feuille de Recette (REC01–REC15 + Boosters &amp; 429)</h1>
+                <p>Correspondance complète entre les exigences du cahier des charges, le contrat officiel des Boosters, la sobriété réseau et les 37 tests automatisés vérifiables par <code>dotnet test</code>.</p>
             </div>
 
             <h2 class="section-title">1. Feuille de Recette et Couverture Automatisée — REC01 à REC15 (Annexe B)</h2>
@@ -1072,25 +1199,48 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td><code>REC01</code></td><td>Connexion valide, déconnexion et purge session</td><td><code>ServiceApiTests.SeConnecterEtSeDeconnecter_GereSessionEtPurgeCachePrive_REC01</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC02</code></td><td>Filtrer le catalogue (marque, rareté, tri) et ouvrir une fiche</td><td><code>VuesModelesEtTempsReelTests.CatalogueVueModele_RechercheFiltreMarqueRareteTriEtRepliCacheHorsLigne_REC02_REC14</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC03</code></td><td>Mise à jour d'un cours en moins de 2 s sur fiche ouverte</td><td><code>VuesModelesEtTempsReelTests.FicheCarteVueModele_MiseAJourTempsReelSous2SecondesEtSignalementCoupure_REC03_REC04</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC04</code></td><td>Coupure temps réel : affichage du dernier cours avec avertissement</td><td><code>VuesModelesEtTempsReelTests.FicheCarteVueModele_MiseAJourTempsReelSous2SecondesEtSignalementCoupure_REC03_REC04</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC05</code></td><td>Acheter une offre disponible avec reçu officiel serveur</td><td><code>ServiceApiTests.AcheterOffreAsync_EnvoieCleIdempotenceEtValideRecuServeur_RM005_RM006_REC05</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC06</code></td><td>Conflit 409 sur offre déjà vendue/indisponible</td><td><code>ServiceApiTests.GestionErreursHttp_TraduitCodesMetier...</code> (<code>OFFER_NOT_AVAILABLE</code>)</td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC07</code></td><td>Achat refusé pour solde insuffisant</td><td><code>ServiceApiTests.GestionErreursHttp_TraduitCodesMetier...</code> (<code>INSUFFICIENT_FUNDS</code>)</td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC08</code></td><td>Expiration d'une réservation : arrêt confirmation &amp; resync</td><td><code>ModelesEtReglesMetierTests.Offre_ExpirationReservation_DesactiveConfirmationAchat_RM004_REC08</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC09</code></td><td>Création et exécution serveur d'un ordre automatique</td><td><code>VuesModelesEtTempsReelTests.OrdresVueModele_AnnulationOrdreDejaExecute409_ResynchroniseStatutExecute_REC09_REC10</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC10</code></td><td>Tentative d'annulation d'un ordre déjà exécuté (409)</td><td><code>VuesModelesEtTempsReelTests.OrdresVueModele_AnnulationOrdreDejaExecute409_ResynchroniseStatutExecute_REC09_REC10</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC11</code></td><td>Portefeuille gagnant, perdant, coût nul (don) et vide</td><td><code>ModelesEtReglesMetierTests.Portefeuille_CasGagnantPerdantCoutNulEtVide_RespecteCalculsServeur..._REC11</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC12</code></td><td>Don valide d'une carte libre confirmé par le serveur</td><td><code>VuesModelesEtTempsReelTests.GarageVueModele_DonCarteValideEtRefusDestinataireInvalide_REC12_REC13</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC13</code></td><td>Refus de don (destinataire introuvable ou carte engagée)</td><td><code>VuesModelesEtTempsReelTests.GarageVueModele_DonCarteValideEtRefusDestinataireInvalide_REC12_REC13</code></td><td><span class="tag-ok">Validé</span></td></tr>
-                    <tr><td><code>REC14</code></td><td>Perte réseau sur catalogue puis reprise sans doublon</td><td><code>CatalogueVueModele_RechercheFiltreMarqueRareteTriEtRepliCacheHorsLigne_REC02_REC14</code> &amp; <code>EF014</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC01</code></td><td>Connexion valide, relance / restauration et purge session</td><td><code>ServiceApiTests.SeConnecterEtSeDeconnecter_GereSessionEtPurgeCachePrive_REC01</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC02</code></td><td>Filtrer le catalogue (marque, modèle, rareté) et ouvrir une fiche</td><td><code>VuesModelesEtTempsReelTests.CatalogueVueModele_RechercheFiltreMarqueRareteTriEtRepliCacheHorsLigne_REC02_REC14</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC03</code></td><td>Événement <code>quote.updated</code> répercuté en moins de 2 s sur fiche ouverte</td><td><code>VuesModelesEtTempsReelTests.FicheCarteVueModele_MiseAJourTempsReelSous2SecondesEtSignalementCoupure_REC03_REC04</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC04</code></td><td>Coupure flux temps réel : dernière valeur conservée et signalée périmée</td><td><code>VuesModelesEtTempsReelTests.FicheCarteVueModele_MiseAJourTempsReelSous2SecondesEtSignalementCoupure_REC03_REC04</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC05</code></td><td>Acheter une offre disponible avec solde suffisant et reçu serveur</td><td><code>ServiceApiTests.AcheterOffreAsync_EnvoieCleIdempotenceEtValideRecuServeur_RM005_RM006_REC05</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC06</code></td><td>Envoyer deux fois la même intention d'achat avec la même clé d'idempotence</td><td><code>VuesModelesEtTempsReelTests.MarcheVueModele_AchatReutiliseCleIdempotenceSurPanneReseauPuisValideRecu_RM006_REC05</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC07</code></td><td>Tenter d'acheter une offre devenue indisponible (409) ou solde insuffisant (422)</td><td><code>ServiceApiTests.GestionErreursHttp_TraduitCodesMetier...</code> (<code>OFFER_NOT_AVAILABLE</code>, <code>INSUFFICIENT_FUNDS</code>)</td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC08</code></td><td>Réserver une offre puis atteindre l'expiration (arrêt confirmation &amp; resync)</td><td><code>ModelesEtReglesMetierTests.Offre_ExpirationReservation_DesactiveConfirmationAchat_RM004_REC08</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC09</code></td><td>Créer un ordre d'achat puis simuler le déclenchement serveur</td><td><code>VuesModelesEtTempsReelTests.OrdresVueModele_AnnulationOrdreDejaExecute409_ResynchroniseStatutExecute_REC09_REC10</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC10</code></td><td>Annuler un ordre déjà exécuté côté serveur (409 resynchronisé)</td><td><code>VuesModelesEtTempsReelTests.OrdresVueModele_AnnulationOrdreDejaExecute409_ResynchroniseStatutExecute_REC09_REC10</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC11</code></td><td>Portefeuille gagnant, perdant, coût nul (don/booster) et vide</td><td><code>ModelesEtReglesMetierTests.Portefeuille_CasGagnantPerdantCoutNulEtVide_RespecteCalculsServeur..._REC11</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC12</code></td><td>Offrir une carte disponible à un autre compte (transfert confirmé)</td><td><code>VuesModelesEtTempsReelTests.GarageVueModele_DonCarteValideEtRefusDestinataireInvalide_REC12_REC13</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC13</code></td><td>Tenter d'offrir une carte engagée ou vers un bénéficiaire introuvable</td><td><code>VuesModelesEtTempsReelTests.GarageVueModele_DonCarteValideEtRefusDestinataireInvalide_REC12_REC13</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>REC14</code></td><td>Perte réseau sur catalogue puis reprise contrôlée sans doublon</td><td><code>CatalogueVueModele_RechercheFiltreMarqueRareteTriEtRepliCacheHorsLigne_REC02_REC14</code> &amp; <code>EF014</code></td><td><span class="tag-ok">Validé</span></td></tr>
                     <tr><td><code>REC15</code></td><td>Expiration JWT (401) : refresh unique ou retour connexion</td><td><code>ServiceApiTests.Requete401_TenteUneSeuleFoisRefresh...</code> &amp; <code>Requete401_SiRefreshEchoue..._REC15</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>BOOSTERS</code></td><td>Stock <code>GET /boosters</code>, ouverture <code>POST /boosters/open</code> sans corps + <code>Idempotency-Key</code> et isolation Alice/Bob</td><td><code>BoostersEtLimitationDebitTests.Boosters_StockCompteAReboursLocal_OuvertureSansCorpsIdempotente_EtIsolationAliceBob</code> &amp; <code>GarageEtBoosterVueModele_FluxComplet...</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>SOBRIÉTÉ 429</code></td><td>Catalogue 300 cartes sans rafale (<code>&lt;= 8</code> offres, concurrence <code>&lt;= 3</code>, <code>quote.updated</code> en mémoire) + pause <code>429 Retry-After</code></td><td><code>BoostersEtLimitationDebitTests.MarcheEtOrdres_Catalogue300Cartes...</code> &amp; <code>LimitationDebit429_RespecteRetryAfter...</code></td><td><span class="tag-ok">Validé</span></td></tr>
+                    <tr><td><code>INTER-COMPTES</code></td><td>Visibilité offre Bob → Charlie, réservation G2 sans champ <code>buyer</code> et affichage dans Ordres + Activité</td><td><code>MarcheVueModele_BobPublieOffreCarte250...</code>, <code>ReserverOffre_FormatServeurSansChampBuyer...</code>, <code>ActiviteVueModele_AfficheReservationsEtOrdresServeur...</code></td><td><span class="tag-ok">Validé</span></td></tr>
                 </tbody>
             </table>
 
-            <h2 class="section-title">2. Guide Utilisateur Rapide (§15.1 — Livrable #7)</h2>
+            <h2 class="section-title">2. Matrice de Traçabilité Complète des Exigences Must (§9.1.9)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Domaine &amp; Exigences Must</th>
+                        <th>Vues &amp; ViewModels</th>
+                        <th>Services &amp; Modèles</th>
+                        <th>Preuve automatisée (<code>AutoMasters.Tests</code>)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td><strong>Auth &amp; Session</strong><br><code>EF001–EF004</code></td><td><code>ConnexionPage</code>, <code>ConnexionVueModele</code>, <code>ActiviteVueModele</code></td><td><code>ServiceAPI</code> (<code>/auth/login</code>, <code>/register</code>, <code>/refresh</code>, <code>SecureStorage</code>)</td><td><code>REC01</code>, <code>REC15</code> (3 tests)</td></tr>
+                    <tr><td><strong>Catalogue &amp; Fiche</strong><br><code>EF010–EF024</code>, <code>RM001–RM002</code></td><td><code>CataloguePage/VM</code>, <code>FicheCartePage/VM</code></td><td><code>ServiceAPI</code> (<code>/cards</code>, <code>/quotes</code>), <code>ServiceTempsReel</code>, <code>Carte</code></td><td><code>REC02</code>, <code>REC03</code>, <code>REC04</code>, <code>REC14</code>, <code>RM001–RM012</code></td></tr>
+                    <tr><td><strong>Marché &amp; Réservations</strong><br><code>EF030–EF036</code>, <code>RM003–RM006</code></td><td><code>MarchePage/VM</code>, <code>CreationOffrePage/VM</code>, <code>OrdresPage/VM</code></td><td><code>ServiceAPI</code> (<code>/offers</code>, <code>/reservations</code>, <code>/orders/buy</code>), <code>Offre</code>, <code>RecuTransaction</code></td><td><code>REC05–REC08</code>, <code>429</code>, inter-comptes</td></tr>
+                    <tr><td><strong>Ordres Automatiques</strong><br><code>EF040–EF044</code>, <code>RM007–RM008</code></td><td><code>OrdresPage/VM</code></td><td><code>ServiceAPI</code> (<code>/conditional-orders</code>), <code>OrdreConditionnel</code></td><td><code>REC09</code>, <code>REC10</code>, <code>EF042–EF043</code></td></tr>
+                    <tr><td><strong>Portefeuille, Boosters &amp; Dons</strong><br><code>EF050–EF064</code>, <code>RM009–RM012</code></td><td><code>GaragePage/VM</code>, <code>BoosterVM</code>, <code>ActivitePage/VM</code></td><td><code>ServiceAPI</code> (<code>/portfolio</code>, <code>/boosters</code>, <code>/gifts</code>, <code>/transactions</code>, <code>/notifications</code>)</td><td><code>REC11–REC13</code>, <code>EF062–EF064</code>, <code>Boosters</code></td></tr>
+                    <tr><td><strong>UX, Accessibilité &amp; Qualité</strong><br><code>UX001–UX006</code>, <code>ENF001–ENF012</code></td><td>8 vues XAML (<code>SemanticProperties</code>, <code>DataTrigger</code>)</td><td><code>TextesApplication.resx</code>, <code>MauiProgram</code> (DI), <code>AutoMasters.csproj</code> (Android + Windows)</td><td>Build 0 erreur/0 avertissement + <strong>37/37 tests</strong></td></tr>
+                </tbody>
+            </table>
+
+            <h2 class="section-title">3. Guide Utilisateur Rapide (§15.1 — Livrable #7)</h2>
             <div class="grid-2">
                 <div class="card">
                     <h3>Parcours 1 &amp; 2 — Catalogue, Cours en Direct &amp; Portefeuille</h3>

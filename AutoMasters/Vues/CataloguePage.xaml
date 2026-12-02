@@ -45,6 +45,7 @@
                     CancelButtonColor="#E63946"
                     BackgroundColor="Transparent"
                     HeightRequest="44"
+                    SemanticProperties.Description="Rechercher une voiture par marque, modèle ou variante"
                     SearchCommand="{Binding RechercherCommand}" />
             </Border>
 
@@ -64,6 +65,7 @@
                     TextColor="#FFFFFF"
                     TitleColor="#9CA3AF"
                     FontSize="12"
+                    SemanticProperties.Description="Filtrer le catalogue par marque automobile"
                     VerticalOptions="Center" />
             </Border>
         </Grid>
@@ -309,7 +311,7 @@
                                             Padding="0"
                                             BackgroundColor="#201518">
                                             <Image
-                                                Source="{Binding ImageUrl}"
+                                                Source="{Binding ImageUrlVignette}"
                                                 Aspect="AspectFill"
                                                 HorizontalOptions="Fill"
                                                 VerticalOptions="Fill" />
@@ -472,6 +474,7 @@
                     Text="◀ Précédent"
                     Command="{Binding PagePrecedenteCommand}"
                     IsEnabled="{Binding PeutAllerPagePrecedente}"
+                    SemanticProperties.Description="Page précédente du catalogue"
                     BackgroundColor="#241317"
                     TextColor="#FFFFFF"
                     BorderColor="#3D1E25"
@@ -503,6 +506,7 @@
                                 Text="{Binding SaisiePage}"
                                 Keyboard="Numeric"
                                 ReturnCommand="{Binding AllerAPageCommand}"
+                                SemanticProperties.Description="Numéro de page du catalogue"
                                 FontSize="12"
                                 FontAttributes="Bold"
                                 TextColor="#FFFFFF"
@@ -530,6 +534,7 @@
                     Text="Suivant ▶"
                     Command="{Binding PageSuivanteCommand}"
                     IsEnabled="{Binding PeutAllerPageSuivante}"
+                    SemanticProperties.Description="Page suivante du catalogue"
                     BackgroundColor="#E63946"
                     TextColor="#FFFFFF"
                     CornerRadius="8"

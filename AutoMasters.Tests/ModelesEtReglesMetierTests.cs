@@ -29,6 +29,10 @@ public class ModelesEtReglesMetierTests
 
     #region Methodes
 
+    /// <summary>
+    /// Vérifie la désérialisation JSON d'une carte renvoyée par GET /cards : le prix exact en décimal, la variation, la devise, la version, la date UTC et la rareté serveur sont conservés sans déformation ni division par 1000 (RM001, RM002, RM012).
+    /// Teste : Carte.
+    /// </summary>
     [Fact]
     public void Carte_DeserialisationQuoteServeur_ConserveDecimalExactEtRareteServeur_RM001_RM002_RM012()
     {
@@ -51,8 +55,10 @@ public class ModelesEtReglesMetierTests
             }
         }";
 
+        // JsonConvert.DeserializeObject transforme le texte JSON brut en instance C# de Carte (via Newtonsoft.Json).
         var carte = JsonConvert.DeserializeObject<Carte>(json)!;
 
+        // Le suffixe "m" indique un nombre décimal exact (type decimal), indispensable pour éviter les erreurs d'arrondi financier.
         Assert.Equal(109297.07m, carte.PrixOfficiel);
         Assert.Equal(-1.45m, carte.VariationCours);
         Assert.Equal("EUR", carte.DeviseCours);
@@ -63,9 +69,14 @@ public class ModelesEtReglesMetierTests
         Assert.Contains("07 €", carte.PrixReelFormate);
         Assert.Contains("▼", carte.VariationCoursFormatee);
         Assert.NotNull(carte.DateCotationUtc);
+        // TimeSpan.Zero confirme que le décalage horaire est nul, donc que l'horodatage est bien stocké en UTC.
         Assert.Equal(TimeSpan.Zero, carte.DateCotationUtc!.Value.Offset);
     }
 
+    /// <summary>
+    /// Vérifie le calcul et le formatage du portefeuille dans les cas clés du cahier des charges : position gagnante, position perdante, carte obtenue en don à coût nul (sans division par zéro), priorité aux totaux calculés par le serveur et portefeuille vide (EF050, EF053, RM009, RM010, REC11).
+    /// Teste : Carte, CartePossedee, Portefeuille.
+    /// </summary>
     [Fact]
     public void Portefeuille_CasGagnantPerdantCoutNulEtVide_RespecteCalculsServeur_EF050_EF053_RM009_RM010_REC11()
     {
@@ -113,6 +124,10 @@ public class ModelesEtReglesMetierTests
         Assert.Equal(0m, portefeuilleVide.TotalGainPerte);
     }
 
+    /// <summary>
+    /// Vérifie qu'une offre réservée par l'utilisateur courant peut être confirmée tant que sa date d'expiration n'est pas dépassée, puis interdit automatiquement la confirmation dès l'expiration (RM004, REC08).
+    /// Teste : Offre, Carte.
+    /// </summary>
     [Fact]
     public void Offre_ExpirationReservation_DesactiveConfirmationAchat_RM004_REC08()
     {
@@ -138,6 +153,10 @@ public class ModelesEtReglesMetierTests
         Assert.False(offre.EstAchetableParMoi);
     }
 
+    /// <summary>
+    /// Vérifie que les six statuts d'un ordre conditionnel (actif, en cours, exécuté, annulé, expiré, rejeté) sont bien différenciés et que seul un ordre actif reste éligible à une modification ou annulation (EF042, EF043).
+    /// Teste : OrdreConditionnel, Carte.
+    /// </summary>
     [Fact]
     public void OrdreConditionnel_DistinctionEtatsEtEligibiliteModification_EF042_EF043()
     {
@@ -165,6 +184,10 @@ public class ModelesEtReglesMetierTests
         Assert.Contains("REJETÉ", ordreRejete.StatutLibelle);
     }
 
+    /// <summary>
+    /// Vérifie qu'un reçu de transaction n'est considéré comme validé par le serveur que s'il comporte un identifiant de transaction non vide et un statut positif (RM005).
+    /// Teste : RecuTransaction.
+    /// </summary>
     [Fact]
     public void RecuTransaction_ExigeIdentifiantEtStatutPositif_RM005()
     {

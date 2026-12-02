@@ -16,10 +16,18 @@ public class DemandeConnexion
 
     #region Constructeurs
 
+    /// <summary>
+    /// Constructeur vide utilisé pour la sérialisation ou l'initialisation par propriétés.
+    /// Liée à : ServiceAPI, ConnexionVueModele
+    /// </summary>
     public DemandeConnexion()
     {
     }
 
+    /// <summary>
+    /// Initialise une demande de connexion avec l'identifiant et le mot de passe saisis par l'utilisateur.
+    /// Liée à : ServiceAPI, ConnexionVueModele
+    /// </summary>
     public DemandeConnexion(string identifiant, string motDePasse)
     {
         this.identifiant = identifiant;
@@ -49,7 +57,8 @@ public class DemandeConnexion
     #region Methodes
 
     /// <summary>
-    /// Vérifie que l'identifiant et le mot de passe sont bien remplis
+    /// Vérifie que l'identifiant et le mot de passe sont bien remplis avant l'envoi vers l'API.
+    /// Liée à : ServiceAPI, ConnexionVueModele
     /// </summary>
     public bool VerifierChamps()
     {

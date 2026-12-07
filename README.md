@@ -52,12 +52,12 @@ dotnet build AutoMasters.slnx
 ```powershell
 dotnet test AutoMasters.Tests/AutoMasters.Tests.csproj
 ```
-La suite xUnit (**37 tests automatisés**) vérifie de manière déterministe via `GestionnaireHttpSimule` :
-- la précision `decimal` sans altération des cours (`RM001`, `RM012`), les calculs de portefeuille gagnant/perdant/coût nul/vide (`REC11`) et l'expiration des réservations (`REC08`),
-- les réponses HTTP `200`, `400`, `401` (renouvellement `/auth/refresh` réussi ou expiré `REC15`), `403`, `404`, `409` (`OFFER_NOT_AVAILABLE`, `ORDER_ALREADY_EXECUTED`, `NO_BOOSTERS_AVAILABLE`, `BOOSTER_CATALOG_INCOMPLETE`), `422` (`INSUFFICIENT_FUNDS`, `INVALID_IDEMPOTENCY_KEY`), `429` (`Retry-After`), `500`, ainsi que les pertes réseau, délais dépassés, JSON malformés, le refus de HTTP en clair et l'idempotence (`RM005`, `RM006`),
-- le contrat serveur des **Boosters** (`GET /boosters`, `POST /boosters/open` sans corps, réutilisation de clé d'idempotence et isolation stricte entre `alice` et `bob`),
-- la sobriété réseau sur un **catalogue simulé de 300 cartes** (`<= 8` lectures d'offres avec concurrence `<= 3`, `0` appel réseau lors des variations `quote.updated`, pause `429 Retry-After` et conservation des données déjà affichées),
-- le parcours inter-comptes (`Bob` publie une offre sur la 250ème carte → `Charlie` la voit immédiatement sur le Marché), la réservation G2 sans champ `buyer` dans *Mes Réservations* et la présence des réservations/ordres actifs dans le journal *Activité*.
+La suite xUnit (**68 tests automatisés**) vérifie de manière déterministe via `GestionnaireHttpSimule` :
+- la précision `decimal` sans altération des cours (`RM001`, `RM012`), les calculs de portefeuille gagnant/perdant/coût nul/vide (`REC11`), l'expiration des réservations (`REC08`), et la liste blanche stricte de `RecuTransaction.EstValideParServeur` refusant `pending`, `processing` et un statut absent (`RM005`),
+- les réponses HTTP `200`, `400`, `401` (renouvellement `/auth/refresh` réussi ou expiré `REC15`), `403`, `404`, `409` (`OFFER_NOT_AVAILABLE`, `ORDER_ALREADY_EXECUTED`, `NO_BOOSTERS_AVAILABLE`, `BOOSTER_CATALOG_INCOMPLETE`), `422` (`INSUFFICIENT_FUNDS`, `INVALID_IDEMPOTENCY_KEY`), `429` (`Retry-After`), `500`, ainsi que les pertes réseau, délais dépassés, JSON malformés, le refus de HTTP en clair, l'idempotence (`RM005`, `RM006`) et la présentation claire des 4 états (*opération en cours*, *résultat inconnu*, *refus serveur* et *succès confirmé*),
+- le contrat serveur des **Boosters** (`GET /boosters`, `POST /boosters/open` sans corps, reprise après perte réseau avec la même clé d'idempotence sans double consommation et isolation complète **Alice → Bob** sur tous les ViewModels et caches),
+- la sobriété réseau sur un **catalogue simulé de 300 cartes**, la navigation rapide sur les 5 onglets, 50 cotations temps réel, la suspension mobile en arrière-plan (`App.xaml.cs`, `ENF010`) et la pause `429 Retry-After` conservant les données affichées,
+- le parcours de démonstration complet (*inscription avec dotation initiale → ouverture d'un booster de 3 cartes → mise en vente → achat par un autre compte avec vérification des soldes et de la propriété*), ainsi que la visibilité inter-comptes (`Bob → Charlie`), la réservation G2 sans champ `buyer` et le journal *Activité*.
 
 ---
 

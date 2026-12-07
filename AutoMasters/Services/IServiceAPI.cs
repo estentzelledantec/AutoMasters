@@ -13,10 +13,11 @@ namespace AutoMasters.Services;
 /// </summary>
 public interface IServiceAPI
 {
-    // Événements déclenchés pour prévenir les écrans lors d'une mise à jour du marché, d'un cours ou des boosters
+    // Événements déclenchés pour prévenir les écrans lors d'une mise à jour du marché, d'un cours, des boosters ou d'un changement de session
     event Action? DonneesMarcheModifiees;
     event Action<string, PointCotationMarche>? CoursCarteMisAJour;
     event Action? StockBoosterModifie;
+    event Action? SessionReinitialisee;
 
     string? Jeton { get; }
     string UtilisateurConnecte { get; }
@@ -24,6 +25,8 @@ public interface IServiceAPI
     bool EstAuthentifie { get; }
     bool EstConnexionEnDirect { get; }
     bool EstEnPauseLimitation { get; }
+    bool EstEnArrierePlan { get; }
+    bool ADemandeBoosterEnAttente { get; }
     int SecondesRestantesLimitation { get; }
     string? DernierIdentifiantCorrelation { get; }
 
@@ -56,6 +59,18 @@ public interface IServiceAPI
     /// Liée à : ServiceAPI, ServiceTempsReel, GarageVueModele
     /// </summary>
     Task SeDeconnecterAsync();
+
+    /// <summary>
+    /// Suspend le flux temps réel et les regroupements lorsque l'application passe en arrière-plan sur mobile (ENF010).
+    /// Liée à : App, ServiceAPI, ServiceTempsReel
+    /// </summary>
+    Task SuspendreFluxArrierePlanAsync();
+
+    /// <summary>
+    /// Réactive proprement le flux temps réel au retour au premier plan si une session est authentifiée (ENF010).
+    /// Liée à : App, ServiceAPI, ServiceTempsReel
+    /// </summary>
+    Task ReprendreFluxAvantPlanAsync();
 
     /// <summary>
     /// Récupère la liste des cartes du catalogue avec filtres, recherche et tri optionnels.

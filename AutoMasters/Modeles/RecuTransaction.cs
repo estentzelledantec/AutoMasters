@@ -130,7 +130,9 @@ public class RecuTransaction
     #region Methodes
 
     /// <summary>
-    /// Conformément à RM005, une transaction n'est réussie que si le serveur renvoie un identifiant et un statut final positif
+    /// Conformément à RM005, une transaction n'est réussie que si le serveur renvoie un identifiant non vide et un statut final positif explicite
+    /// (pending, processing, un statut absent ou un échec sont strictement refusés).
+    /// Liée à : ServiceAPI, MarcheVueModele, OrdresVueModele, GarageVueModele
     /// </summary>
     public bool EstValideParServeur
     {
@@ -139,11 +141,36 @@ public class RecuTransaction
             if (string.IsNullOrWhiteSpace(identifiantTransaction))
                 return false;
 
-            string s = statut.Trim().ToLowerInvariant();
-            if (s == "failed" || s == "rejected" || s == "cancelled" || s == "error")
+            if (string.IsNullOrWhiteSpace(statut))
                 return false;
 
-            return true;
+            // Liste blanche stricte des statuts finaux positifs reconnus par le serveur (RM005)
+            string s = statut.Trim().ToLowerInvariant();
+            return s == "completed"
+                || s == "succeeded"
+                || s == "confirmed"
+                || s == "executed"
+                || s == "filled"
+                || s == "ok";
+        }
+    }
+
+    /// <summary>
+    /// Indique si le statut renvoyé par le serveur correspond à un état intermédiaire non final ou absent (résultat inconnu à vérifier).
+    /// Liée à : ServiceAPI, MarcheVueModele, OrdresVueModele
+    /// </summary>
+    public bool EstEnTraitement
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(statut))
+                return true;
+
+            string s = statut.Trim().ToLowerInvariant();
+            return s == "pending"
+                || s == "processing"
+                || s == "in_progress"
+                || s == "queued";
         }
     }
 

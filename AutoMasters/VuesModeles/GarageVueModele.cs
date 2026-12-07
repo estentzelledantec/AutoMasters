@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AutoMasters.Modeles;
+using AutoMasters.Resources.Strings;
 using AutoMasters.Services;
 using AutoMasters.Vues;
 using Microsoft.Maui.Controls;
@@ -118,6 +119,8 @@ public partial class GarageVueModele : ObservableObject
     public GarageVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = false)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+        // Purge immédiate de tout stock, carte ou modale booster dès qu'un compte se déconnecte ou change (isolation Alice / Bob)
+        this.serviceApi.SessionReinitialisee += ReinitialiserAffichagePrive;
 
         if (chargerAuDemarrage)
         {
@@ -220,12 +223,16 @@ public partial class GarageVueModele : ObservableObject
     /// </summary>
     public void ReinitialiserAffichagePrive()
     {
+        dernierCompteAffiche = "";
         EstFenetreBoosterOuverte = false;
         BoosterVueModele = null;
         Portefeuille = new Portefeuille();
         toutesLesCartesPossedees.Clear();
         CartesPossedees = new ObservableCollection<CartePossedee>();
         NombreTotalCartes = 0;
+        PageActuelle = 1;
+        NombreTotalPages = 1;
+        SaisiePage = "1";
         StockBooster = new StockBooster(0, 3, 0);
         StockBoosterCharge = false;
         CompteAReboursBooster = "Chargement du stock de boosters...";
@@ -244,7 +251,7 @@ public partial class GarageVueModele : ObservableObject
             return;
         }
 
-        if (!serviceApi.EstEnPauseLimitation)
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
         {
             _ = ChargerGarageAsync(forcerActualisation: false);
         }
@@ -256,7 +263,7 @@ public partial class GarageVueModele : ObservableObject
     /// </summary>
     private void SurStockBoosterModifieParAutreSession()
     {
-        if (serviceApi.EstAuthentifie && !serviceApi.EstEnPauseLimitation)
+        if (serviceApi.EstAuthentifie && !serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
         {
             _ = ChargerGarageAsync(forcerActualisation: true);
         }
@@ -393,7 +400,11 @@ public partial class GarageVueModele : ObservableObject
     {
         StockBooster = stock;
         StockBoosterCharge = true;
-        CompteAReboursBooster = stock.FormaterCompteARebours(DateTimeOffset.UtcNow);
+        string texteCompteur = stock.FormaterCompteARebours(DateTimeOffset.UtcNow);
+        // Signale clairement si ce compte a une ouverture interrompue en attente de reprise (jamais visible chez un autre compte)
+        CompteAReboursBooster = serviceApi.ADemandeBoosterEnAttente
+            ? $"{texteCompteur} · ❓ Reprise d'ouverture en attente"
+            : texteCompteur;
         OnPropertyChanged(nameof(QuotaBoosterFormate));
         OnPropertyChanged(nameof(PeutOuvrirBooster));
     }
@@ -523,7 +534,7 @@ public partial class GarageVueModele : ObservableObject
         }
 
         EstOuvertureBoosterEnCours = true;
-        Message = "";
+        Message = TextesApplication.EtatOperationEnCours;
 
         try
         {
@@ -562,6 +573,7 @@ public partial class GarageVueModele : ObservableObject
 
             BoosterVueModele = vmBooster;
             EstFenetreBoosterOuverte = true;
+            Message = $"✅ Succès confirmé (Transaction #{recu.IdentifiantTransaction}) : 3 nouvelles cartes ajoutées à votre garage.";
         }
         catch (LimitationDebitApiException ex429)
         {
@@ -571,7 +583,11 @@ public partial class GarageVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            Message = ex.Message;
+            bool estInconnu = EstResultatInconnu(ex);
+            Message = estInconnu
+                ? $"❓ Résultat inconnu : {ex.Message} Votre clé d'idempotence est conservée — vous pouvez relancer l'ouverture sans risque de double consommation."
+                : $"✕ Refus serveur : {ex.Message}";
+
             // Si 409 NO_BOOSTERS_AVAILABLE, synchronise l'affichage du stock une fois hors limitation
             if (ex.Message.Contains("Aucun booster disponible", StringComparison.OrdinalIgnoreCase) && !serviceApi.EstEnPauseLimitation)
             {
@@ -582,9 +598,16 @@ public partial class GarageVueModele : ObservableObject
                 }
                 catch { }
             }
+            else if (estInconnu && StockBoosterCharge)
+            {
+                AppliquerStockBooster(StockBooster);
+            }
 
             if (pageActive != null)
-                await pageActive.DisplayAlertAsync("Ouverture impossible", ex.Message, "OK");
+            {
+                string titreAlerte = estInconnu ? TextesApplication.TitreResultatInconnu : "Ouverture refusée";
+                await pageActive.DisplayAlertAsync(titreAlerte, Message, "OK");
+            }
         }
         finally
         {
@@ -836,19 +859,36 @@ public partial class GarageVueModele : ObservableObject
     }
 
     /// <summary>
+    /// Détermine si une erreur correspond à un résultat inconnu (perte réseau, délai dépassé, erreur 5xx ou statut non final) par opposition à un refus métier définitif.
+    /// Liée à : GaragePage, LimitationDebitApiException.
+    /// </summary>
+    private static bool EstResultatInconnu(Exception ex)
+    {
+        if (ex is LimitationDebitApiException)
+            return true;
+
+        string msg = ex.Message ?? "";
+        return msg.Contains("joindre le serveur", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("temporairement indisponible", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("résultat inconnu", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("statut non final", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Envoie la requête officielle de don au serveur (POST /gifts), recharge le garage puis affiche le reçu de confirmation.
     /// Liée à : GaragePage, IServiceAPI, ServiceAPI, CartePossedee, RecuTransaction.
     /// </summary>
     public async Task<RecuTransaction?> ExecuterDonDirectAsync(CartePossedee exemplaire, string destinataire, Page? pageActive = null)
     {
         EstOccupe = true;
+        Message = TextesApplication.EtatOperationEnCours;
         try
         {
             RecuTransaction recu = await serviceApi.OffrirCarteAsync(exemplaire, destinataire);
             EstOccupe = false;
             await ChargerGarageAsync(forcerActualisation: true);
 
-            Message = $"Don confirmé (#{recu.IdentifiantTransaction}) : {exemplaire.Carte?.NomComplet} transférée à {destinataire}.";
+            Message = $"✅ Don confirmé (#{recu.IdentifiantTransaction}) : {exemplaire.Carte?.NomComplet} transférée à {destinataire}.";
             if (pageActive != null)
             {
                 await pageActive.DisplayAlertAsync(
@@ -860,10 +900,14 @@ public partial class GarageVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            Message = ex.Message;
+            bool estInconnu = EstResultatInconnu(ex);
+            Message = estInconnu
+                ? $"❓ Résultat inconnu : {ex.Message}"
+                : $"✕ Refus serveur : {ex.Message}";
             if (pageActive != null)
             {
-                await pageActive.DisplayAlertAsync("Don refusé", ex.Message, "OK");
+                string titre = estInconnu ? TextesApplication.TitreResultatInconnu : "Don refusé";
+                await pageActive.DisplayAlertAsync(titre, Message, "OK");
             }
             return null;
         }

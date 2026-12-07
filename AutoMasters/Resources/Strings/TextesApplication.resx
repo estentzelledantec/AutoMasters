@@ -81,4 +81,18 @@
   <data name="BoutonPublierOffre" xml:space="preserve">
     <value>+ PUBLIER UNE OFFRE DE VENTE</value>
   </data>
+
+  <!-- États transactionnels explicites (§7.3, §8.2, RM005, RM006) -->
+  <data name="EtatOperationEnCours" xml:space="preserve">
+    <value>⏳ Opération en cours de validation par le serveur...</value>
+  </data>
+  <data name="TitreResultatInconnu" xml:space="preserve">
+    <value>Résultat inconnu à vérifier</value>
+  </data>
+  <data name="TitreRefusServeur" xml:space="preserve">
+    <value>Opération refusée par le serveur</value>
+  </data>
+  <data name="TitreSuccesConfirme" xml:space="preserve">
+    <value>Succès confirmé par le serveur</value>
+  </data>
 </root>

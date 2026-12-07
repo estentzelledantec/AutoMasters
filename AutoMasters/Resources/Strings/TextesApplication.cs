@@ -48,6 +48,10 @@ public static class TextesApplication
     public static string EtatVideActiviteTitre => LireTexte(nameof(EtatVideActiviteTitre), "Aucune opération enregistrée");
     public static string EtatVideActiviteDescription => LireTexte(nameof(EtatVideActiviteDescription), "Vos achats, ventes, réservations, ordres automatiques, cadeaux et notifications serveur apparaîtront ici.");
     public static string BoutonPublierOffre => LireTexte(nameof(BoutonPublierOffre), "+ PUBLIER UNE OFFRE DE VENTE");
+    public static string EtatOperationEnCours => LireTexte(nameof(EtatOperationEnCours), "⏳ Opération en cours de validation par le serveur...");
+    public static string TitreResultatInconnu => LireTexte(nameof(TitreResultatInconnu), "Résultat inconnu à vérifier");
+    public static string TitreRefusServeur => LireTexte(nameof(TitreRefusServeur), "Opération refusée par le serveur");
+    public static string TitreSuccesConfirme => LireTexte(nameof(TitreSuccesConfirme), "Succès confirmé par le serveur");
 
     #endregion
 

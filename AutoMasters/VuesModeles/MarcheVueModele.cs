@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AutoMasters.Modeles;
+using AutoMasters.Resources.Strings;
 using AutoMasters.Services;
 using AutoMasters.Vues;
 using Microsoft.Maui.Controls;
@@ -133,6 +134,8 @@ public partial class MarcheVueModele : ObservableObject
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
         EstEnDirect = this.serviceApi.EstConnexionEnDirect;
+        // Purge immédiate des offres, clés d'idempotence et solde dès que le compte change ou se déconnecte
+        this.serviceApi.SessionReinitialisee += ReinitialiserAffichagePrive;
 
         if (chargerAuDemarrage)
         {
@@ -228,12 +231,16 @@ public partial class MarcheVueModele : ObservableObject
     /// </summary>
     public void ReinitialiserAffichagePrive()
     {
+        dernierCompteAffiche = "";
         clesIdempotenceParOffre.Clear();
         OffresFiltrees = new ObservableCollection<Offre>();
         cartesCatalogueFiltrees.Clear();
         NombreOffresActives = 0;
         SoldeUtilisateur = 0m;
         DernierRecuTransaction = null;
+        IdentifiantCarteFiltre = "";
+        TexteRecherche = "";
+        FiltreRarete = "TOUTES";
         PageActuelle = 1;
         NombreTotalPages = 1;
         SaisiePage = "1";
@@ -247,7 +254,13 @@ public partial class MarcheVueModele : ObservableObject
     private void SurDonneesMarcheModifiees()
     {
         EstEnDirect = serviceApi.EstConnexionEnDirect;
-        if (!serviceApi.EstEnPauseLimitation)
+        if (!serviceApi.EstAuthentifie)
+        {
+            ReinitialiserAffichagePrive();
+            return;
+        }
+
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
         {
             _ = ChargerOffresInterneAsync(forcerActualisation: false, reinitialiserPage: false);
         }
@@ -864,7 +877,9 @@ public partial class MarcheVueModele : ObservableObject
 
         string msg = ex.Message ?? "";
         return msg.Contains("joindre le serveur", StringComparison.OrdinalIgnoreCase) ||
-               msg.Contains("temporairement indisponible", StringComparison.OrdinalIgnoreCase);
+               msg.Contains("temporairement indisponible", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("résultat inconnu", StringComparison.OrdinalIgnoreCase) ||
+               msg.Contains("statut non final", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -933,11 +948,11 @@ public partial class MarcheVueModele : ObservableObject
 
         string cleIdempotence = ObtenirCleIdempotenceOffre(offre.Identifiant);
         EstOccupe = true;
-        Message = "";
+        Message = TextesApplication.EtatOperationEnCours;
 
         try
         {
-            // RM005 : l'achat n'est annoncé réussi qu'après retour d'un RecuTransaction valide contenant transactionId
+            // RM005 : l'achat n'est annoncé réussi qu'après retour d'un RecuTransaction valide contenant transactionId et statut final positif
             RecuTransaction recu = await serviceApi.AcheterOffreAsync(offre.Identifiant, cleIdempotence);
             DernierRecuTransaction = recu;
             clesIdempotenceParOffre.Remove(offre.Identifiant);
@@ -945,7 +960,7 @@ public partial class MarcheVueModele : ObservableObject
             EstOccupe = false;
             await ChargerOffresInterneAsync(forcerActualisation: true, reinitialiserPage: false);
 
-            Message = $"Achat confirmé (Transaction #{recu.IdentifiantTransaction}) : {nomCarte} ajoutée à votre portefeuille pour {recu.MontantFormate}.";
+            Message = $"✅ Succès confirmé (Transaction #{recu.IdentifiantTransaction}) : {nomCarte} ajoutée à votre portefeuille pour {recu.MontantFormate}.";
 
             if (pageActive != null)
             {
@@ -962,18 +977,23 @@ public partial class MarcheVueModele : ObservableObject
         catch (LimitationDebitApiException ex429)
         {
             // Conserve la clé d'idempotence et n'envoie aucune requête supplémentaire pendant la pause Retry-After
-            Message = $"⏸️ {ex429.Message}";
+            Message = $"⏸️ {ex429.Message} (clé d'idempotence conservée).";
             if (pageActive != null)
                 await pageActive.DisplayAlertAsync("Actualisation suspendue", Message, "OK");
         }
         catch (Exception ex)
         {
-            // REC06 et REC07 : aucun succès annoncé en cas de 409 (offre indisponible) ou de solde insuffisant
-            Message = ex.Message;
+            // Distingue clairement résultat inconnu (perte réseau / statut non final) et refus métier définitif (409 / 422)
+            bool estInconnu = DoitConserverCleIdempotenceApresErreur(ex);
             EstOccupe = false;
 
-            if (!DoitConserverCleIdempotenceApresErreur(ex))
+            if (estInconnu)
             {
+                Message = $"❓ Résultat inconnu : {ex.Message} Votre clé d'idempotence est conservée pour vérifier ou relancer sans double débit.";
+            }
+            else
+            {
+                Message = $"✕ Refus serveur : {ex.Message}";
                 clesIdempotenceParOffre.Remove(offre.Identifiant);
                 if (!serviceApi.EstEnPauseLimitation)
                 {
@@ -983,7 +1003,8 @@ public partial class MarcheVueModele : ObservableObject
 
             if (pageActive != null)
             {
-                await pageActive.DisplayAlertAsync("Achat refusé", ex.Message, "OK");
+                string titreAlerte = estInconnu ? TextesApplication.TitreResultatInconnu : "Achat refusé";
+                await pageActive.DisplayAlertAsync(titreAlerte, Message, "OK");
             }
         }
         finally

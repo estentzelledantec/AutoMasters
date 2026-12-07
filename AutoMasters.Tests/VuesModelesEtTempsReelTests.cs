@@ -290,5 +290,75 @@ public class VuesModelesEtTempsReelTests
         Assert.Empty(vm.CartesPossedees);
     }
 
+    /// <summary>
+    /// Vérifie la distinction claire des états transactionnels dans MarcheVueModele : statut pending (résultat inconnu conservant la même clé d'idempotence), reprise confirmée en succeeded (succès confirmé) et refus métier 409 (clé libérée et refus affiché).
+    /// Teste : MarcheVueModele, ServiceAPI, RecuTransaction, Offre, GestionnaireHttpSimule.
+    /// </summary>
+    [Fact]
+    public async Task MarcheVueModele_PresenteEtatsTransactionnels_ResultatInconnuPending_SuccesConfirme_EtRefus409()
+    {
+        int appelBuy = 0;
+        var gestionnaire = new GestionnaireHttpSimule(req =>
+        {
+            string chemin = req.RequestUri!.AbsolutePath;
+            if (chemin.EndsWith("/orders/buy", StringComparison.OrdinalIgnoreCase))
+            {
+                appelBuy++;
+                if (appelBuy == 1)
+                {
+                    // 1er essai : statut non final "pending" -> doit être refusé comme résultat inconnu en conservant la clé
+                    return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                        @"{""transactionId"":""tx-att-1"",""status"":""pending"",""amount"":1200.00,""currency"":""EUR""}");
+                }
+                if (appelBuy == 2)
+                {
+                    // 2ème essai avec la même clé : statut final "succeeded" -> succès confirmé
+                    return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                        @"{""id"":""tx-att-1"",""status"":""succeeded"",""amount"":1200.00,""currency"":""EUR""}");
+                }
+                // 3ème essai sur une autre offre : refus définitif 409
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.Conflict,
+                    @"{""code"":""OFFER_NOT_AVAILABLE""}");
+            }
+            if (chemin.EndsWith("/portfolio", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""balance"":5000.00,""currency"":""EUR"",""positions"":[]}");
+            }
+            return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""items"":[],""totalPages"":1}");
+        });
+
+        var service = new ServiceAPI(gestionnaire);
+        service.DefinirSessionPourTest("charlie", "jwt-charlie");
+        var vm = new MarcheVueModele(service, chargerAuDemarrage: false);
+
+        var offre1 = new Offre("off-etat-1", "cp-1", 1200m, "alice", "active", new Carte("c1", "Porsche", "911", null, 2024, 510, "legendary", 1200m, 20, ""))
+        {
+            UtilisateurCourant = "charlie"
+        };
+
+        // 1. Statut pending : résultat inconnu affiché, aucun reçu validé et clé d'idempotence conservée
+        string cleAvant = vm.ObtenirCleIdempotenceOffre(offre1.Identifiant);
+        await vm.AcheterOffreAsync(offre1);
+        Assert.Null(vm.DernierRecuTransaction);
+        Assert.Contains("Résultat inconnu", vm.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(cleAvant, vm.ObtenirCleIdempotenceOffre(offre1.Identifiant));
+
+        // 2. Reprise avec la même clé -> statut succeeded -> succès confirmé
+        await vm.AcheterOffreAsync(offre1);
+        Assert.NotNull(vm.DernierRecuTransaction);
+        Assert.Equal("tx-att-1", vm.DernierRecuTransaction!.IdentifiantTransaction);
+        Assert.Contains("Succès confirmé", vm.Message, StringComparison.OrdinalIgnoreCase);
+
+        // 3. Refus métier 409 sur une 2ème offre -> message de refus serveur et clé libérée
+        var offre2 = new Offre("off-etat-2", "cp-2", 900m, "bob", "active", new Carte("c2", "Alpine", "A110", null, 2023, 300, "rare", 900m, 50, ""))
+        {
+            UtilisateurCourant = "charlie"
+        };
+        string cleOffre2 = vm.ObtenirCleIdempotenceOffre(offre2.Identifiant);
+        await vm.AcheterOffreAsync(offre2);
+        Assert.Contains("Refus serveur", vm.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.NotEqual(cleOffre2, vm.ObtenirCleIdempotenceOffre(offre2.Identifiant));
+    }
+
     #endregion
 }

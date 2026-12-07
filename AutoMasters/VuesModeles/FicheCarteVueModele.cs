@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Maui.Controls;
 using AutoMasters.Modeles;
+using AutoMasters.Resources.Strings;
 using AutoMasters.Services;
 
 namespace AutoMasters.VuesModeles;
@@ -201,6 +202,7 @@ public partial class FicheCarteVueModele : ObservableObject
         {
             serviceApi.CoursCarteMisAJour += SurCoursCarteMisAJour;
             serviceApi.DonneesMarcheModifiees += SurDonneesMarcheModifiees;
+            serviceApi.SessionReinitialisee += ReinitialiserDonneesPrivees;
             ecouteActive = true;
         }
     }
@@ -215,8 +217,23 @@ public partial class FicheCarteVueModele : ObservableObject
         {
             serviceApi.CoursCarteMisAJour -= SurCoursCarteMisAJour;
             serviceApi.DonneesMarcheModifiees -= SurDonneesMarcheModifiees;
+            serviceApi.SessionReinitialisee -= ReinitialiserDonneesPrivees;
             ecouteActive = false;
         }
+    }
+
+    /// <summary>
+    /// Vide les données privées liées au compte (possession, historique personnel et offres) lors d'une déconnexion ou d'un changement de compte.
+    /// Liée à : FicheCartePage, Offre, TransactionActivite, CartePossedee.
+    /// </summary>
+    public void ReinitialiserDonneesPrivees()
+    {
+        ExemplairePossede = null;
+        EstPossedeeDansGarage = false;
+        OffresCarte = new ObservableCollection<Offre>();
+        HistoriqueOperationsCarte = new ObservableCollection<TransactionActivite>();
+        MessageErreur = "";
+        AErreur = false;
     }
 
     /// <summary>
@@ -551,7 +568,15 @@ public partial class FicheCarteVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            await pageActive.DisplayAlertAsync("Don refusé par le serveur", ex.Message, "OK");
+            bool estInconnu =
+                ex is LimitationDebitApiException ||
+                ex.Message.Contains("joindre le serveur", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("temporairement indisponible", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("résultat inconnu", StringComparison.OrdinalIgnoreCase);
+
+            string titre = estInconnu ? TextesApplication.TitreResultatInconnu : "Don refusé par le serveur";
+            string detail = estInconnu ? $"❓ Résultat inconnu : {ex.Message}" : $"✕ Refus serveur : {ex.Message}";
+            await pageActive.DisplayAlertAsync(titre, detail, "OK");
         }
     }
 

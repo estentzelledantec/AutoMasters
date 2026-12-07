@@ -472,7 +472,7 @@
                 <span class="hero-badge">BTS SIO SLAM 2ÈME ANNÉE · .NET 10 MAUI (ANDROID &amp; WINDOWS) + API REST &amp; SIGNALR</span>
                 <h1>Organisation de l'Oral &amp; Répartition du Projet — Ewenn &amp; Maxime</h1>
                 <p>
-                    Application cliente multi-cible (<strong>Android</strong> &amp; <strong>Windows</strong>) connectée en <strong>HTTPS</strong> et <strong>SignalR</strong> (<code>/hubs/market</code>) à l'API officielle du Groupe 2 (<code>https://api-cartes-g2.fldsio.com/</code>), où le serveur demeure l'unique source de vérité des cours, des tirages de boosters, des propriétés, des soldes, des ordres et des transactions, vérifiée par <strong>37 tests automatisés xUnit</strong>.
+                    Application cliente multi-cible (<strong>Android</strong> &amp; <strong>Windows</strong>) connectée en <strong>HTTPS</strong> et <strong>SignalR</strong> (<code>/hubs/market</code>) à l'API officielle du Groupe 2 (<code>https://api-cartes-g2.fldsio.com/</code>), où le serveur demeure l'unique source de vérité des cours, des tirages de boosters, des propriétés, des soldes, des ordres et des transactions, vérifiée par <strong>68 tests automatisés xUnit</strong>.
                 </p>
             </div>
 
@@ -591,7 +591,7 @@
                     <div class="step-time">03:00 → 06:00</div>
                     <div>
                         <h4><span class="tag-maxime">MAXIME</span> Intégrité Transactionnelle, Sobriété Réseau (<code>429 Retry-After</code>), SignalR &amp; Suite xUnit</h4>
-                        <p>Explication du chargement des offres à la demande (<code>8</code> cartes max, concurrence <code>&lt;= 3</code>), de la mise en pause <code>Retry-After</code> sur <code>HTTP 429</code> conservant les données affichées, de l'idempotence (<code>RM005</code>, <code>RM006</code>) et exécution en direct des <strong>37 tests xUnit</strong>.</p>
+                        <p>Explication du chargement des offres à la demande (<code>8</code> cartes max, concurrence <code>&lt;= 3</code>), de la mise en pause <code>Retry-After</code> sur <code>HTTP 429</code> conservant les données affichées, de l'idempotence (<code>RM005</code>, <code>RM006</code>) et exécution en direct des <strong>68 tests xUnit</strong>.</p>
                     </div>
                 </div>
                 <div class="step" data-role="ewenn">
@@ -926,7 +926,7 @@
   |  [Carte] [PointCotationMarche] [CartePossedee] [Portefeuille] [Offre]              |
   |  [OrdreConditionnel] [RecuTransaction] [TransactionActivite] [Booster/StockBooster]|
   +------------------------------------------------------------------------------------+
-  |  PROJET DE TESTS (AutoMasters.Tests — 37 tests xUnit + GestionnaireHttpSimule)     |
+  |  PROJET DE TESTS (AutoMasters.Tests — 68 tests xUnit + GestionnaireHttpSimule)     |
   +------------------------------------------------------------------------------------+</pre></div>
             </div>
 
@@ -1183,9 +1183,9 @@
         <!-- ===================================================================== -->
         <section id="panel-recette" class="page-panel">
             <div class="hero">
-                <span class="hero-badge">SECTIONS 14 &amp; 15 · 37 TESTS AUTOMATISÉS XUNIT RÉUSSIS</span>
+                <span class="hero-badge">SECTIONS 14 &amp; 15 · 68 TESTS AUTOMATISÉS XUNIT RÉUSSIS</span>
                 <h1>Matrice de Traçabilité, Preuves de Tests &amp; Feuille de Recette (REC01–REC15 + Boosters &amp; 429)</h1>
-                <p>Correspondance complète entre les exigences du cahier des charges, le contrat officiel des Boosters, la sobriété réseau et les 37 tests automatisés vérifiables par <code>dotnet test</code>.</p>
+                <p>Correspondance complète entre les exigences du cahier des charges, le contrat officiel des Boosters, la sobriété réseau et les 68 tests automatisés vérifiables par <code>dotnet test</code>.</p>
             </div>
 
             <h2 class="section-title">1. Feuille de Recette et Couverture Automatisée — REC01 à REC15 (Annexe B)</h2>
@@ -1236,7 +1236,7 @@
                     <tr><td><strong>Marché &amp; Réservations</strong><br><code>EF030–EF036</code>, <code>RM003–RM006</code></td><td><code>MarchePage/VM</code>, <code>CreationOffrePage/VM</code>, <code>OrdresPage/VM</code></td><td><code>ServiceAPI</code> (<code>/offers</code>, <code>/reservations</code>, <code>/orders/buy</code>), <code>Offre</code>, <code>RecuTransaction</code></td><td><code>REC05–REC08</code>, <code>429</code>, inter-comptes</td></tr>
                     <tr><td><strong>Ordres Automatiques</strong><br><code>EF040–EF044</code>, <code>RM007–RM008</code></td><td><code>OrdresPage/VM</code></td><td><code>ServiceAPI</code> (<code>/conditional-orders</code>), <code>OrdreConditionnel</code></td><td><code>REC09</code>, <code>REC10</code>, <code>EF042–EF043</code></td></tr>
                     <tr><td><strong>Portefeuille, Boosters &amp; Dons</strong><br><code>EF050–EF064</code>, <code>RM009–RM012</code></td><td><code>GaragePage/VM</code>, <code>BoosterVM</code>, <code>ActivitePage/VM</code></td><td><code>ServiceAPI</code> (<code>/portfolio</code>, <code>/boosters</code>, <code>/gifts</code>, <code>/transactions</code>, <code>/notifications</code>)</td><td><code>REC11–REC13</code>, <code>EF062–EF064</code>, <code>Boosters</code></td></tr>
-                    <tr><td><strong>UX, Accessibilité &amp; Qualité</strong><br><code>UX001–UX006</code>, <code>ENF001–ENF012</code></td><td>8 vues XAML (<code>SemanticProperties</code>, <code>DataTrigger</code>)</td><td><code>TextesApplication.resx</code>, <code>MauiProgram</code> (DI), <code>AutoMasters.csproj</code> (Android + Windows)</td><td>Build 0 erreur/0 avertissement + <strong>37/37 tests</strong></td></tr>
+                    <tr><td><strong>UX, Accessibilité &amp; Qualité</strong><br><code>UX001–UX006</code>, <code>ENF001–ENF012</code></td><td>8 vues XAML (<code>SemanticProperties</code>, <code>DataTrigger</code>)</td><td><code>TextesApplication.resx</code>, <code>MauiProgram</code> (DI), <code>AutoMasters.csproj</code> (Android + Windows)</td><td>Build 0 erreur/0 avertissement + <strong>68/68 tests</strong></td></tr>
                 </tbody>
             </table>
 

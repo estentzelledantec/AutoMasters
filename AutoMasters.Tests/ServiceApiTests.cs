@@ -258,6 +258,56 @@ public class ServiceApiTests
     }
 
     /// <summary>
+    /// Vérifie qu'une réponse HTTP 200 sur POST /orders/buy contenant un identifiant mais un statut pending, processing, absent ou en échec est refusée sans jamais valider l'achat (RM005).
+    /// Teste : ServiceAPI, RecuTransaction, GestionnaireHttpSimule.
+    /// </summary>
+    [Theory]
+    [InlineData(@"{""transactionId"":""tx-p1"",""status"":""pending"",""amount"":500}", true)]
+    [InlineData(@"{""transactionId"":""tx-p2"",""status"":""processing"",""amount"":500}", true)]
+    [InlineData(@"{""transactionId"":""tx-p3"",""amount"":500}", true)]
+    [InlineData(@"{""id"":""tx-p4"",""status"":"""",""amount"":500}", true)]
+    [InlineData(@"{""transactionId"":""tx-f1"",""status"":""failed"",""amount"":500}", false)]
+    [InlineData(@"{""status"":""succeeded"",""amount"":500}", false)]
+    public async Task AcheterOffreAsync_RefuseReponse200PendingProcessingOuStatutAbsent_RM005(string jsonReponse, bool attenduResultatInconnu)
+    {
+        var gestionnaire = new GestionnaireHttpSimule(_ =>
+            GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, jsonReponse));
+
+        var service = new ServiceAPI(gestionnaire);
+        service.DefinirSessionPourTest("bob", "jwt-bob");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.AcheterOffreAsync("offre-42", "cle-idem-non-final"));
+
+        if (attenduResultatInconnu)
+        {
+            Assert.Contains("Résultat inconnu", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// Vérifie qu'un don (POST /gifts) en HTTP 200 sans identifiant ou avec un statut pending, processing ou absent est également refusé sans annoncer de faux transfert (RM005).
+    /// Teste : ServiceAPI, RecuTransaction, CartePossedee, GestionnaireHttpSimule.
+    /// </summary>
+    [Theory]
+    [InlineData(@"{""status"":""completed""}")]
+    [InlineData(@"{""giftId"":""g-1""}")]
+    [InlineData(@"{""giftId"":""g-1"",""status"":""pending""}")]
+    [InlineData(@"{""giftId"":""g-1"",""status"":""processing""}")]
+    public async Task OffrirCarteAsync_RefuseReponse200SansIdOuStatutNonFinal_RM005(string jsonReponse)
+    {
+        var gestionnaire = new GestionnaireHttpSimule(_ =>
+            GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, jsonReponse));
+
+        var service = new ServiceAPI(gestionnaire);
+        service.DefinirSessionPourTest("bob", "jwt-bob");
+        var exemplaire = new CartePossedee("cp-1", new Carte("c1", "Ferrari", "F40", null, 1989, 478, "legendary", 2500m, 10, ""), 2500m);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.OffrirCarteAsync(exemplaire, "alice"));
+    }
+
+    /// <summary>
     /// Test paramétré vérifiant que les codes d'erreur HTTP métier (400, 403, 404, 409, 422, 429 et 500) sont traduits en messages français compréhensibles sans jamais exposer de trace technique interne (StackTrace) sur une erreur 500 (§12, §14.2, REC06, REC07, REC10, REC13).
     /// Teste : ServiceAPI, GestionnaireHttpSimule.
     /// </summary>

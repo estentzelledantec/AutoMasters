@@ -84,6 +84,8 @@ public partial class ActiviteVueModele : ObservableObject
     public ActiviteVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = false)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+        // Purge immédiate de l'historique privé d'activité dès qu'une déconnexion ou un changement de compte survient
+        this.serviceApi.SessionReinitialisee += ReinitialiserAffichagePrive;
 
         if (chargerAuDemarrage)
         {
@@ -161,12 +163,14 @@ public partial class ActiviteVueModele : ObservableObject
     /// </summary>
     public void ReinitialiserAffichagePrive()
     {
+        dernierCompteAffiche = "";
         toutesLesActivites.Clear();
         Activites = new ObservableCollection<TransactionActivite>();
         NombreTotalOperations = 0;
         NombreNotificationsNonLues = 0;
         VolumeTotalEuros = 0m;
         Message = string.Empty;
+        OnPropertyChanged(nameof(UtilisateurActuel));
     }
 
     /// <summary>
@@ -181,7 +185,7 @@ public partial class ActiviteVueModele : ObservableObject
             return;
         }
 
-        if (!serviceApi.EstEnPauseLimitation)
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
         {
             _ = ChargerActivitesAsync();
         }

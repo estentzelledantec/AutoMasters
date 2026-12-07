@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Maui.Controls;
 using AutoMasters.Modeles;
+using AutoMasters.Resources.Strings;
 using AutoMasters.Services;
 using AutoMasters.Vues;
 
@@ -102,6 +103,8 @@ public partial class OrdresVueModele : ObservableObject
     public OrdresVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = false)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+        // Purge immédiate des ventes, réservations, ordres et clés en attente lors d'un changement de compte
+        this.serviceApi.SessionReinitialisee += ReinitialiserAffichagePrive;
 
         if (chargerAuDemarrage)
         {
@@ -184,6 +187,7 @@ public partial class OrdresVueModele : ObservableObject
     /// </summary>
     public void ReinitialiserAffichagePrive()
     {
+        dernierCompteAffiche = "";
         clesIdempotenceReservations.Clear();
         toutesMesVentes.Clear();
         toutesMesReservations.Clear();
@@ -209,7 +213,7 @@ public partial class OrdresVueModele : ObservableObject
             return;
         }
 
-        if (!serviceApi.EstEnPauseLimitation)
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
         {
             _ = ChargerDonneesInterneAsync(forcerActualisation: false);
         }
@@ -579,11 +583,12 @@ public partial class OrdresVueModele : ObservableObject
             clesIdempotenceReservations[offre.Identifiant] = cleIdempotence;
         }
 
+        Message = TextesApplication.EtatOperationEnCours;
         try
         {
             RecuTransaction recu = await serviceApi.AcheterOffreAsync(offre.Identifiant, cleIdempotence);
             clesIdempotenceReservations.Remove(offre.Identifiant);
-            Message = $"Achat réservé confirmé (Transaction #{recu.IdentifiantTransaction} · {recu.MontantFormate}).";
+            Message = $"✅ Succès confirmé (Transaction #{recu.IdentifiantTransaction} · {recu.MontantFormate}).";
             await ChargerDonneesInterneAsync(forcerActualisation: true);
 
             if (page != null)
@@ -596,22 +601,35 @@ public partial class OrdresVueModele : ObservableObject
         }
         catch (LimitationDebitApiException ex429)
         {
-            Message = $"⏸️ {ex429.Message}";
+            Message = $"⏸️ {ex429.Message} (clé d'idempotence conservée).";
             if (page != null)
                 await page.DisplayAlertAsync("Actualisation suspendue", Message, "OK");
         }
         catch (Exception ex)
         {
-            Message = ex.Message;
-            if (!ex.Message.Contains("joindre le serveur", StringComparison.OrdinalIgnoreCase) &&
-                !ex.Message.Contains("temporairement indisponible", StringComparison.OrdinalIgnoreCase))
+            bool estInconnu =
+                ex.Message.Contains("joindre le serveur", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("temporairement indisponible", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("résultat inconnu", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("statut non final", StringComparison.OrdinalIgnoreCase);
+
+            if (estInconnu)
             {
+                Message = $"❓ Résultat inconnu : {ex.Message} Votre clé d'idempotence est conservée pour vérifier ou relancer sans double débit.";
+            }
+            else
+            {
+                Message = $"✕ Refus serveur : {ex.Message}";
                 clesIdempotenceReservations.Remove(offre.Identifiant);
                 if (!serviceApi.EstEnPauseLimitation)
                     await ChargerDonneesInterneAsync(forcerActualisation: true);
             }
+
             if (page != null)
-                await page.DisplayAlertAsync("Achat refusé", ex.Message, "OK");
+            {
+                string titre = estInconnu ? TextesApplication.TitreResultatInconnu : "Achat refusé";
+                await page.DisplayAlertAsync(titre, Message, "OK");
+            }
         }
     }
 

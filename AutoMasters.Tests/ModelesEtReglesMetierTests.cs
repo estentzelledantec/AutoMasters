@@ -200,5 +200,49 @@ public class ModelesEtReglesMetierTests
         Assert.True(recuValide.EstValideParServeur);
     }
 
+    /// <summary>
+    /// Vérifie que EstValideParServeur refuse strictement pending, processing, les états intermédiaires, les échecs et un statut absent ou vide même lorsqu'un identifiant de transaction est présent (RM005).
+    /// Teste : RecuTransaction.
+    /// </summary>
+    [Theory]
+    [InlineData("pending", true)]
+    [InlineData("processing", true)]
+    [InlineData("in_progress", true)]
+    [InlineData("queued", true)]
+    [InlineData("", true)]
+    [InlineData("   ", true)]
+    [InlineData("failed", false)]
+    [InlineData("rejected", false)]
+    [InlineData("cancelled", false)]
+    [InlineData("error", false)]
+    [InlineData("unknown", false)]
+    public void RecuTransaction_RefusePendingProcessingAbsentEtEchecs_RM005(string statutServeur, bool attenduEnTraitement)
+    {
+        var recu = new RecuTransaction("tx-non-final-1", statutServeur, 1200m, "EUR");
+
+        // Aucun statut non final, absent ou en échec ne doit être accepté comme achat confirmé
+        Assert.False(recu.EstValideParServeur);
+        Assert.Equal(attenduEnTraitement, recu.EstEnTraitement);
+    }
+
+    /// <summary>
+    /// Vérifie que EstValideParServeur accepte uniquement les statuts finaux positifs explicites accompagnés d'un identifiant serveur (RM005).
+    /// Teste : RecuTransaction.
+    /// </summary>
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("succeeded")]
+    [InlineData("confirmed")]
+    [InlineData("executed")]
+    [InlineData("filled")]
+    [InlineData("ok")]
+    public void RecuTransaction_AccepteStatutsFinauxPositifsExplicites_RM005(string statutPositif)
+    {
+        var recu = new RecuTransaction("tx-final-200", statutPositif, 950m, "EUR");
+
+        Assert.True(recu.EstValideParServeur);
+        Assert.False(recu.EstEnTraitement);
+    }
+
     #endregion
 }

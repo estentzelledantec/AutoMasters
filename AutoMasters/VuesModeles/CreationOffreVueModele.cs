@@ -72,6 +72,8 @@ public partial class CreationOffreVueModele : ObservableObject
     public CreationOffreVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = false)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+        // Vide la sélection d'exemplaires privés si la session change ou se déconnecte
+        this.serviceApi.SessionReinitialisee += ReinitialiserFormulairePrive;
         if (chargerAuDemarrage)
         {
             _ = ChargerVehiculesGarageAsync();
@@ -95,6 +97,19 @@ public partial class CreationOffreVueModele : ObservableObject
     #endregion
 
     #region Methodes
+
+    /// <summary>
+    /// Réinitialise la liste d'exemplaires éligibles et les champs du formulaire lors d'un changement de compte.
+    /// Liée à : CreationOffrePage, CartePossedee, IServiceAPI.
+    /// </summary>
+    public void ReinitialiserFormulairePrive()
+    {
+        CartesPossedees = new ObservableCollection<CartePossedee>();
+        CarteSelectionnee = null;
+        PrixSaisi = "";
+        MessageErreur = "";
+        GarageEstVide = true;
+    }
 
     /// <summary>
     /// Méthode partielle appelée automatiquement par CommunityToolkit.Mvvm lorsqu'un exemplaire présélectionné arrive via la navigation Shell.
@@ -295,6 +310,7 @@ public partial class CreationOffreVueModele : ObservableObject
         }
 
         EstOccupe = true;
+        MessageErreur = TextesApplication.EtatOperationEnCours;
 
         try
         {
@@ -304,6 +320,7 @@ public partial class CreationOffreVueModele : ObservableObject
 
             // RM005 : seul le retour 2xx de POST /offers valide la création
             Offre offreCreee = await serviceApi.CreerOffreAsync(identifiantExemplaire, prixFinal);
+            MessageErreur = "";
 
             if (pageActive != null)
             {
@@ -323,7 +340,14 @@ public partial class CreationOffreVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageErreur = ex.Message;
+            bool estInconnu =
+                ex is LimitationDebitApiException ||
+                ex.Message.Contains("joindre le serveur", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("temporairement indisponible", StringComparison.OrdinalIgnoreCase);
+
+            MessageErreur = estInconnu
+                ? $"❓ Résultat inconnu : {ex.Message} Vérifiez vos offres actives avant de republier."
+                : $"✕ Refus serveur : {ex.Message}";
         }
         finally
         {

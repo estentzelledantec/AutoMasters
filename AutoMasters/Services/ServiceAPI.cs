@@ -56,6 +56,8 @@ public class ServiceAPI : IServiceAPI
     private static readonly TimeSpan DureeFraicheurPortefeuille = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan DureeFraicheurOffresCarte = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan DureeFraicheurStockBooster = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan DureeFraicheurOrdres = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan DureeFraicheurActivites = TimeSpan.FromSeconds(10);
 
     // Instance unique partagée dans toute l'application (patron Singleton)
     private static readonly ServiceAPI instance = new ServiceAPI();
@@ -73,6 +75,8 @@ public class ServiceAPI : IServiceAPI
     private readonly ConcurrentDictionary<string, (Portefeuille Portefeuille, DateTimeOffset DateLectureUtc)> cachePortefeuilleParCompte = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (StockBooster Stock, DateTimeOffset DateLectureUtc)> cacheStockBoosterParCompte = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (List<Offre> Offres, DateTimeOffset DateLectureUtc)> cacheOffresParCarte = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (List<OrdreConditionnel> Ordres, DateTimeOffset DateLectureUtc)> cacheOrdresParCompte = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (List<TransactionActivite> Activites, DateTimeOffset DateLectureUtc)> cacheActivitesParCompte = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> clesOuvertureBoosterParCompte = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, DateTimeOffset> cartesAvecActiviteOffreConnue = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> mesReservationsConfirmeesServeur = new(StringComparer.OrdinalIgnoreCase);
@@ -82,6 +86,8 @@ public class ServiceAPI : IServiceAPI
     private Task<List<Carte>>? tacheCatalogueEnCours;
     private Task<Portefeuille>? tachePortefeuilleEnCours;
     private Task<StockBooster>? tacheStockBoosterEnCours;
+    private Task<List<OrdreConditionnel>>? tacheOrdresEnCours;
+    private Task<List<TransactionActivite>>? tacheActivitesEnCours;
     private readonly ConcurrentDictionary<string, Task<List<Offre>>> tachesOffresCarteEnCours = new(StringComparer.OrdinalIgnoreCase);
 
     // Regroupement (debounce) des événements temps réel rapprochés pour éviter les rafales de rechargement et de rafraîchissement UI
@@ -103,6 +109,10 @@ public class ServiceAPI : IServiceAPI
     private string? dernierIdentifiantCorrelation;
     private bool renouvellementJetonEnCours;
     private bool estConnexionEnDirect = true;
+    // Compteur incrémenté à chaque changement/fermeture de session pour rejeter toute réponse réseau tardive du compte précédent
+    private int compteurSession;
+    // Indique si l'application mobile est actuellement en arrière-plan afin de bloquer toute rafale réseau (ENF010)
+    private volatile bool estEnArrierePlan;
 
     #endregion
 
@@ -161,6 +171,12 @@ public class ServiceAPI : IServiceAPI
     public event Action? StockBoosterModifie;
 
     /// <summary>
+    /// Événement déclenché à chaque déconnexion ou changement de compte afin que tous les écrans vident immédiatement leurs données privées (EF004 / REC01).
+    /// Liée à : IServiceAPI, GarageVueModele, MarcheVueModele, OrdresVueModele, ActiviteVueModele, CatalogueVueModele, FicheCarteVueModele, CreationOffreVueModele.
+    /// </summary>
+    public event Action? SessionReinitialisee;
+
+    /// <summary>
     /// Retourne l'instance unique (Singleton) du service API utilisée par défaut dans l'application.
     /// Liée à : IServiceAPI, App, MauiProgram.
     /// </summary>
@@ -213,6 +229,43 @@ public class ServiceAPI : IServiceAPI
     /// Liée à : IServiceAPI, LimitationDebitApiException, MarcheVueModele, CatalogueVueModele.
     /// </summary>
     public bool EstEnPauseLimitation => DateTimeOffset.UtcNow < pauseLimitationJusquAUc;
+
+    /// <summary>
+    /// Indique si l'application est actuellement passée en arrière-plan (flux temps réel et actualisations suspendus - ENF010).
+    /// Liée à : IServiceAPI, App, ServiceTempsReel.
+    /// </summary>
+    public bool EstEnArrierePlan => estEnArrierePlan;
+
+    /// <summary>
+    /// Indique si le compte actuellement connecté possède une clé d'idempotence d'ouverture de booster en attente de confirmation serveur.
+    /// Liée à : IServiceAPI, GarageVueModele, BoosterVueModele.
+    /// </summary>
+    public bool ADemandeBoosterEnAttente
+    {
+        get
+        {
+            if (!EstAuthentifie)
+                return false;
+
+            string compte = CleCompteCourant;
+            if (clesOuvertureBoosterParCompte.TryGetValue(compte, out string? cle) && !string.IsNullOrWhiteSpace(cle))
+                return true;
+
+            if (PeutUtiliserSecureStorage && !string.Equals(compte, "visiteur", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    return !string.IsNullOrWhiteSpace(Preferences.Default.Get(PrefixeCleIdempotenceBooster + compte, ""));
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>
     /// Calcule le nombre de secondes restantes avant la fin de la pause imposée après un HTTP 429.
@@ -350,7 +403,10 @@ public class ServiceAPI : IServiceAPI
         serviceTempsReel.EtatConnexionChange += connecte =>
         {
             estConnexionEnDirect = connecte;
-            PlanifierNotificationMarcheRegroupee();
+            if (!estEnArrierePlan)
+            {
+                PlanifierNotificationMarcheRegroupee();
+            }
         };
 
         serviceTempsReel.CoursMisAJour += (idCarte, point) =>
@@ -381,30 +437,37 @@ public class ServiceAPI : IServiceAPI
                 }
             }
 
-            PlanifierDiffusionCotationUi(idCarte, point);
+            if (!estEnArrierePlan)
+            {
+                PlanifierDiffusionCotationUi(idCarte, point);
+            }
         };
 
         serviceTempsReel.OffreMiseAJour += idCarteOuOffre =>
         {
             InvaliderCacheOffres(idCarteOuOffre);
+            InvaliderCacheOrdresEtActivitesCompteCourant();
             PlanifierNotificationMarcheRegroupee();
         };
 
         serviceTempsReel.ReservationMiseAJour += idCarteOuReservation =>
         {
             InvaliderCacheOffres(idCarteOuReservation);
+            InvaliderCacheOrdresEtActivitesCompteCourant();
             PlanifierNotificationMarcheRegroupee();
         };
 
         serviceTempsReel.OrdreExecute += _ =>
         {
             InvaliderCachePortefeuilleCompteCourant();
+            InvaliderCacheOrdresEtActivitesCompteCourant();
             PlanifierNotificationMarcheRegroupee();
         };
 
         serviceTempsReel.CadeauRecu += _ =>
         {
             InvaliderCachePortefeuilleCompteCourant();
+            InvaliderCacheOrdresEtActivitesCompteCourant();
             PlanifierNotificationMarcheRegroupee();
         };
 
@@ -412,8 +475,12 @@ public class ServiceAPI : IServiceAPI
         {
             InvaliderCachePortefeuilleCompteCourant();
             InvaliderCacheStockBoosterCompteCourant();
-            NotifierInterface(() => StockBoosterModifie?.Invoke());
-            PlanifierNotificationMarcheRegroupee();
+            InvaliderCacheOrdresEtActivitesCompteCourant();
+            if (!estEnArrierePlan && EstAuthentifie)
+            {
+                NotifierInterface(() => StockBoosterModifie?.Invoke());
+                PlanifierNotificationMarcheRegroupee();
+            }
         };
     }
 
@@ -486,6 +553,10 @@ public class ServiceAPI : IServiceAPI
     /// </summary>
     private void PlanifierNotificationMarcheRegroupee()
     {
+        // Aucune notification ni rafraîchissement en arrière-plan (ENF010)
+        if (estEnArrierePlan)
+            return;
+
         if (!utiliserStockagePlateforme && Application.Current == null)
         {
             // En test unitaire synchrone sans boucle UI, notifie directement
@@ -507,7 +578,7 @@ public class ServiceAPI : IServiceAPI
                 try
                 {
                     await Task.Delay(350, jeton);
-                    if (!jeton.IsCancellationRequested)
+                    if (!jeton.IsCancellationRequested && !estEnArrierePlan)
                     {
                         NotifierInterface(() => DonneesMarcheModifiees?.Invoke());
                     }
@@ -536,6 +607,16 @@ public class ServiceAPI : IServiceAPI
     private void InvaliderCacheStockBoosterCompteCourant()
     {
         cacheStockBoosterParCompte.TryRemove(CleCompteCourant, out _);
+    }
+
+    /// <summary>
+    /// Invalide les caches courts des ordres conditionnels et du journal d'activité pour le compte courant après toute opération d'écriture.
+    /// Liée à : OrdreConditionnel, TransactionActivite, OrdresVueModele, ActiviteVueModele, ServiceAPI.
+    /// </summary>
+    private void InvaliderCacheOrdresEtActivitesCompteCourant()
+    {
+        cacheOrdresParCompte.TryRemove(CleCompteCourant, out _);
+        cacheActivitesParCompte.TryRemove(CleCompteCourant, out _);
     }
 
     /// <summary>
@@ -923,6 +1004,8 @@ public class ServiceAPI : IServiceAPI
         if (connexion == null || string.IsNullOrWhiteSpace(connexion.JetonAcces))
             throw new InvalidOperationException("Le jeton d'accès est absent de la réponse du serveur.");
 
+        // Ferme d'abord une éventuelle connexion SignalR du compte précédent avant de basculer de session (isolation Alice / Bob)
+        await serviceTempsReel.DeconnecterAsync();
         ViderSessionEtCachePrive();
 
         utilisateurConnecte = identifiantSaisi.ToLowerInvariant();
@@ -943,6 +1026,7 @@ public class ServiceAPI : IServiceAPI
         }
 
         estConnexionEnDirect = true;
+        estEnArrierePlan = false;
         await SauvegarderJetonAsync(connexion.JetonAcces, connexion.JetonRafraichissement, utilisateurConnecte, nomAffichageConnecte);
 
         if (utiliserStockagePlateforme)
@@ -1090,6 +1174,18 @@ public class ServiceAPI : IServiceAPI
     /// </summary>
     private void ViderSessionEtCachePrive()
     {
+        // Interlocked.Increment invalide toute requête réseau du compte précédent encore en vol
+        Interlocked.Increment(ref compteurSession);
+
+        // Annule tout minuteur de notification différée en attente pour éviter qu'un événement d'Alice se déclenche chez Bob
+        lock (verrouRegroupement)
+        {
+            sourceRegroupementNotification?.Cancel();
+            sourceRegroupementNotification?.Dispose();
+            sourceRegroupementNotification = null;
+        }
+        cotationsEnAttenteUi.Clear();
+
         client.DefaultRequestHeaders.Authorization = null;
         jetonSession = null;
         jetonRefreshSession = null;
@@ -1102,6 +1198,8 @@ public class ServiceAPI : IServiceAPI
         cachePortefeuilleParCompte.Clear();
         cacheStockBoosterParCompte.Clear();
         cacheOffresParCarte.Clear();
+        cacheOrdresParCompte.Clear();
+        cacheActivitesParCompte.Clear();
         mesReservationsConfirmeesServeur.Clear();
         // Remarque : cartesAvecActiviteOffreConnue ne contient que des identifiants publics de cartes du catalogue (aucune donnée privée)
         // afin que le changement de compte sur l'appareil retrouve immédiatement les offres publiées par un autre joueur sans balayer les 300 cartes.
@@ -1112,6 +1210,8 @@ public class ServiceAPI : IServiceAPI
             tacheCatalogueEnCours = null;
             tachePortefeuilleEnCours = null;
             tacheStockBoosterEnCours = null;
+            tacheOrdresEnCours = null;
+            tacheActivitesEnCours = null;
         }
         tachesOffresCarteEnCours.Clear();
 
@@ -1130,6 +1230,9 @@ public class ServiceAPI : IServiceAPI
                 // Ignore si SecureStorage indisponible
             }
         }
+
+        // Préviens immédiatement tous les écrans actifs ou en mémoire pour purger leur affichage privé
+        NotifierInterface(() => SessionReinitialisee?.Invoke());
     }
 
     /// <summary>
@@ -1140,6 +1243,36 @@ public class ServiceAPI : IServiceAPI
     {
         await serviceTempsReel.DeconnecterAsync();
         ViderSessionEtCachePrive();
+    }
+
+    /// <summary>
+    /// Suspend la connexion SignalR et annule tout regroupement en attente lorsque l'application passe en arrière-plan sur mobile (ENF010).
+    /// Liée à : IServiceAPI, App, ServiceTempsReel.
+    /// </summary>
+    public async Task SuspendreFluxArrierePlanAsync()
+    {
+        estEnArrierePlan = true;
+        lock (verrouRegroupement)
+        {
+            sourceRegroupementNotification?.Cancel();
+            sourceRegroupementNotification?.Dispose();
+            sourceRegroupementNotification = null;
+        }
+        cotationsEnAttenteUi.Clear();
+        await serviceTempsReel.DeconnecterAsync();
+    }
+
+    /// <summary>
+    /// Réactive le flux SignalR lors du retour au premier plan si l'utilisateur est authentifié, sans déclencher de rafale HTTP (ENF010).
+    /// Liée à : IServiceAPI, App, ServiceTempsReel.
+    /// </summary>
+    public async Task ReprendreFluxAvantPlanAsync()
+    {
+        estEnArrierePlan = false;
+        if (EstAuthentifie && utiliserStockagePlateforme && !string.IsNullOrWhiteSpace(jetonSession))
+        {
+            await serviceTempsReel.ConnecterAsync(() => Task.FromResult<string?>(jetonSession));
+        }
     }
 
     /// <summary>
@@ -1267,6 +1400,9 @@ public class ServiceAPI : IServiceAPI
             return $"cards?{string.Join("&", parametres)}";
         }
 
+        int generationSession = Volatile.Read(ref compteurSession);
+        string compteRequete = CleCompteCourant;
+
         string jsonPage1 = await EnvoyerEtVerifierServeurAsync(
             () => new HttpRequestMessage(HttpMethod.Get, ConstruireUrlPage(1)),
             jetonAnnulation);
@@ -1306,9 +1442,11 @@ public class ServiceAPI : IServiceAPI
             }
         }
 
-        if (filtresBase.Count == 0)
+        if (filtresBase.Count == 0 &&
+            Volatile.Read(ref compteurSession) == generationSession &&
+            string.Equals(CleCompteCourant, compteRequete, StringComparison.OrdinalIgnoreCase))
         {
-            cacheCatalogueParCompte[CleCompteCourant] = (resultatSansDoublon.ToList(), DateTimeOffset.UtcNow);
+            cacheCatalogueParCompte[compteRequete] = (resultatSansDoublon.ToList(), DateTimeOffset.UtcNow);
         }
 
         return resultatSansDoublon;
@@ -1613,6 +1751,9 @@ public class ServiceAPI : IServiceAPI
     /// </summary>
     private async Task<Portefeuille> ChargerPortefeuilleServeurInterneAsync(CancellationToken jetonAnnulation)
     {
+        int generationSession = Volatile.Read(ref compteurSession);
+        string compteRequete = CleCompteCourant;
+
         string json = await EnvoyerEtVerifierServeurAsync(
             () => new HttpRequestMessage(HttpMethod.Get, "portfolio"),
             jetonAnnulation);
@@ -1722,7 +1863,12 @@ public class ServiceAPI : IServiceAPI
 
             // ObservableCollection notifie automatiquement les vues MAUI lorsque son contenu change
             portefeuille.CartesPossedees = new ObservableCollection<CartePossedee>(listePositions);
-            cachePortefeuilleParCompte[CleCompteCourant] = (portefeuille, DateTimeOffset.UtcNow);
+            // Ne met en cache que si la session n'a pas changé pendant l'aller-retour réseau (isolation stricte entre comptes)
+            if (Volatile.Read(ref compteurSession) == generationSession &&
+                string.Equals(CleCompteCourant, compteRequete, StringComparison.OrdinalIgnoreCase))
+            {
+                cachePortefeuilleParCompte[compteRequete] = (portefeuille, DateTimeOffset.UtcNow);
+            }
             return portefeuille;
         }
         catch (Exception ex) when (ex is JsonReaderException || ex is JsonSerializationException)
@@ -1778,6 +1924,9 @@ public class ServiceAPI : IServiceAPI
     /// </summary>
     private async Task<StockBooster> ChargerStockBoosterInterneAsync(CancellationToken jetonAnnulation)
     {
+        int generationSession = Volatile.Read(ref compteurSession);
+        string compteRequete = CleCompteCourant;
+
         string json = await EnvoyerEtVerifierServeurAsync(
             () => new HttpRequestMessage(HttpMethod.Get, "boosters"),
             jetonAnnulation);
@@ -1800,7 +1949,12 @@ public class ServiceAPI : IServiceAPI
             }
 
             stock.HorodatageReceptionLocaleUtc = DateTimeOffset.UtcNow;
-            cacheStockBoosterParCompte[CleCompteCourant] = (stock, DateTimeOffset.UtcNow);
+            // Évite qu'un stock d'Alice reçu tardivement écrase celui de Bob après changement de compte
+            if (Volatile.Read(ref compteurSession) == generationSession &&
+                string.Equals(CleCompteCourant, compteRequete, StringComparison.OrdinalIgnoreCase))
+            {
+                cacheStockBoosterParCompte[compteRequete] = (stock, DateTimeOffset.UtcNow);
+            }
             return stock;
         }
         catch (Exception ex) when (ex is JsonReaderException || ex is JsonSerializationException)
@@ -1947,10 +2101,11 @@ public class ServiceAPI : IServiceAPI
             }
         }
 
-        // Confirmation reçue du serveur : on libère la clé d'idempotence de cette intention et on invalide les caches portefeuille/stock
+        // Confirmation reçue du serveur : on libère la clé d'idempotence de cette intention et on invalide les caches portefeuille/stock/activité
         EnregistrerCleOuvertureBoosterCompte(compte, null);
         InvaliderCachePortefeuilleCompteCourant();
         InvaliderCacheStockBoosterCompteCourant();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
 
         return recu;
     }
@@ -2226,6 +2381,7 @@ public class ServiceAPI : IServiceAPI
         string cleCache,
         CancellationToken jetonAnnulation)
     {
+        int generationSession = Volatile.Read(ref compteurSession);
         // Uri.EscapeDataString sécurise l'identifiant de la carte dans le chemin de l'URL
         string url = $"cards/{Uri.EscapeDataString(identifiantCarte)}/offers";
         string json = await EnvoyerEtVerifierServeurAsync(
@@ -2256,7 +2412,10 @@ public class ServiceAPI : IServiceAPI
         if (resultat.Count > 0)
             EnregistrerActivitePubliqueCarte(identifiantCarte);
 
-        cacheOffresParCarte[cleCache] = (resultat, DateTimeOffset.UtcNow);
+        if (Volatile.Read(ref compteurSession) == generationSession)
+        {
+            cacheOffresParCarte[cleCache] = (resultat, DateTimeOffset.UtcNow);
+        }
         return resultat;
     }
 
@@ -2390,6 +2549,7 @@ public class ServiceAPI : IServiceAPI
         }
 
         InvaliderCachePortefeuilleCompteCourant();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return offre;
     }
@@ -2415,6 +2575,7 @@ public class ServiceAPI : IServiceAPI
         });
 
         InvaliderCacheOffres();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return true;
     }
@@ -2435,6 +2596,7 @@ public class ServiceAPI : IServiceAPI
 
         InvaliderCacheOffres();
         InvaliderCachePortefeuilleCompteCourant();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return true;
     }
@@ -2505,6 +2667,7 @@ public class ServiceAPI : IServiceAPI
         mesReservationsConfirmeesServeur[$"{CleCompteCourant}:offre:{identifiantOffre.Trim()}"] = utilisateurConnecte;
 
         InvaliderCacheOffres();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return offreReservee;
     }
@@ -2537,6 +2700,7 @@ public class ServiceAPI : IServiceAPI
         }
 
         InvaliderCacheOffres();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return true;
     }
@@ -2580,9 +2744,10 @@ public class ServiceAPI : IServiceAPI
                           ?? (string?)obj["id"]
                           ?? (string?)obj["transaction"]?["id"]
                           ?? "";
+            // RM005 : ne jamais inventer "completed" si le champ status est absent de la réponse serveur
             string statut = (string?)obj["status"]
                             ?? (string?)obj["transaction"]?["status"]
-                            ?? "completed";
+                            ?? "";
             decimal montant = LireDecimalJson(
                 obj["amount"] ?? obj["price"] ?? obj["totalAmount"] ?? obj["transaction"]?["amount"]);
             string devise = (string?)obj["currency"]
@@ -2600,12 +2765,17 @@ public class ServiceAPI : IServiceAPI
 
         if (recu == null || !recu.EstValideParServeur)
         {
-            throw new InvalidOperationException("Le serveur n'a pas renvoyé d'identifiant de transaction final valide. Vérifiez votre historique avant toute nouvelle tentative.");
+            if (recu != null && recu.EstEnTraitement)
+            {
+                throw new InvalidOperationException("Résultat inconnu : le serveur a renvoyé un statut non final (pending, processing ou absent). Vérifiez votre historique ou relancez avec la même clé d'idempotence.");
+            }
+            throw new InvalidOperationException("Le serveur n'a pas renvoyé d'identifiant et de statut final positif pour confirmer cet achat. Vérifiez votre historique avant toute nouvelle tentative.");
         }
 
         mesReservationsConfirmeesServeur.TryRemove($"{CleCompteCourant}:offre:{identifiantOffre.Trim()}", out _);
         InvaliderCacheOffres();
         InvaliderCachePortefeuilleCompteCourant();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return recu;
     }
@@ -2613,12 +2783,43 @@ public class ServiceAPI : IServiceAPI
     // Ordres automatiques gérés et déclenchés par le serveur (RM007, RM008, EF040 à EF044) --------------------------------------
 
     /// <summary>
-    /// Récupère la liste des ordres conditionnels (achat ou vente automatique) du joueur via GET /conditional-orders, enrichis avec la carte associée et triés du plus récent au plus ancien.
+    /// Récupère la liste des ordres conditionnels (achat ou vente automatique) du joueur via GET /conditional-orders avec cache court (10 s) et déduplication des appels simultanés.
     /// Liée à : IServiceAPI, OrdreConditionnel, Carte, OrdresVueModele, ActiviteVueModele.
     /// </summary>
     public async Task<List<OrdreConditionnel>> RecupererOrdresConditionnelsAsync(CancellationToken jetonAnnulation = default)
     {
         await RestaurerAuthentificationAsync();
+
+        string compte = CleCompteCourant;
+        if (cacheOrdresParCompte.TryGetValue(compte, out var entreeCache) &&
+            DateTimeOffset.UtcNow - entreeCache.DateLectureUtc < DureeFraicheurOrdres)
+        {
+            return entreeCache.Ordres.ToList();
+        }
+
+        Task<List<OrdreConditionnel>>? tachePartagee;
+        lock (verrouTachesEnCours)
+        {
+            if (tacheOrdresEnCours == null || tacheOrdresEnCours.IsCompleted)
+            {
+                tacheOrdresEnCours = ChargerOrdresConditionnelsInterneAsync(jetonAnnulation);
+            }
+            tachePartagee = tacheOrdresEnCours;
+        }
+
+        var resultat = await tachePartagee;
+        return resultat.ToList();
+    }
+
+    /// <summary>
+    /// Interroge GET /conditional-orders, enrichit chaque ordre avec la carte du catalogue et met en cache le résultat pour le compte courant.
+    /// Liée à : OrdreConditionnel, Carte, ServiceAPI.
+    /// </summary>
+    private async Task<List<OrdreConditionnel>> ChargerOrdresConditionnelsInterneAsync(CancellationToken jetonAnnulation)
+    {
+        int generationSession = Volatile.Read(ref compteurSession);
+        string compteRequete = CleCompteCourant;
+
         await AssurerDictionnaireCartesAsync(jetonAnnulation);
 
         string json = await EnvoyerEtVerifierServeurAsync(
@@ -2631,33 +2832,41 @@ public class ServiceAPI : IServiceAPI
             : (jeton["items"] as JArray) ?? (jeton["orders"] as JArray) ?? (jeton["data"] as JArray);
 
         var liste = new List<OrdreConditionnel>();
-        if (tableau == null)
-            return liste;
-
-        foreach (JToken element in tableau)
+        if (tableau != null)
         {
-            var ordre = element.ToObject<OrdreConditionnel>();
-            if (ordre == null)
-                continue;
-
-            if (ordre.Carte == null || string.IsNullOrWhiteSpace(ordre.Carte.Marque))
+            foreach (JToken element in tableau)
             {
-                ordre.Carte = ResoudreCarteConnue(ordre.IdentifiantCarte, element["card"], element);
+                var ordre = element.ToObject<OrdreConditionnel>();
+                if (ordre == null)
+                    continue;
+
+                if (ordre.Carte == null || string.IsNullOrWhiteSpace(ordre.Carte.Marque))
+                {
+                    ordre.Carte = ResoudreCarteConnue(ordre.IdentifiantCarte, element["card"], element);
+                }
+
+                if (LireDateIsoUtc((string?)element["createdAt"], out DateTimeOffset creeUtc))
+                    ordre.DateCreation = creeUtc;
+                if (LireDateIsoUtc((string?)element["expiresAt"], out DateTimeOffset expUtc))
+                    ordre.DateExpiration = expUtc;
+                if (LireDateIsoUtc((string?)element["executedAt"], out DateTimeOffset execUtc))
+                    ordre.DateExecution = execUtc;
+
+                liste.Add(ordre);
             }
-
-            if (LireDateIsoUtc((string?)element["createdAt"], out DateTimeOffset creeUtc))
-                ordre.DateCreation = creeUtc;
-            if (LireDateIsoUtc((string?)element["expiresAt"], out DateTimeOffset expUtc))
-                ordre.DateExpiration = expUtc;
-            if (LireDateIsoUtc((string?)element["executedAt"], out DateTimeOffset execUtc))
-                ordre.DateExecution = execUtc;
-
-            liste.Add(ordre);
         }
 
-        return liste
+        var tries = liste
             .OrderByDescending(o => o.DateCreation)
             .ToList();
+
+        if (Volatile.Read(ref compteurSession) == generationSession &&
+            string.Equals(CleCompteCourant, compteRequete, StringComparison.OrdinalIgnoreCase))
+        {
+            cacheOrdresParCompte[compteRequete] = (tries, DateTimeOffset.UtcNow);
+        }
+
+        return tries;
     }
 
     /// <summary>
@@ -2711,6 +2920,7 @@ public class ServiceAPI : IServiceAPI
             ordreCree.SeuilPrix = Math.Round(seuilPrix, 2);
 
         InvaliderCachePortefeuilleCompteCourant();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return ordreCree;
     }
@@ -2742,11 +2952,19 @@ public class ServiceAPI : IServiceAPI
             expiresAt = expirationIso
         });
 
-        await EnvoyerEtVerifierServeurAsync(() =>
-            new HttpRequestMessage(HttpMethod.Patch, $"conditional-orders/{Uri.EscapeDataString(identifiantOrdre.Trim())}")
-            {
-                Content = new StringContent(jsonDemande, Encoding.UTF8, "application/json")
-            });
+        try
+        {
+            await EnvoyerEtVerifierServeurAsync(() =>
+                new HttpRequestMessage(HttpMethod.Patch, $"conditional-orders/{Uri.EscapeDataString(identifiantOrdre.Trim())}")
+                {
+                    Content = new StringContent(jsonDemande, Encoding.UTF8, "application/json")
+                });
+        }
+        finally
+        {
+            // Invalide même en cas de 409 ORDER_ALREADY_EXECUTED pour que la resynchronisation relise immédiatement l'état exécuté
+            InvaliderCacheOrdresEtActivitesCompteCourant();
+        }
 
         PlanifierNotificationMarcheRegroupee();
         return true;
@@ -2763,10 +2981,18 @@ public class ServiceAPI : IServiceAPI
 
         await RestaurerAuthentificationAsync();
 
-        await EnvoyerEtVerifierServeurAsync(() =>
-            new HttpRequestMessage(HttpMethod.Delete, $"conditional-orders/{Uri.EscapeDataString(identifiantOrdre.Trim())}"));
+        try
+        {
+            await EnvoyerEtVerifierServeurAsync(() =>
+                new HttpRequestMessage(HttpMethod.Delete, $"conditional-orders/{Uri.EscapeDataString(identifiantOrdre.Trim())}"));
+        }
+        finally
+        {
+            // Invalide aussi sur 409 afin que la resynchronisation de OrdresVueModele obtienne l'état serveur exact (REC10)
+            InvaliderCachePortefeuilleCompteCourant();
+            InvaliderCacheOrdresEtActivitesCompteCourant();
+        }
 
-        InvaliderCachePortefeuilleCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return true;
     }
@@ -2811,31 +3037,68 @@ public class ServiceAPI : IServiceAPI
             return req;
         });
 
-        string idDon = Guid.NewGuid().ToString("N");
-        string statut = "completed";
+        // RM005 : exige un identifiant et un statut final positif renvoyés par le serveur (aucune valeur inventée localement)
+        string idDon = "";
+        string statut = "";
         if (!string.IsNullOrWhiteSpace(jsonReponse))
         {
             JObject obj = AnalyserObjetJsonSansDate(jsonReponse);
-            idDon = (string?)obj["giftId"] ?? (string?)obj["transactionId"] ?? (string?)obj["id"] ?? idDon;
-            statut = (string?)obj["status"] ?? "completed";
+            idDon = (string?)obj["giftId"] ?? (string?)obj["transactionId"] ?? (string?)obj["id"] ?? "";
+            statut = (string?)obj["status"] ?? "";
         }
 
         var recu = new RecuTransaction(idDon, statut, 0m, exemplaire.Devise, "", cleIdempotence, DateTimeOffset.UtcNow);
         if (!recu.EstValideParServeur)
-            throw new InvalidOperationException("Le serveur a rejeté le transfert de la carte.");
+        {
+            if (recu.EstEnTraitement)
+                throw new InvalidOperationException("Résultat inconnu : le serveur n'a pas encore renvoyé de statut final pour ce don. Vérifiez votre historique avant de réessayer.");
+            throw new InvalidOperationException("Le serveur n'a pas confirmé le transfert de la carte avec un identifiant et un statut final positif.");
+        }
 
         InvaliderCachePortefeuilleCompteCourant();
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return recu;
     }
 
     /// <summary>
-    /// Agrège le journal d'activité complet du joueur en combinant GET /transactions, GET /notifications et les opérations serveur encore en cours, triées par date décroissante.
+    /// Agrège le journal d'activité complet du joueur (GET /transactions, GET /notifications et opérations en cours) avec cache court (10 s) et déduplication afin d'éviter les rafales lors de la navigation.
     /// Liée à : IServiceAPI, TransactionActivite, OrdreConditionnel, Offre, ActiviteVueModele.
     /// </summary>
     public async Task<List<TransactionActivite>> RecupererActivitesAsync(CancellationToken jetonAnnulation = default)
     {
         await RestaurerAuthentificationAsync();
+
+        string compte = CleCompteCourant;
+        if (cacheActivitesParCompte.TryGetValue(compte, out var entreeCache) &&
+            DateTimeOffset.UtcNow - entreeCache.DateLectureUtc < DureeFraicheurActivites)
+        {
+            return entreeCache.Activites.ToList();
+        }
+
+        Task<List<TransactionActivite>>? tachePartagee;
+        lock (verrouTachesEnCours)
+        {
+            if (tacheActivitesEnCours == null || tacheActivitesEnCours.IsCompleted)
+            {
+                tacheActivitesEnCours = ChargerActivitesInterneAsync(jetonAnnulation);
+            }
+            tachePartagee = tacheActivitesEnCours;
+        }
+
+        var resultat = await tachePartagee;
+        return resultat.ToList();
+    }
+
+    /// <summary>
+    /// Exécute les appels REST nécessaires à la construction du journal d'activité et met en cache le résultat pour le compte courant.
+    /// Liée à : TransactionActivite, OrdreConditionnel, Offre, ServiceAPI.
+    /// </summary>
+    private async Task<List<TransactionActivite>> ChargerActivitesInterneAsync(CancellationToken jetonAnnulation)
+    {
+        int generationSession = Volatile.Read(ref compteurSession);
+        string compteRequete = CleCompteCourant;
+
         await AssurerDictionnaireCartesAsync(jetonAnnulation);
 
         var tacheTransactions = EnvoyerEtVerifierServeurAsync(
@@ -2876,9 +3139,17 @@ public class ServiceAPI : IServiceAPI
         // car GET /transactions de l'API G2 ne journalise que les règlements finalisés
         await CompleterActivitesOperationsEnCoursServeurAsync(entrees, idsVus, jetonAnnulation);
 
-        return entrees
+        var resultatTrie = entrees
             .OrderByDescending(e => e.DateOperation)
             .ToList();
+
+        if (Volatile.Read(ref compteurSession) == generationSession &&
+            string.Equals(CleCompteCourant, compteRequete, StringComparison.OrdinalIgnoreCase))
+        {
+            cacheActivitesParCompte[compteRequete] = (resultatTrie, DateTimeOffset.UtcNow);
+        }
+
+        return resultatTrie;
     }
 
     /// <summary>
@@ -3144,6 +3415,7 @@ public class ServiceAPI : IServiceAPI
                 Content = new StringContent("{}", Encoding.UTF8, "application/json")
             });
 
+        InvaliderCacheOrdresEtActivitesCompteCourant();
         PlanifierNotificationMarcheRegroupee();
         return true;
     }

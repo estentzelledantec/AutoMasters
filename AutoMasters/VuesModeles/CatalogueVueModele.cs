@@ -120,6 +120,8 @@ public partial class CatalogueVueModele : ObservableObject
     public CatalogueVueModele(IServiceAPI? serviceApi, bool chargerAuDemarrage = false)
     {
         this.serviceApi = serviceApi ?? ServiceAPI.Instance;
+        // Nettoie les données de session affichées lors d'une déconnexion ou d'un changement de compte
+        this.serviceApi.SessionReinitialisee += ReinitialiserAffichageSession;
 
         Raretes = new ObservableCollection<string>
         {
@@ -206,6 +208,18 @@ public partial class CatalogueVueModele : ObservableObject
         sourceRechercheDifferee?.Cancel();
         sourceRechercheDifferee?.Dispose();
         sourceRechercheDifferee = null;
+    }
+
+    /// <summary>
+    /// Réinitialise les messages d'erreur et le cache affiché du catalogue lors d'une déconnexion ou d'un changement de compte (REC01).
+    /// Liée à : CataloguePage, IServiceAPI, Carte.
+    /// </summary>
+    public void ReinitialiserAffichageSession()
+    {
+        MessageErreur = "";
+        AErreur = false;
+        ModeHorsLigneActif = false;
+        OnPropertyChanged(nameof(NombreResultatsFormate));
     }
 
     /// <summary>

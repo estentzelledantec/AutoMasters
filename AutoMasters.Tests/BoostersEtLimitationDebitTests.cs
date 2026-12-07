@@ -784,5 +784,359 @@ public class BoostersEtLimitationDebitTests
         vmActivite.DesactiverPage();
     }
 
+    /// <summary>
+    /// Vérifie les protections anti-429 lors d'une navigation rapide entre les 5 onglets, d'une rafale de 50 cotations temps réel, du passage en arrière-plan mobile et d'une pause Retry-After (ENF010).
+    /// Teste : ServiceAPI, ServiceTempsReel, CatalogueVueModele, MarcheVueModele, OrdresVueModele, GarageVueModele, ActiviteVueModele.
+    /// </summary>
+    [Fact]
+    public async Task Navigation5Ecrans_NombreusesCotations_ArrierePlanEtPause429_AucuneRafaleReseau()
+    {
+        bool activer429 = false;
+        var gestionnaire = new GestionnaireHttpSimule(req =>
+        {
+            string chemin = req.RequestUri!.PathAndQuery;
+            if (activer429)
+            {
+                var rep429 = GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.TooManyRequests, @"{""code"":""RATE_LIMITED""}");
+                rep429.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(20));
+                return rep429;
+            }
+            if (chemin.StartsWith("/cards?", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""items"":[{""id"":""c-1"",""brand"":""Porsche"",""model"":""911"",""rarity"":""legendary"",""quote"":{""price"":5000,""currency"":""EUR"",""version"":1}}],""totalPages"":1}");
+            }
+            if (chemin.EndsWith("/portfolio", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""balance"":25000,""currency"":""EUR"",""positions"":[{""copyId"":""cp-1"",""cardId"":""c-1"",""currentValue"":5000,""acquisitionCost"":0}]}");
+            }
+            if (chemin.EndsWith("/boosters", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""available"":3,""maximum"":3,""cardsPerBooster"":3,""rechargeIntervalSeconds"":1800,""serverTime"":""2026-12-07T12:00:00Z"",""nextRechargeAt"":null,""rechargeInSeconds"":0,""currency"":""EUR""}");
+            }
+            if (chemin.EndsWith("/conditional-orders", StringComparison.OrdinalIgnoreCase) ||
+                chemin.StartsWith("/transactions", StringComparison.OrdinalIgnoreCase) ||
+                chemin.EndsWith("/notifications", StringComparison.OrdinalIgnoreCase) ||
+                chemin.EndsWith("/offers", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""items"":[]}");
+            }
+            return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{}");
+        });
+
+        var tempsReel = new ServiceTempsReel("https://api-cartes-g2.fldsio.com/");
+        var service = new ServiceAPI(gestionnaire, tempsReel);
+        service.DefinirSessionPourTest("alice", "jwt-alice");
+
+        var vmCatalogue = new CatalogueVueModele(service, chargerAuDemarrage: false);
+        var vmMarche = new MarcheVueModele(service, chargerAuDemarrage: false);
+        var vmOrdres = new OrdresVueModele(service, chargerAuDemarrage: false);
+        var vmGarage = new GarageVueModele(service, chargerAuDemarrage: false);
+        var vmActivite = new ActiviteVueModele(service, chargerAuDemarrage: false);
+
+        // 1er passage complet sur les 5 onglets (avec DesactiverPage à chaque sortie d'onglet)
+        await vmCatalogue.ActiverPageAsync(); vmCatalogue.DesactiverPage();
+        await vmMarche.ActiverPageAsync(); vmMarche.DesactiverPage();
+        await vmOrdres.ActiverPageAsync(); vmOrdres.DesactiverPage();
+        await vmGarage.ActiverPageAsync(); vmGarage.DesactiverPage();
+        await vmActivite.ActiverPageAsync(); vmActivite.DesactiverPage();
+
+        int appelsApresPremierTour = gestionnaire.RequetesRecues.Count;
+
+        // 2ème passage rapide sur les 5 onglets : les caches partagés (catalogue, portefeuille, offres, boosters, ordres, activité) évitent toute rafale (0 nouvel appel HTTP)
+        await vmCatalogue.ActiverPageAsync(); vmCatalogue.DesactiverPage();
+        await vmMarche.ActiverPageAsync(); vmMarche.DesactiverPage();
+        await vmOrdres.ActiverPageAsync(); vmOrdres.DesactiverPage();
+        await vmGarage.ActiverPageAsync(); vmGarage.DesactiverPage();
+        await vmActivite.ActiverPageAsync();
+
+        Assert.Equal(appelsApresPremierTour, gestionnaire.RequetesRecues.Count);
+
+        // Rafale de 50 cotations quote.updated : 0 appel HTTP supplémentaire
+        for (int i = 2; i <= 51; i++)
+        {
+            tempsReel.SimulerEvenementCours("c-1", new PointCotationMarche(5000m + i, 0.5m, "2026-12-07T12:05:00Z", 50, "EUR", version: i));
+        }
+        Assert.Equal(appelsApresPremierTour, gestionnaire.RequetesRecues.Count);
+
+        // Passage en arrière-plan mobile : même si des événements SignalR arrivent, aucun appel réseau n'est déclenché (ENF010)
+        await service.SuspendreFluxArrierePlanAsync();
+        Assert.True(service.EstEnArrierePlan);
+        tempsReel.SimulerBoosterOuvert("tx-bg-1");
+        Assert.Equal(appelsApresPremierTour, gestionnaire.RequetesRecues.Count);
+
+        // Retour au premier plan + déclenchement d'un HTTP 429 Retry-After : les appels suivants sont bloqués localement sans solliciter le réseau
+        await service.ReprendreFluxAvantPlanAsync();
+        Assert.False(service.EstEnArrierePlan);
+        activer429 = true;
+        await Assert.ThrowsAsync<LimitationDebitApiException>(() => service.RecupererPortefeuilleAsync(forcerActualisation: true));
+        int totalApres429 = gestionnaire.RequetesRecues.Count;
+
+        await Assert.ThrowsAsync<LimitationDebitApiException>(() => service.RecupererStockBoostersAsync(forcerActualisation: true));
+        Assert.Equal(totalApres429, gestionnaire.RequetesRecues.Count);
+
+        vmActivite.DesactiverPage();
+    }
+
+    /// <summary>
+    /// Vérifie qu'au changement de compte d'Alice vers Bob (avec ou sans déconnexion préalable), aucun stock de boosters, aucune carte, aucun cache ni aucune demande en attente d'Alice n'apparaît chez Bob.
+    /// Teste : ServiceAPI, GarageVueModele, MarcheVueModele, OrdresVueModele, ActiviteVueModele, CatalogueVueModele.
+    /// </summary>
+    [Fact]
+    public async Task ChangementDeCompte_AliceVersBob_AucuneFuiteBoosterCarteCacheOuDemandeEnAttente()
+    {
+        bool panneBoosterAlice = true;
+        var gestionnaire = new GestionnaireHttpSimule(req =>
+        {
+            string chemin = req.RequestUri!.AbsolutePath;
+            string? jeton = req.Headers.Authorization?.Parameter;
+            bool estAlice = jeton == "jwt-alice";
+
+            if (chemin.EndsWith("/auth/login", StringComparison.OrdinalIgnoreCase))
+            {
+                string corps = req.Content!.ReadAsStringAsync().Result;
+                if (corps.Contains("bob", StringComparison.OrdinalIgnoreCase))
+                    return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""accessToken"":""jwt-bob"",""user"":{""username"":""bob"",""displayName"":""Bob Dupont""}}");
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""accessToken"":""jwt-alice"",""user"":{""username"":""alice"",""displayName"":""Alice Martin""}}");
+            }
+            if (chemin.EndsWith("/boosters/open", StringComparison.OrdinalIgnoreCase) && estAlice && panneBoosterAlice)
+            {
+                throw new HttpRequestException("Coupure réseau pendant l'ouverture d'Alice");
+            }
+            if (chemin.EndsWith("/boosters", StringComparison.OrdinalIgnoreCase))
+            {
+                int dispo = estAlice ? 1 : 3;
+                string next = estAlice ? @"""2026-12-07T13:30:00Z""" : "null";
+                int sec = estAlice ? 1200 : 0;
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    $"{{\"available\":{dispo},\"maximum\":3,\"cardsPerBooster\":3,\"rechargeIntervalSeconds\":1800,\"serverTime\":\"2026-12-07T13:00:00Z\",\"nextRechargeAt\":{next},\"rechargeInSeconds\":{sec},\"currency\":\"EUR\"}}");
+            }
+            if (chemin.EndsWith("/portfolio", StringComparison.OrdinalIgnoreCase))
+            {
+                if (estAlice)
+                {
+                    return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                        @"{""balance"":9999.00,""currency"":""EUR"",""positions"":[{""copyId"":""cp-alice-1"",""cardId"":""c-alice"",""currentValue"":4000,""acquisitionCost"":0,""card"":{""id"":""c-alice"",""brand"":""Ferrari"",""model"":""F40"",""rarity"":""legendary""}}]}");
+                }
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""balance"":25000.00,""currency"":""EUR"",""positions"":[{""copyId"":""cp-bob-1"",""cardId"":""c-bob"",""currentValue"":800,""acquisitionCost"":0,""card"":{""id"":""c-bob"",""brand"":""Renault"",""model"":""Clio V6"",""rarity"":""rare""}}]}");
+            }
+            if (chemin.StartsWith("/transactions", StringComparison.OrdinalIgnoreCase))
+            {
+                if (estAlice)
+                    return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"[{""id"":""tx-alice-1"",""type"":""buy"",""cardId"":""c-alice"",""amount"":4000,""currency"":""EUR"",""createdAt"":""2026-12-07T11:00:00Z""}]");
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"[]");
+            }
+            return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""items"":[],""totalPages"":1}");
+        });
+
+        var service = new ServiceAPI(gestionnaire);
+        var vmGarage = new GarageVueModele(service, chargerAuDemarrage: false);
+        var vmMarche = new MarcheVueModele(service, chargerAuDemarrage: false);
+        var vmOrdres = new OrdresVueModele(service, chargerAuDemarrage: false);
+        var vmActivite = new ActiviteVueModele(service, chargerAuDemarrage: false);
+
+        // 1. Session d'Alice : portefeuille 9 999 €, Ferrari F40, 1 booster, activité propre, clé d'achat et ouverture booster interrompue en attente
+        await service.SeConnecterAsync("alice", "SecretAlice123");
+        await vmGarage.ActiverPageAsync();
+        await vmActivite.ActiverPageAsync();
+        string cleAchatAlice = vmMarche.ObtenirCleIdempotenceOffre("off-shared-1");
+
+        // Ouverture booster d'Alice interrompue par perte réseau -> clé en attente enregistrée pour Alice
+        await vmGarage.OuvrirBoosterAsync();
+        Assert.True(service.ADemandeBoosterEnAttente);
+        Assert.Contains("Résultat inconnu", vmGarage.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(vmGarage.CartesPossedees);
+        Assert.Equal("cp-alice-1", vmGarage.CartesPossedees[0].IdentifiantExemplaire);
+        Assert.Equal(1, vmGarage.StockBooster.Disponibles);
+
+        // 2. Déconnexion d'Alice : tous les ViewModels purgent immédiatement son affichage privé (sans même attendre la navigation)
+        await service.SeDeconnecterAsync();
+        Assert.Empty(vmGarage.CartesPossedees);
+        Assert.Equal(0, vmGarage.StockBooster.Disponibles);
+        Assert.Empty(vmActivite.Activites);
+        Assert.False(service.ADemandeBoosterEnAttente);
+
+        // 3. Connexion de Bob : aucune carte, stock, cache ou demande en attente d'Alice n'apparaît chez Bob
+        await service.SeConnecterAsync("bob", "SecretBob123");
+        Assert.False(service.ADemandeBoosterEnAttente);
+        Assert.NotEqual(cleAchatAlice, vmMarche.ObtenirCleIdempotenceOffre("off-shared-1"));
+
+        await vmGarage.ActiverPageAsync();
+        await vmActivite.ActiverPageAsync();
+        Assert.Single(vmGarage.CartesPossedees);
+        Assert.Equal("cp-bob-1", vmGarage.CartesPossedees[0].IdentifiantExemplaire);
+        Assert.Equal(25000.00m, vmGarage.Portefeuille.Solde);
+        Assert.Equal(3, vmGarage.StockBooster.Disponibles);
+        Assert.DoesNotContain("Reprise d'ouverture", vmGarage.CompteAReboursBooster, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(vmActivite.Activites);
+
+        vmGarage.DesactiverPage();
+        vmActivite.DesactiverPage();
+        vmOrdres.DesactiverPage();
+        vmMarche.DesactiverPage();
+    }
+
+    /// <summary>
+    /// Reproduit bout en bout le scénario complet de démonstration attendu : inscription avec dotation initiale, ouverture d'un booster (avec reprise après perte réseau sans double consommation et 3 cartes visibles dans le garage), mise en vente d'une carte et achat par un second compte avec vérification des soldes et de la propriété.
+    /// Teste : ServiceAPI, ConnexionVueModele, GarageVueModele, MarcheVueModele, BoosterVueModele, RecuTransaction.
+    /// </summary>
+    [Fact]
+    public async Task ParcoursDemonstrationComplet_Inscription_BoosterRepriseReseau_Vente_AchatAutreCompte()
+    {
+        decimal soldeVendeur = 25000m;
+        decimal soldeAcheteur = 25000m;
+        int stockBoostersVendeur = 3;
+        string? cleBoosterTraitee = null;
+        bool offrePubliee = false;
+        bool offreVendue = false;
+        int appelsOpenBooster = 0;
+
+        var cartesVendeur = new List<(string CopyId, string CardId, string Brand, string Model, decimal Value)>
+        {
+            ("cp-dotation-1", "c-init", "Alpine", "A110", 1200m)
+        };
+        var cartesAcheteur = new List<(string CopyId, string CardId, string Brand, string Model, decimal Value)>
+        {
+            ("cp-ach-init", "c-init", "Alpine", "A110", 1200m)
+        };
+
+        string SerialiserPositions(List<(string CopyId, string CardId, string Brand, string Model, decimal Value)> liste)
+        {
+            var morceaux = liste.Select(p =>
+                $"{{\"copyId\":\"{p.CopyId}\",\"cardId\":\"{p.CardId}\",\"acquisitionCost\":0,\"currentValue\":{p.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"card\":{{\"id\":\"{p.CardId}\",\"brand\":\"{p.Brand}\",\"model\":\"{p.Model}\",\"rarity\":\"epic\"}}}}");
+            return "[" + string.Join(",", morceaux) + "]";
+        }
+
+        var gestionnaire = new GestionnaireHttpSimule(req =>
+        {
+            string chemin = req.RequestUri!.AbsolutePath;
+            string? jeton = req.Headers.Authorization?.Parameter;
+            bool estVendeur = jeton == "jwt-vendeur";
+
+            if (chemin.EndsWith("/auth/register", StringComparison.OrdinalIgnoreCase))
+            {
+                string corps = req.Content!.ReadAsStringAsync().Result;
+                if (corps.Contains("acheteur", StringComparison.OrdinalIgnoreCase))
+                    return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""accessToken"":""jwt-acheteur"",""user"":{""username"":""acheteur"",""displayName"":""Acheteur Demo""}}");
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""accessToken"":""jwt-vendeur"",""user"":{""username"":""vendeur"",""displayName"":""Vendeur Demo""}}");
+            }
+            if (chemin.EndsWith("/boosters", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    $"{{\"available\":{stockBoostersVendeur},\"maximum\":3,\"cardsPerBooster\":3,\"rechargeIntervalSeconds\":1800,\"serverTime\":\"2026-12-07T14:00:00Z\",\"nextRechargeAt\":null,\"rechargeInSeconds\":0,\"currency\":\"EUR\"}}");
+            }
+            if (chemin.EndsWith("/boosters/open", StringComparison.OrdinalIgnoreCase))
+            {
+                appelsOpenBooster++;
+                string? cle = req.Headers.TryGetValues("Idempotency-Key", out var vals) ? vals.FirstOrDefault() : null;
+                if (appelsOpenBooster == 1)
+                {
+                    // Le serveur a déjà exécuté l'ouverture pour cette clé, mais la réponse réseau est perdue en transit !
+                    cleBoosterTraitee = cle;
+                    stockBoostersVendeur = 2;
+                    cartesVendeur.Add(("cp-b-1", "c-porsche", "Porsche", "911 GT3", 3500m));
+                    cartesVendeur.Add(("cp-b-2", "c-bmw", "BMW", "M4", 1800m));
+                    cartesVendeur.Add(("cp-b-3", "c-audi", "Audi", "RS6", 2100m));
+                    throw new HttpRequestException("Perte réseau après exécution serveur");
+                }
+                // Reprise avec la même clé : le serveur renvoie le reçu d'origine sans consommer un second booster
+                Assert.Equal(cleBoosterTraitee, cle);
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""transactionId"":""tx-b-demo"",""status"":""succeeded"",""openedAt"":""2026-12-07T14:00:02Z"",""available"":2,""currency"":""EUR"",""cards"":[
+                        {""copyId"":""cp-b-1"",""cardId"":""c-porsche"",""rarity"":""legendary"",""acquisitionCost"":0,""card"":{""id"":""c-porsche"",""brand"":""Porsche"",""model"":""911 GT3"",""rarity"":""legendary"",""quote"":{""price"":3500,""currency"":""EUR""}}},
+                        {""copyId"":""cp-b-2"",""cardId"":""c-bmw"",""rarity"":""epic"",""acquisitionCost"":0,""card"":{""id"":""c-bmw"",""brand"":""BMW"",""model"":""M4"",""rarity"":""epic"",""quote"":{""price"":1800,""currency"":""EUR""}}},
+                        {""copyId"":""cp-b-3"",""cardId"":""c-audi"",""rarity"":""rare"",""acquisitionCost"":0,""card"":{""id"":""c-audi"",""brand"":""Audi"",""model"":""RS6"",""rarity"":""rare"",""quote"":{""price"":2100,""currency"":""EUR""}}}
+                    ]}");
+            }
+            if (chemin.EndsWith("/portfolio", StringComparison.OrdinalIgnoreCase))
+            {
+                decimal solde = estVendeur ? soldeVendeur : soldeAcheteur;
+                var pos = estVendeur ? cartesVendeur : cartesAcheteur;
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    $"{{\"balance\":{solde.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"currency\":\"EUR\",\"positions\":{SerialiserPositions(pos)}}}");
+            }
+            if (req.Method == HttpMethod.Post && chemin.EndsWith("/offers", StringComparison.OrdinalIgnoreCase))
+            {
+                offrePubliee = true;
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""id"":""off-demo-1"",""copyId"":""cp-b-1"",""cardId"":""c-porsche"",""seller"":""Vendeur Demo"",""price"":3500.00,""currency"":""EUR"",""status"":""active""}");
+            }
+            if (req.Method == HttpMethod.Get && chemin.Contains("/cards/c-porsche/offers", StringComparison.OrdinalIgnoreCase))
+            {
+                string items = (offrePubliee && !offreVendue)
+                    ? @"[{""id"":""off-demo-1"",""copyId"":""cp-b-1"",""cardId"":""c-porsche"",""seller"":""Vendeur Demo"",""price"":3500.00,""currency"":""EUR"",""status"":""active""}]"
+                    : "[]";
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, $"{{\"cardId\":\"c-porsche\",\"items\":{items}}}");
+            }
+            if (req.Method == HttpMethod.Post && chemin.EndsWith("/orders/buy", StringComparison.OrdinalIgnoreCase))
+            {
+                offreVendue = true;
+                soldeVendeur += 3500m;
+                soldeAcheteur -= 3500m;
+                var carteVendue = cartesVendeur.First(c => c.CopyId == "cp-b-1");
+                cartesVendeur.Remove(carteVendue);
+                cartesAcheteur.Add(carteVendue);
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""id"":""tx-buy-demo"",""status"":""succeeded"",""amount"":3500.00,""currency"":""EUR"",""createdAt"":""2026-12-07T14:01:00Z""}");
+            }
+            return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                @"{""items"":[{""id"":""c-porsche"",""brand"":""Porsche"",""model"":""911 GT3"",""rarity"":""legendary"",""quote"":{""price"":3500,""currency"":""EUR""}}],""totalPages"":1}");
+        });
+
+        var service = new ServiceAPI(gestionnaire);
+
+        // 1. Inscription du vendeur avec dotation initiale (25 000 € + 1 carte + 3 boosters)
+        await service.InscrireCompteAsync("vendeur", "Vendeur Demo", "AutoMasters2026");
+        var vmGarage = new GarageVueModele(service, chargerAuDemarrage: false);
+        await vmGarage.ActiverPageAsync();
+        Assert.Equal(25000m, vmGarage.Portefeuille.Solde);
+        Assert.Single(vmGarage.CartesPossedees);
+        Assert.Equal(3, vmGarage.StockBooster.Disponibles);
+
+        // 2. Ouverture d'un booster : perte réseau (résultat inconnu), puis reprise avec la même clé sans double consommation -> 4 cartes dans le garage (1 + 3) et 2 boosters restants
+        await vmGarage.OuvrirBoosterAsync();
+        Assert.Contains("Résultat inconnu", vmGarage.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(service.ADemandeBoosterEnAttente);
+
+        await vmGarage.OuvrirBoosterAsync();
+        Assert.False(service.ADemandeBoosterEnAttente);
+        Assert.Equal(2, vmGarage.StockBooster.Disponibles);
+        Assert.Equal(4, vmGarage.CartesPossedees.Count);
+        Assert.Contains(vmGarage.CartesPossedees, c => c.IdentifiantExemplaire == "cp-b-1");
+
+        // 3. Mise en vente d'une des 3 cartes du booster (Porsche 911 GT3 à 3 500 €)
+        var offre = await service.CreerOffreAsync("cp-b-1", 3500m);
+        Assert.Equal("off-demo-1", offre.Identifiant);
+        vmGarage.DesactiverPage();
+
+        // 4. Changement de compte -> inscription de l'acheteur -> achat de l'offre sur le Marché
+        await service.SeDeconnecterAsync();
+        await service.InscrireCompteAsync("acheteur", "Acheteur Demo", "AutoMasters2026");
+
+        var vmMarche = new MarcheVueModele(service, chargerAuDemarrage: false);
+        await vmMarche.ActiverPageAsync();
+        Assert.Single(vmMarche.OffresFiltrees);
+        await vmMarche.AcheterOffreAsync(vmMarche.OffresFiltrees[0]);
+        Assert.NotNull(vmMarche.DernierRecuTransaction);
+        Assert.Equal("tx-buy-demo", vmMarche.DernierRecuTransaction!.IdentifiantTransaction);
+        vmMarche.DesactiverPage();
+
+        // 5. Vérification des soldes et de la propriété des deux comptes
+        var pfAcheteur = await service.RecupererPortefeuilleAsync(forcerActualisation: true);
+        Assert.Equal(21500m, pfAcheteur.Solde);
+        Assert.Equal(2, pfAcheteur.CartesPossedees.Count);
+        Assert.Contains(pfAcheteur.CartesPossedees, c => c.IdentifiantExemplaire == "cp-b-1");
+
+        await service.SeDeconnecterAsync();
+        await service.InscrireCompteAsync("vendeur", "Vendeur Demo", "AutoMasters2026");
+        var pfVendeur = await service.RecupererPortefeuilleAsync(forcerActualisation: true);
+        Assert.Equal(28500m, pfVendeur.Solde);
+        Assert.Equal(3, pfVendeur.CartesPossedees.Count);
+        Assert.DoesNotContain(pfVendeur.CartesPossedees, c => c.IdentifiantExemplaire == "cp-b-1");
+    }
+
     #endregion
 }

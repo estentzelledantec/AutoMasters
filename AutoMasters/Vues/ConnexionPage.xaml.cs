@@ -41,5 +41,18 @@ public partial class ConnexionPage : ContentPage
 
     #region Methodes
 
+    /// <summary>
+    /// Vérifie à l'affichage de la page si une session JWT sauvegardée dans SecureStorage peut être restaurée automatiquement (REC01).
+    /// Liée à : ConnexionVueModele, ServiceAPI, AppShell.
+    /// </summary>
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (BindingContext is ConnexionVueModele vm)
+        {
+            _ = vm.TenterRestaurationSessionAsync();
+        }
+    }
+
     #endregion
 }

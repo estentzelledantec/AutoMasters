@@ -260,7 +260,7 @@ public partial class MarcheVueModele : ObservableObject
             return;
         }
 
-        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan && EstEnDirect)
         {
             _ = ChargerOffresInterneAsync(forcerActualisation: false, reinitialiserPage: false);
         }

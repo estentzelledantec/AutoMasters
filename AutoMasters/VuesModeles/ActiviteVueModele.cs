@@ -185,7 +185,7 @@ public partial class ActiviteVueModele : ObservableObject
             return;
         }
 
-        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan && serviceApi.EstConnexionEnDirect)
         {
             _ = ChargerActivitesAsync();
         }

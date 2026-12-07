@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using AutoMasters.Modeles;
 using AutoMasters.Services;
+using AutoMasters.VuesModeles;
 using Xunit;
 
 namespace AutoMasters.Tests;
@@ -416,6 +417,31 @@ public class ServiceApiTests
 
         bool lue = await service.MarquerNotificationLueAsync("notif-1");
         Assert.True(lue);
+    }
+
+    /// <summary>
+    /// Vérifie qu'au relancement de l'application, ConnexionVueModele restaure automatiquement une session valide existante, mais reste sur l'écran de connexion après une déconnexion propre (REC01).
+    /// Teste : ConnexionVueModele, ServiceAPI, GestionnaireHttpSimule.
+    /// </summary>
+    [Fact]
+    public async Task ConnexionVueModele_RestaureSessionExistanteAuRelancement_EtResteSurConnexionApresDeconnexion_REC01()
+    {
+        var gestionnaire = new GestionnaireHttpSimule(_ =>
+            GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""accessToken"":""jwt-alice-ok"",""user"":{""username"":""alice"",""displayName"":""Alice Martin""}}"));
+
+        var service = new ServiceAPI(gestionnaire);
+        var vmConnexion = new ConnexionVueModele(service);
+
+        // Sans session active, aucune restauration automatique n'est effectuée
+        Assert.False(await vmConnexion.TenterRestaurationSessionAsync());
+
+        // Après connexion, un retour ou relancement sur ConnexionPage restaure immédiatement la session
+        await service.SeConnecterAsync("alice", "SecretAlice123");
+        Assert.True(await vmConnexion.TenterRestaurationSessionAsync());
+
+        // Après déconnexion propre, aucun jeton ne subsiste et l'utilisateur reste sur l'écran de connexion
+        await service.SeDeconnecterAsync();
+        Assert.False(await vmConnexion.TenterRestaurationSessionAsync());
     }
 
     #endregion

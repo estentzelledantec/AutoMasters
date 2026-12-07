@@ -251,7 +251,7 @@ public partial class GarageVueModele : ObservableObject
             return;
         }
 
-        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan && serviceApi.EstConnexionEnDirect)
         {
             _ = ChargerGarageAsync(forcerActualisation: false);
         }

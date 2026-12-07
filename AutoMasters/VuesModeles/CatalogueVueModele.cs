@@ -228,6 +228,7 @@ public partial class CatalogueVueModele : ObservableObject
     /// </summary>
     private void SurEtatFluxModifie()
     {
+        ModeHorsLigneActif = !serviceApi.EstConnexionEnDirect;
         OnPropertyChanged(nameof(NombreResultatsFormate));
     }
 

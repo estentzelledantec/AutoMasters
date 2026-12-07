@@ -213,7 +213,7 @@ public partial class OrdresVueModele : ObservableObject
             return;
         }
 
-        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan)
+        if (!serviceApi.EstEnPauseLimitation && !serviceApi.EstEnArrierePlan && serviceApi.EstConnexionEnDirect)
         {
             _ = ChargerDonneesInterneAsync(forcerActualisation: false);
         }

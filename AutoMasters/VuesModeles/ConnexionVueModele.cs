@@ -87,6 +87,37 @@ public partial class ConnexionVueModele : ObservableObject
     #region Methodes
 
     /// <summary>
+    /// Tente de restaurer automatiquement une session JWT déjà présente dans SecureStorage au lancement de l'application (REC01).
+    /// Reste sur ConnexionPage si aucun jeton valide n'est stocké (par exemple après une déconnexion propre).
+    /// Liée à : ConnexionPage, CataloguePage, IServiceAPI, ServiceAPI.
+    /// </summary>
+    public async Task<bool> TenterRestaurationSessionAsync()
+    {
+        if (EstOccupe)
+            return false;
+
+        try
+        {
+            string? jetonRestaure = await serviceApi.RestaurerAuthentificationAsync();
+            if (!string.IsNullOrWhiteSpace(jetonRestaure))
+            {
+                Message = "";
+                if (Shell.Current != null)
+                {
+                    await Shell.Current.GoToAsync("//OngletsPrincipaux/Catalogue");
+                }
+                return true;
+            }
+        }
+        catch
+        {
+            // En cas d'erreur de lecture du coffre chiffré, laisse simplement l'utilisateur se connecter
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Inverse l'affichage du formulaire entre la connexion classique et la création d'un nouveau compte joueur, tout en effaçant le mot de passe saisi.
     /// Liée à : ConnexionPage.
     /// </summary>

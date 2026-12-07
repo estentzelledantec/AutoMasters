@@ -52,12 +52,12 @@ dotnet build AutoMasters.slnx
 ```powershell
 dotnet test AutoMasters.Tests/AutoMasters.Tests.csproj
 ```
-La suite xUnit (**68 tests automatisés**) vérifie de manière déterministe via `GestionnaireHttpSimule` :
+La suite xUnit (**70 tests automatisés**) vérifie de manière déterministe via `GestionnaireHttpSimule` :
 - la précision `decimal` sans altération des cours (`RM001`, `RM012`), les calculs de portefeuille gagnant/perdant/coût nul/vide (`REC11`), l'expiration des réservations (`REC08`), et la liste blanche stricte de `RecuTransaction.EstValideParServeur` refusant `pending`, `processing` et un statut absent (`RM005`),
 - les réponses HTTP `200`, `400`, `401` (renouvellement `/auth/refresh` réussi ou expiré `REC15`), `403`, `404`, `409` (`OFFER_NOT_AVAILABLE`, `ORDER_ALREADY_EXECUTED`, `NO_BOOSTERS_AVAILABLE`, `BOOSTER_CATALOG_INCOMPLETE`), `422` (`INSUFFICIENT_FUNDS`, `INVALID_IDEMPOTENCY_KEY`), `429` (`Retry-After`), `500`, ainsi que les pertes réseau, délais dépassés, JSON malformés, le refus de HTTP en clair, l'idempotence (`RM005`, `RM006`) et la présentation claire des 4 états (*opération en cours*, *résultat inconnu*, *refus serveur* et *succès confirmé*),
 - le contrat serveur des **Boosters** (`GET /boosters`, `POST /boosters/open` sans corps, reprise après perte réseau avec la même clé d'idempotence sans double consommation et isolation complète **Alice → Bob** sur tous les ViewModels et caches),
 - la sobriété réseau sur un **catalogue simulé de 300 cartes**, la navigation rapide sur les 5 onglets, 50 cotations temps réel, la suspension mobile en arrière-plan (`App.xaml.cs`, `ENF010`) et la pause `429 Retry-After` conservant les données affichées,
-- le parcours de démonstration complet (*inscription avec dotation initiale → ouverture d'un booster de 3 cartes → mise en vente → achat par un autre compte avec vérification des soldes et de la propriété*), ainsi que la visibilité inter-comptes (`Bob → Charlie`), la réservation G2 sans champ `buyer` et le journal *Activité*.
+- le parcours de démonstration complet (*inscription avec dotation initiale → ouverture d'un booster de 3 cartes → mise en vente → achat par un autre compte avec vérification des soldes et de la propriété*), la restauration de session au relancement (`REC01`), la détection instantanée de perte/reprise Wi-Fi (`ConnectivityChanged`, `REC04`/`REC14`), ainsi que la visibilité inter-comptes (`Bob → Charlie`), la réservation G2 sans champ `buyer` et le journal *Activité*.
 
 ---
 
@@ -90,3 +90,13 @@ La suite xUnit (**68 tests automatisés**) vérifie de manière déterministe vi
   1. `MarcheVueModele` charge uniquement le petit lot de cartes affiché à l'écran (`8` cartes maximum par tranche, concurrence limitée à `3`) et `OrdresVueModele` n'interroge que les cartes engagées du portefeuille de l'utilisateur.
   2. Les variations de cours (`quote.updated`) mettent à jour les prix uniquement en mémoire sans jamais recharger les offres, tandis que le catalogue, le portefeuille et les offres récemment lues sont partagés en cache entre écrans.
   3. Dès réception d'un code `429 Too Many Requests`, le lot en cours s'interrompt immédiatement, les nouveaux appels sont suspendus pendant la durée `Retry-After` et l'interface conserve les dernières données valides à l'écran.
+
+---
+
+## 6. Protocole de démonstration sur appareil (2 comptes + interruption réseau)
+
+1. **Inscription & dotation initiale (Compte A)** : depuis `ConnexionPage`, cliquer sur *Créer un compte joueur*, inscrire un compte neuf (`POST /auth/register`) et vérifier dans *Garage* : **`25 000 €` + `1` carte offerte + `3/3` boosters**.
+2. **Interruption réseau & reprise idempotente d'un booster** : couper le Wi-Fi / activer le mode avion sur l'appareil → vérifier l'affichage immédiat *Hors ligne / Flux interrompu* (`REC04`, `REC14`) → cliquer sur *Ouvrir un booster* → constater l'état **`❓ Résultat inconnu`** avec conservation de la clé `Idempotency-Key` et mention *Reprise d'ouverture en attente* → rétablir le Wi-Fi → relancer *Ouvrir un booster* → vérifier que **1 seul booster** a été consommé (`2/3` restants) et que les **3 nouvelles cartes** apparaissent dans le *Garage* (`4` cartes au total).
+3. **Mise en vente par le Compte A** : sur une des 3 cartes du booster, cliquer sur *Mettre en vente*, fixer un prix (ex. `500 €`), confirmer (`UX006`) et vérifier l'alerte *« Offre publiée — en attente d'un acheteur »*.
+4. **Changement de compte & achat par le Compte B** : depuis *Activité → Déconnexion* (vérifier la purge immédiate des caches et de tout état du Compte A), connecter ou inscrire le **Compte B** (sur le même appareil ou un second appareil) → vérifier que le Compte B a ses propres `3/3` boosters et aucune donnée du Compte A → aller dans *Marché*, réserver ou acheter la carte du Compte A (`POST /orders/buy`) et vérifier le reçu officiel (`#transactionId`).
+5. **Vérification des soldes, de la propriété et du relancement (`REC01`)** : contrôler les soldes (`+500 €` pour le vendeur, `-500 €` pour l'acheteur) et le transfert effectif de l'exemplaire dans les deux garages, puis fermer et relancer l'application pour constater la restauration automatique de la session (`SecureStorage`).

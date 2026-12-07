@@ -13,6 +13,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Networking;
 using Microsoft.Maui.Storage;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -146,6 +147,19 @@ public class ServiceAPI : IServiceAPI
 
         serviceTempsReel = serviceTempsReelInjecte ?? new ServiceTempsReel(urlNormalisee);
         AbonnerEvenementsTempsReel();
+
+        if (utiliserStockagePlateforme)
+        {
+            try
+            {
+                // Écoute l'état réseau natif (Wi-Fi / mode avion) pour signaler immédiatement toute coupure et resynchroniser au retour (§7.2, REC04, REC14)
+                Connectivity.Current.ConnectivityChanged += SurConnectiviteAppareilModifiee;
+            }
+            catch
+            {
+                // Ignore si le service natif de connectivité n'est pas disponible hors plateforme mobile/bureau
+            }
+        }
     }
 
     #endregion
@@ -1243,6 +1257,50 @@ public class ServiceAPI : IServiceAPI
     {
         await serviceTempsReel.DeconnecterAsync();
         ViderSessionEtCachePrive();
+    }
+
+    /// <summary>
+    /// Réagit immédiatement aux changements d'état réseau natifs de l'appareil (Wi-Fi coupé, mode avion ou reconnexion).
+    /// Liée à : ServiceAPI, ServiceTempsReel.
+    /// </summary>
+    private void SurConnectiviteAppareilModifiee(object? sender, ConnectivityChangedEventArgs e)
+    {
+        TraiterChangementConnectivite(e.NetworkAccess == NetworkAccess.Internet);
+    }
+
+    /// <summary>
+    /// Met à jour l'état en direct lors d'une perte ou reprise de connectivité réseau :
+    /// signale immédiatement le mode hors ligne sans attendre l'expiration TCP, puis reconnecte SignalR et resynchronise en REST au retour (REC04, REC14, §7.2).
+    /// Liée à : ServiceAPI, ServiceTempsReel, CatalogueVueModele, FicheCarteVueModele, MarcheVueModele.
+    /// </summary>
+    public void TraiterChangementConnectivite(bool internetDisponible)
+    {
+        if (!internetDisponible)
+        {
+            estConnexionEnDirect = false;
+            if (!estEnArrierePlan)
+            {
+                PlanifierNotificationMarcheRegroupee();
+            }
+            return;
+        }
+
+        if (estEnArrierePlan)
+            return;
+
+        if (EstAuthentifie)
+        {
+            estConnexionEnDirect = true;
+            if (utiliserStockagePlateforme && !string.IsNullOrWhiteSpace(jetonSession))
+            {
+                _ = serviceTempsReel.ConnecterAsync(() => Task.FromResult<string?>(jetonSession));
+            }
+        }
+
+        if (!EstEnPauseLimitation)
+        {
+            PlanifierNotificationMarcheRegroupee();
+        }
     }
 
     /// <summary>

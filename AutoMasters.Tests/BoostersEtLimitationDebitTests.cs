@@ -1138,5 +1138,40 @@ public class BoostersEtLimitationDebitTests
         Assert.DoesNotContain(pfVendeur.CartesPossedees, c => c.IdentifiantExemplaire == "cp-b-1");
     }
 
+    /// <summary>
+    /// Vérifie qu'une perte de connectivité réseau bascule immédiatement l'application en état hors ligne / cours périmé (REC04, REC14), puis rétablit la liaison et déclenche une resynchronisation contrôlée sans rafale au retour du réseau.
+    /// Teste : ServiceAPI, FicheCarteVueModele, Carte, GestionnaireHttpSimule.
+    /// </summary>
+    [Fact]
+    public void ServiceAPI_PerteEtRepriseConnectivite_SignaleHorsLigneImmediatementPuisResynchronise_REC04_REC14()
+    {
+        int notificationsRecues = 0;
+        var gestionnaire = new GestionnaireHttpSimule(_ =>
+            GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""items"":[]}"));
+
+        var service = new ServiceAPI(gestionnaire);
+        service.DefinirSessionPourTest("alice", "jwt-alice");
+        service.DonneesMarcheModifiees += () => notificationsRecues++;
+
+        var vmFiche = new FicheCarteVueModele(service);
+        Assert.True(service.EstConnexionEnDirect);
+        Assert.True(vmFiche.EstEnDirect);
+
+        // Coupure Wi-Fi / mode avion : bascule immédiate en mode hors ligne (REC04)
+        service.TraiterChangementConnectivite(internetDisponible: false);
+        Assert.False(service.EstConnexionEnDirect);
+        Assert.False(vmFiche.EstEnDirect);
+        Assert.True(vmFiche.FluxEstInterrompu);
+        Assert.Equal(1, notificationsRecues);
+
+        // Retour du réseau : rétablit le flux direct et déclenche une seule resynchronisation (REC14)
+        service.TraiterChangementConnectivite(internetDisponible: true);
+        Assert.True(service.EstConnexionEnDirect);
+        Assert.True(vmFiche.EstEnDirect);
+        Assert.Equal(2, notificationsRecues);
+
+        vmFiche.DesactiverPage();
+    }
+
     #endregion
 }

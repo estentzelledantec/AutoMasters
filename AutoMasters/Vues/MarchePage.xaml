@@ -20,7 +20,8 @@
                     Text="PLACE DE MARCHÉ"
                     FontSize="22"
                     FontAttributes="Bold"
-                    TextColor="#FFFFFF" />
+                    TextColor="#FFFFFF"
+                    SemanticProperties.HeadingLevel="Level1" />
                 <Label
                     Text="{Binding LibelleOffresActives}"
                     FontSize="13"

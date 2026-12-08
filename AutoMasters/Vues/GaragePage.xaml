@@ -26,7 +26,8 @@
                             Text="PORTEFEUILLE &amp; GARAGE"
                             FontSize="23"
                             FontAttributes="Bold"
-                            TextColor="#FFFFFF" />
+                            TextColor="#FFFFFF"
+                            SemanticProperties.HeadingLevel="Level1" />
                         <Label
                             Text="Valorisation officielle, solde liquide et boosters gratuits gérés par le serveur"
                             FontSize="12"

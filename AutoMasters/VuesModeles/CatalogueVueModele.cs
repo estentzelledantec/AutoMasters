@@ -30,6 +30,7 @@ public partial class CatalogueVueModele : ObservableObject
     private CancellationTokenSource? sourceAnnulationChargement;
     private CancellationTokenSource? sourceRechercheDifferee;
     private bool ecouteActive;
+    private bool miseAJourListesFiltresEnCours;
 
     /// <summary>
     /// Nombre de voitures affichées par page dans le catalogue.
@@ -65,6 +66,12 @@ public partial class CatalogueVueModele : ObservableObject
 
     [ObservableProperty]
     private string marqueSelectionnee = "Toutes les marques";
+
+    [ObservableProperty]
+    private ObservableCollection<string> modelesDisponibles = new() { "Tous les modèles" };
+
+    [ObservableProperty]
+    private string modeleSelectionne = "Tous les modèles";
 
     [ObservableProperty]
     private string texteRecherche = "";
@@ -306,12 +313,28 @@ public partial class CatalogueVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Méthode partielle exécutée automatiquement quand l'utilisateur choisit une autre marque dans le sélecteur.
+    /// Méthode partielle exécutée automatiquement quand l'utilisateur choisit une autre marque dans le sélecteur : met à jour la liste des modèles associés puis filtre le catalogue (EF011, REC02).
     /// Liée à : CataloguePage, Carte.
     /// </summary>
     partial void OnMarqueSelectionneeChanged(string value)
     {
-        AppliquerFiltres();
+        if (!miseAJourListesFiltresEnCours)
+        {
+            ActualiserListeModeles();
+            AppliquerFiltres();
+        }
+    }
+
+    /// <summary>
+    /// Méthode partielle exécutée automatiquement quand l'utilisateur choisit un modèle dans le sélecteur dédié (EF011, REC02).
+    /// Liée à : CataloguePage, Carte.
+    /// </summary>
+    partial void OnModeleSelectionneChanged(string value)
+    {
+        if (!miseAJourListesFiltresEnCours)
+        {
+            AppliquerFiltres();
+        }
     }
 
     /// <summary>
@@ -416,7 +439,7 @@ public partial class CatalogueVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Reconstruit la liste triée et sans doublon des marques disponibles à partir des cartes du catalogue tout en préservant la marque sélectionnée si elle existe encore.
+    /// Reconstruit la liste triée et sans doublon des marques disponibles à partir des cartes du catalogue, puis synchronise les modèles associés.
     /// Liée à : CataloguePage, Carte.
     /// </summary>
     private void ActualiserListeMarques()
@@ -436,19 +459,74 @@ public partial class CatalogueVueModele : ObservableObject
             nouvelleCollection.Add(m);
         }
 
-        MarquesDisponibles = nouvelleCollection;
-        if (!string.IsNullOrWhiteSpace(marqueCourante) && nouvelleCollection.Contains(marqueCourante))
+        miseAJourListesFiltresEnCours = true;
+        try
         {
-            MarqueSelectionnee = marqueCourante;
+            MarquesDisponibles = nouvelleCollection;
+            if (!string.IsNullOrWhiteSpace(marqueCourante) && nouvelleCollection.Contains(marqueCourante))
+            {
+                MarqueSelectionnee = marqueCourante;
+            }
+            else
+            {
+                MarqueSelectionnee = "Toutes les marques";
+            }
         }
-        else
+        finally
         {
-            MarqueSelectionnee = "Toutes les marques";
+            miseAJourListesFiltresEnCours = false;
+        }
+
+        ActualiserListeModeles();
+    }
+
+    /// <summary>
+    /// Reconstruit la liste triée et sans doublon des modèles disponibles (restreinte à la marque sélectionnée si une marque est active) tout en conservant le modèle choisi s'il reste valide (EF011, REC02).
+    /// Liée à : CataloguePage, Carte.
+    /// </summary>
+    private void ActualiserListeModeles()
+    {
+        string modeleCourant = ModeleSelectionne;
+        IEnumerable<Carte> source = toutesLesCartes;
+
+        if (!string.IsNullOrWhiteSpace(MarqueSelectionnee) &&
+            !string.Equals(MarqueSelectionnee, "Toutes les marques", StringComparison.OrdinalIgnoreCase))
+        {
+            source = source.Where(c => string.Equals(c.Marque, MarqueSelectionnee, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Requête LINQ : extrait les modèles uniques de la sélection courante par ordre alphabétique
+        var modeles = source
+            .Select(c => c.Modele)
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(m => m, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var nouvelleCollection = new ObservableCollection<string> { "Tous les modèles" };
+        foreach (string m in modeles)
+        {
+            nouvelleCollection.Add(m);
+        }
+
+        miseAJourListesFiltresEnCours = true;
+        try
+        {
+            ModelesDisponibles = nouvelleCollection;
+            string? correspondance = nouvelleCollection.FirstOrDefault(m =>
+                string.Equals(m, modeleCourant, StringComparison.OrdinalIgnoreCase));
+            ModeleSelectionne = !string.IsNullOrWhiteSpace(correspondance)
+                ? correspondance
+                : "Tous les modèles";
+        }
+        finally
+        {
+            miseAJourListesFiltresEnCours = false;
         }
     }
 
     /// <summary>
-    /// Filtre et trie les cartes du catalogue selon la recherche texte, la marque, la rareté et le critère de tri choisi, puis recalcule la pagination (EF011, EF012, EF013, REC02).
+    /// Filtre et trie les cartes du catalogue selon la recherche texte, la marque, le modèle, la rareté et le critère de tri choisi, garantit l'unicité des cartes puis recalcule la pagination (EF011, EF012, EF013, REC02).
     /// Liée à : CataloguePage, Carte.
     /// </summary>
     public void AppliquerFiltres()
@@ -469,6 +547,12 @@ public partial class CatalogueVueModele : ObservableObject
             !string.Equals(MarqueSelectionnee, "Toutes les marques", StringComparison.OrdinalIgnoreCase))
         {
             requete = requete.Where(c => string.Equals(c.Marque, MarqueSelectionnee, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(ModeleSelectionne) &&
+            !string.Equals(ModeleSelectionne, "Tous les modèles", StringComparison.OrdinalIgnoreCase))
+        {
+            requete = requete.Where(c => string.Equals(c.Modele, ModeleSelectionne, StringComparison.OrdinalIgnoreCase));
         }
 
         if (!string.IsNullOrWhiteSpace(RareteSelectionnee) &&
@@ -495,7 +579,11 @@ public partial class CatalogueVueModele : ObservableObject
             requete = requete.OrderBy(c => c.Marque).ThenBy(c => c.Modele).ThenBy(c => c.Identifiant);
         }
 
-        cartesFiltreesCompletes = requete.ToList();
+        // Déduplication par identifiant pour garantir une pagination strictement sans doublon (REC02)
+        var idsVus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        cartesFiltreesCompletes = requete
+            .Where(c => string.IsNullOrWhiteSpace(c.Identifiant) || idsVus.Add(c.Identifiant))
+            .ToList();
         NombreResultats = cartesFiltreesCompletes.Count;
         EstVide = NombreResultats == 0 && !EstOccupe;
 
@@ -605,6 +693,17 @@ public partial class CatalogueVueModele : ObservableObject
     }
 
     /// <summary>
+    /// Définit le modèle sélectionné pour filtrer les voitures affichées en combinaison avec la marque et la rareté (EF011, REC02).
+    /// Liée à : CataloguePage, Carte.
+    /// </summary>
+    // [RelayCommand] permet de sélectionner directement un modèle depuis la vue ou les tests
+    [RelayCommand]
+    public void FiltrerParModele(string? modele)
+    {
+        ModeleSelectionne = string.IsNullOrWhiteSpace(modele) ? "Tous les modèles" : modele.Trim();
+    }
+
+    /// <summary>
     /// Définit la rareté sélectionnée pour filtrer les voitures affichées.
     /// Liée à : CataloguePage, Carte.
     /// </summary>
@@ -642,17 +741,28 @@ public partial class CatalogueVueModele : ObservableObject
     }
 
     /// <summary>
-    /// Remet à zéro la recherche texte, la marque, la rareté et le tri par défaut puis rafraîchit la grille.
+    /// Remet à zéro la recherche texte, la marque, le modèle, la rareté et le tri par défaut puis rafraîchit la grille.
     /// Liée à : CataloguePage, Carte.
     /// </summary>
     // [RelayCommand] relie le bouton de réinitialisation des filtres
     [RelayCommand]
     public void ReinitialiserFiltres()
     {
-        TexteRecherche = "";
-        MarqueSelectionnee = "Toutes les marques";
-        RareteSelectionnee = "TOUTES";
-        CritereTri = "AZ";
+        miseAJourListesFiltresEnCours = true;
+        try
+        {
+            TexteRecherche = "";
+            MarqueSelectionnee = "Toutes les marques";
+            ModeleSelectionne = "Tous les modèles";
+            RareteSelectionnee = "TOUTES";
+            CritereTri = "AZ";
+        }
+        finally
+        {
+            miseAJourListesFiltresEnCours = false;
+        }
+
+        ActualiserListeModeles();
         AppliquerFiltres();
     }
 

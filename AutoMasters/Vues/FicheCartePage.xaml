@@ -36,7 +36,8 @@
                     FontAttributes="Bold"
                     CharacterSpacing="1"
                     HorizontalTextAlignment="Center"
-                    VerticalTextAlignment="Center" />
+                    VerticalTextAlignment="Center"
+                    SemanticProperties.HeadingLevel="Level1" />
             </Grid>
 
             <ActivityIndicator
@@ -426,7 +427,7 @@
                                                     </Border>
                                                     <Label
                                                         Text="{Binding HeureCourte}"
-                                                        FontSize="7"
+                                                        FontSize="9"
                                                         TextColor="#9CA3AF"
                                                         HorizontalTextAlignment="Center"
                                                         LineBreakMode="NoWrap" />

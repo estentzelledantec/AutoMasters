@@ -50,7 +50,7 @@
                     </Border>
 
                     <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                        <Label CharacterSpacing="2">
+                        <Label CharacterSpacing="2" SemanticProperties.HeadingLevel="Level1" SemanticProperties.Description="AutoMasters">
                             <Label.FormattedText>
                                 <FormattedString>
                                     <Span Text="AUTO" TextColor="#FFFFFF" FontAttributes="Bold" FontSize="26" />

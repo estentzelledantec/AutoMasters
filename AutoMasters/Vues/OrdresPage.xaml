@@ -20,7 +20,8 @@
                 FontSize="22"
                 FontAttributes="Bold"
                 TextColor="#FFFFFF"
-                CharacterSpacing="1" />
+                CharacterSpacing="1"
+                SemanticProperties.HeadingLevel="Level1" />
             <Label
                 Text="Offres publiées, réservations temporaires et ordres conditionnels serveur"
                 FontSize="12"

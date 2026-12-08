@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading.Tasks;
 using AutoMasters.Modeles;
 using AutoMasters.Services;
@@ -358,6 +361,251 @@ public class VuesModelesEtTempsReelTests
         await vm.AcheterOffreAsync(offre2);
         Assert.Contains("Refus serveur", vm.Message, StringComparison.OrdinalIgnoreCase);
         Assert.NotEqual(cleOffre2, vm.ObtenirCleIdempotenceOffre(offre2.Identifiant));
+    }
+
+    /// <summary>
+    /// Valide le scénario REC02 avec les trois critères explicites combinés (Marque + Modèle + Rareté) ainsi que la pagination multi-pages strictement sans doublon même si une carte est renvoyée deux fois par le serveur.
+    /// Teste : CatalogueVueModele, ServiceAPI, Carte, GestionnaireHttpSimule.
+    /// </summary>
+    [Fact]
+    public async Task CatalogueVueModele_FiltreExpliciteModeleCombinableMarqueRareteEtPaginationSansDoublon_REC02()
+    {
+        var sb = new StringBuilder();
+        sb.Append(@"{""items"":[");
+        int index = 0;
+
+        // 30 variantes Porsche 911 (legendary) -> doit produire exactement 3 pages (14 + 14 + 2) sans aucun doublon
+        for (int i = 1; i <= 30; i++)
+        {
+            if (index++ > 0) sb.Append(',');
+            sb.Append($@"{{""id"":""p911-leg-{i:D2}"",""brand"":""Porsche"",""model"":""911"",""variant"":""GT3 #{i}"",""year"":2024,""rarity"":""legendary"",""currentPrice"":{2000 + i * 10}}}");
+        }
+        // Doublon volontaire d'identifiant renvoyé par l'API pour prouver la déduplication sur pagination
+        sb.Append(@",{""id"":""p911-leg-01"",""brand"":""Porsche"",""model"":""911"",""variant"":""GT3 #1"",""year"":2024,""rarity"":""legendary"",""currentPrice"":2010}");
+        // Autres cartes Porsche (modèle différent ou rareté différente) et autre marque
+        sb.Append(@",{""id"":""p911-rare-1"",""brand"":""Porsche"",""model"":""911"",""variant"":""Carrera"",""year"":2023,""rarity"":""rare"",""currentPrice"":1200}");
+        sb.Append(@",{""id"":""ptaycan-leg-1"",""brand"":""Porsche"",""model"":""Taycan"",""variant"":""Turbo GT"",""year"":2025,""rarity"":""legendary"",""currentPrice"":1800}");
+        sb.Append(@",{""id"":""ferrari-f40-leg"",""brand"":""Ferrari"",""model"":""F40"",""variant"":""LM"",""year"":1990,""rarity"":""legendary"",""currentPrice"":4200}");
+        sb.Append(@"],""totalPages"":1}");
+
+        var gestionnaire = new GestionnaireHttpSimule(_ =>
+            GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, sb.ToString()));
+
+        var service = new ServiceAPI(gestionnaire);
+        var vm = new CatalogueVueModele(service, chargerAuDemarrage: false);
+        await vm.ChargerCatalogueAsync();
+
+        // La liste de modèles contient tous les modèles distincts au chargement initial
+        Assert.Contains("911", vm.ModelesDisponibles);
+        Assert.Contains("Taycan", vm.ModelesDisponibles);
+        Assert.Contains("F40", vm.ModelesDisponibles);
+
+        // 1. Sélection explicite de la marque Porsche -> la liste des modèles se restreint automatiquement à Porsche (911, Taycan)
+        vm.MarqueSelectionnee = "Porsche";
+        Assert.Contains("911", vm.ModelesDisponibles);
+        Assert.Contains("Taycan", vm.ModelesDisponibles);
+        Assert.DoesNotContain("F40", vm.ModelesDisponibles);
+
+        // 2. Combinaison explicite des 3 critères : Marque = Porsche + Modèle = 911 + Rareté = LÉGENDAIRE
+        vm.FiltrerParModele("911");
+        vm.FiltrerParRarete("LÉGENDAIRE");
+
+        Assert.Equal("Porsche", vm.MarqueSelectionnee);
+        Assert.Equal("911", vm.ModeleSelectionne);
+        Assert.Equal("LÉGENDAIRE", vm.RareteSelectionnee);
+        Assert.Equal(30, vm.NombreResultats);
+        Assert.Equal(3, vm.NombreTotalPages);
+
+        // 3. Parcours des 3 pages et vérification stricte d'absence de doublon (14 + 14 + 2 = 30 identifiants uniques)
+        var idsParcourus = new List<string>();
+        idsParcourus.AddRange(vm.Cartes.Select(c => c.Identifiant));
+        Assert.Equal(14, vm.Cartes.Count);
+
+        vm.PageSuivante();
+        Assert.Equal(2, vm.PageActuelle);
+        Assert.Equal(14, vm.Cartes.Count);
+        idsParcourus.AddRange(vm.Cartes.Select(c => c.Identifiant));
+
+        vm.PageSuivante();
+        Assert.Equal(3, vm.PageActuelle);
+        Assert.Equal(2, vm.Cartes.Count);
+        idsParcourus.AddRange(vm.Cartes.Select(c => c.Identifiant));
+
+        Assert.Equal(30, idsParcourus.Count);
+        Assert.Equal(30, idsParcourus.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(vm.Cartes, c =>
+        {
+            Assert.Equal("Porsche", c.Marque);
+            Assert.Equal("911", c.Modele);
+            Assert.Equal("LÉGENDAIRE", c.Rarete);
+        });
+
+        // 4. Réinitialisation des filtres remet bien Modèle, Marque et Rareté à zéro
+        vm.ReinitialiserFiltres();
+        Assert.Equal("Toutes les marques", vm.MarqueSelectionnee);
+        Assert.Equal("Tous les modèles", vm.ModeleSelectionne);
+        Assert.Equal("TOUTES", vm.RareteSelectionnee);
+        Assert.Equal(33, vm.NombreResultats);
+    }
+
+    /// <summary>
+    /// Vérifie le scénario REC09 d'un ordre conditionnel exécuté côté serveur pendant que l'application était fermée :
+    /// à la réouverture de session, l'ordre apparaît Exécuté, le garage reflète le nouveau solde et la carte acquise, et l'activité affiche la transaction.
+    /// Teste : OrdresVueModele, GarageVueModele, ActiviteVueModele, ServiceAPI, GestionnaireHttpSimule.
+    /// </summary>
+    [Fact]
+    public async Task OrdresVueModele_OrdreConditionnelExecuteApplicationFermee_AfficheStatutExecuteEtPortefeuilleMisAJour_REC09()
+    {
+        bool ordreExecuteServeur = false;
+        var gestionnaire = new GestionnaireHttpSimule(req =>
+        {
+            string chemin = req.RequestUri!.AbsolutePath;
+            if (chemin.EndsWith("/conditional-orders", StringComparison.OrdinalIgnoreCase) && req.Method == HttpMethod.Post)
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.Created,
+                    @"{""id"":""co-offline-1"",""side"":""buy"",""cardId"":""c1"",""targetPrice"":950.00,""status"":""active"",""createdAt"":""2026-12-08T10:00:00Z""}");
+            }
+            if (chemin.EndsWith("/conditional-orders", StringComparison.OrdinalIgnoreCase) && req.Method == HttpMethod.Get)
+            {
+                string statut = ordreExecuteServeur ? "executed" : "active";
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    $@"{{""items"":[{{""id"":""co-offline-1"",""side"":""buy"",""cardId"":""c1"",""targetPrice"":950.00,""status"":""{statut}"",""createdAt"":""2026-12-08T10:00:00Z""}}]}}");
+            }
+            if (chemin.EndsWith("/cards", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""items"":[{""id"":""c1"",""brand"":""Alpine"",""model"":""A110 R"",""rarity"":""epic"",""currentPrice"":900.00}],""totalPages"":1}");
+            }
+            if (chemin.EndsWith("/portfolio", StringComparison.OrdinalIgnoreCase))
+            {
+                string json = ordreExecuteServeur
+                    ? @"{""balance"":24100.00,""currency"":""EUR"",""positions"":[{""copyId"":""cp-auto-1"",""cardId"":""c1"",""currentValue"":900.00,""acquisitionCost"":900.00,""card"":{""id"":""c1"",""brand"":""Alpine"",""model"":""A110 R"",""rarity"":""epic""}}]}"
+                    : @"{""balance"":25000.00,""currency"":""EUR"",""positions"":[]}";
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, json);
+            }
+            if (chemin.EndsWith("/transactions", StringComparison.OrdinalIgnoreCase))
+            {
+                string json = ordreExecuteServeur
+                    ? @"{""items"":[{""id"":""tx-auto-9"",""type"":""buy"",""cardId"":""c1"",""amount"":900.00,""currency"":""EUR"",""status"":""succeeded"",""createdAt"":""2026-12-08T10:05:00Z""}]}"
+                    : @"{""items"":[]}";
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, json);
+            }
+            if (chemin.EndsWith("/notifications", StringComparison.OrdinalIgnoreCase))
+            {
+                string json = ordreExecuteServeur
+                    ? @"{""items"":[{""id"":""notif-auto-9"",""type"":""order.executed"",""title"":""Ordre automatique exécuté"",""message"":""Alpine A110 R achetée à 900 €"",""isRead"":false,""createdAt"":""2026-12-08T10:05:00Z""}]}"
+                    : @"{""items"":[]}";
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, json);
+            }
+            if (chemin.EndsWith("/boosters", StringComparison.OrdinalIgnoreCase))
+            {
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""available"":3,""maxStock"":3,""rechargeInSeconds"":0,""serverTime"":""2026-12-08T10:05:00Z""}");
+            }
+            return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""items"":[],""totalPages"":1}");
+        });
+
+        // 1. Session initiale : création de l'ordre conditionnel d'achat côté serveur
+        var serviceSession1 = new ServiceAPI(gestionnaire);
+        serviceSession1.DefinirSessionPourTest("bob", "jwt-bob");
+        var carteCible = new Carte("c1", "Alpine", "A110 R", null, 2024, 300, "epic", 900m, 50, "");
+        var ordreCree = await serviceSession1.CreerOrdreConditionnelAsync("buy", carteCible, 950m);
+        Assert.True(ordreCree.EstActif);
+
+        // 2. Fermeture complète de l'application (déconnexion client / nouvelle instance au redémarrage)
+        await serviceSession1.SeDeconnecterAsync();
+
+        // 3. Pendant que l'application est fermée, le serveur déclenche et exécute l'ordre conditionnel
+        ordreExecuteServeur = true;
+
+        // 4. Réouverture de l'application : synchronisation des écrans Ordres, Garage et Activité
+        var serviceSession2 = new ServiceAPI(gestionnaire);
+        serviceSession2.DefinirSessionPourTest("bob", "jwt-bob");
+
+        var ordresVm = new OrdresVueModele(serviceSession2, chargerAuDemarrage: false);
+        await ordresVm.ChargerDonneesAsync();
+        Assert.Single(ordresVm.MesOrdresAuto);
+        Assert.Equal("executed", ordresVm.MesOrdresAuto[0].Statut);
+        Assert.False(ordresVm.MesOrdresAuto[0].EstActif);
+
+        var garageVm = new GarageVueModele(serviceSession2, chargerAuDemarrage: false);
+        await garageVm.ChargerGarageAsync();
+        Assert.Equal(24100m, garageVm.Portefeuille.Solde);
+        Assert.Single(garageVm.CartesPossedees);
+        Assert.Equal("cp-auto-1", garageVm.CartesPossedees[0].IdentifiantExemplaire);
+
+        var activiteVm = new ActiviteVueModele(serviceSession2, chargerAuDemarrage: false);
+        await activiteVm.ChargerActivitesAsync();
+        Assert.Contains(activiteVm.Activites, a => a.Identifiant == "tx-auto-9");
+        Assert.Contains(activiteVm.Activites, a => a.EstNotification && a.Titre.Contains("Ordre automatique exécuté"));
+    }
+
+    /// <summary>
+    /// Mesure les délais de réponse critiques demandés par le cahier des charges :
+    /// retour visuel de filtrage combiné sur 300 cartes inférieur à 300 ms (ENF001), chargement d'écran standard inférieur à 3 s (ENF002) et propagation d'un événement SignalR quote.updated inférieure à 2 s (REC03).
+    /// Teste : CatalogueVueModele, FicheCarteVueModele, ServiceAPI, ServiceTempsReel, GestionnaireHttpSimule.
+    /// </summary>
+    [Fact]
+    public async Task PerformancesReponseUiEtEvenementTempsReel_RespectentSeuils300msEt2Secondes_ENF001_REC03()
+    {
+        var sb = new StringBuilder();
+        sb.Append(@"{""items"":[");
+        for (int i = 1; i <= 300; i++)
+        {
+            if (i > 1) sb.Append(',');
+            string marque = (i % 3) switch { 0 => "Porsche", 1 => "Ferrari", _ => "Alpine" };
+            string modele = (i % 3) switch { 0 => "911", 1 => "F40", _ => "A110" };
+            string rarete = (i % 4) switch { 0 => "legendary", 1 => "epic", 2 => "rare", _ => "common" };
+            sb.Append($@"{{""id"":""perf-{i:D3}"",""brand"":""{marque}"",""model"":""{modele}"",""year"":2024,""rarity"":""{rarete}"",""currentPrice"":{100 + i}}}");
+        }
+        sb.Append(@"],""totalPages"":1}");
+
+        var gestionnaire = new GestionnaireHttpSimule(req =>
+        {
+            string chemin = req.RequestUri!.AbsolutePath;
+            if (chemin.EndsWith("/cards", StringComparison.OrdinalIgnoreCase))
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, sb.ToString());
+            if (chemin.Contains("/quotes", StringComparison.OrdinalIgnoreCase))
+                return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK,
+                    @"{""points"":[{""price"":400.00,""changePercent"":1.2,""currency"":""EUR"",""version"":1,""timestamp"":""2026-12-08T10:00:00Z""}]}");
+            return GestionnaireHttpSimule.CreerReponseJson(HttpStatusCode.OK, @"{""items"":[],""totalPages"":1}");
+        });
+
+        var tempsReel = new ServiceTempsReel("https://api-cartes-g2.fldsio.com/");
+        var service = new ServiceAPI(gestionnaire, tempsReel);
+        var catalogueVm = new CatalogueVueModele(service, chargerAuDemarrage: false);
+
+        // 1. Chargement d'écran standard sur 300 cartes (< 3 000 ms)
+        var chronoChargement = Stopwatch.StartNew();
+        await catalogueVm.ChargerCatalogueAsync();
+        chronoChargement.Stop();
+        Assert.Equal(300, catalogueVm.NombreResultats);
+        Assert.True(chronoChargement.ElapsedMilliseconds < 3000, $"Chargement catalogue trop lent : {chronoChargement.ElapsedMilliseconds} ms");
+
+        // 2. Retour visuel d'un filtrage combiné Marque + Modèle + Rareté sur 300 cartes (< 300 ms)
+        var chronoFiltre = Stopwatch.StartNew();
+        catalogueVm.MarqueSelectionnee = "Porsche";
+        catalogueVm.FiltrerParModele("911");
+        catalogueVm.FiltrerParRarete("LÉGENDAIRE");
+        chronoFiltre.Stop();
+        Assert.True(catalogueVm.NombreResultats > 0);
+        Assert.True(chronoFiltre.ElapsedMilliseconds < 300, $"Retour visuel de filtrage trop lent : {chronoFiltre.ElapsedMilliseconds} ms");
+
+        // 3. Propagation temps réel d'un événement quote.updated reçu jusqu'à FicheCarteVueModele (< 2 000 ms)
+        var ficheVm = new FicheCarteVueModele(service);
+        ficheVm.ActiverPage();
+        ficheVm.CarteSelectionnee = catalogueVm.Cartes[0];
+        await ficheVm.ChargerHistoriqueCoursAsync();
+
+        var chronoEvenement = Stopwatch.StartNew();
+        tempsReel.SimulerEvenementCours(
+            catalogueVm.Cartes[0].Identifiant,
+            new PointCotationMarche(999.99m, 4.5m, "2026-12-08T10:01:00Z", 55, "EUR", version: 10));
+        chronoEvenement.Stop();
+
+        Assert.Equal(999.99m, ficheVm.PrixOfficiel);
+        Assert.True(chronoEvenement.ElapsedMilliseconds < 2000, $"Propagation événement temps réel trop lente : {chronoEvenement.ElapsedMilliseconds} ms");
+        ficheVm.DesactiverPage();
     }
 
     #endregion

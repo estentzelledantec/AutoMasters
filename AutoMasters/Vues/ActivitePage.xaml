@@ -24,7 +24,8 @@
                 <Label Text="Transactions Serveur"
                        TextColor="#FFFFFF"
                        FontSize="24"
-                       FontAttributes="Bold" />
+                       FontAttributes="Bold"
+                       SemanticProperties.HeadingLevel="Level1" />
             </VerticalStackLayout>
 
             <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">

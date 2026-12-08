@@ -21,7 +21,8 @@
                         Text="PUBLIER UNE OFFRE DE VENTE"
                         FontSize="21"
                         FontAttributes="Bold"
-                        TextColor="#FFFFFF" />
+                        TextColor="#FFFFFF"
+                        SemanticProperties.HeadingLevel="Level1" />
                     <Label
                         Text="Proposez un exemplaire libre de votre portefeuille sur le marché officiel"
                         FontSize="13"

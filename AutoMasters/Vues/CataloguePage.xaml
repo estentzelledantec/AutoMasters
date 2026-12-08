@@ -21,24 +21,24 @@
                 FontSize="24"
                 FontAttributes="Bold"
                 TextColor="#FFFFFF"
-                CharacterSpacing="1" />
+                CharacterSpacing="1"
+                SemanticProperties.HeadingLevel="Level1" />
             <Label
                 Text="{Binding NombreResultatsFormate}"
                 FontSize="12"
                 TextColor="#9CA3AF" />
         </VerticalStackLayout>
 
-        <!-- Ligne 1 : Recherche textuelle + Filtre par Marque (EF011, EF012) -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,155" ColumnSpacing="8" Margin="0,0,0,10">
+        <!-- Ligne 1 : Recherche textuelle + Filtres combinables Marque et Modèle (EF011, EF012, REC02) -->
+        <VerticalStackLayout Grid.Row="1" Spacing="8" Margin="0,0,0,10">
             <Border
-                Grid.Column="0"
                 Stroke="#331A20"
                 StrokeThickness="1"
                 BackgroundColor="#1E1014"
                 StrokeShape="RoundRectangle 12"
                 Padding="4,0">
                 <SearchBar
-                    Placeholder="Marque, modèle, variante..."
+                    Placeholder="Rechercher marque, modèle, variante..."
                     Text="{Binding TexteRecherche}"
                     TextColor="#FFFFFF"
                     PlaceholderColor="#6B7280"
@@ -49,26 +49,48 @@
                     SearchCommand="{Binding RechercherCommand}" />
             </Border>
 
-            <!-- Sélecteur de marque officiel -->
-            <Border
-                Grid.Column="1"
-                Stroke="#331A20"
-                StrokeThickness="1"
-                BackgroundColor="#1E1014"
-                StrokeShape="RoundRectangle 12"
-                Padding="8,0"
-                HeightRequest="44">
-                <Picker
-                    Title="Marque"
-                    ItemsSource="{Binding MarquesDisponibles}"
-                    SelectedItem="{Binding MarqueSelectionnee}"
-                    TextColor="#FFFFFF"
-                    TitleColor="#9CA3AF"
-                    FontSize="12"
-                    SemanticProperties.Description="Filtrer le catalogue par marque automobile"
-                    VerticalOptions="Center" />
-            </Border>
-        </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <!-- Sélecteur de marque officiel -->
+                <Border
+                    Grid.Column="0"
+                    Stroke="#331A20"
+                    StrokeThickness="1"
+                    BackgroundColor="#1E1014"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="8,0"
+                    HeightRequest="44">
+                    <Picker
+                        Title="Marque"
+                        ItemsSource="{Binding MarquesDisponibles}"
+                        SelectedItem="{Binding MarqueSelectionnee}"
+                        TextColor="#FFFFFF"
+                        TitleColor="#9CA3AF"
+                        FontSize="12"
+                        SemanticProperties.Description="Filtrer le catalogue par marque automobile"
+                        VerticalOptions="Center" />
+                </Border>
+
+                <!-- Sélecteur de modèle officiel combinable avec marque et rareté (EF011, REC02) -->
+                <Border
+                    Grid.Column="1"
+                    Stroke="#331A20"
+                    StrokeThickness="1"
+                    BackgroundColor="#1E1014"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="8,0"
+                    HeightRequest="44">
+                    <Picker
+                        Title="Modèle"
+                        ItemsSource="{Binding ModelesDisponibles}"
+                        SelectedItem="{Binding ModeleSelectionne}"
+                        TextColor="#FFFFFF"
+                        TitleColor="#9CA3AF"
+                        FontSize="12"
+                        SemanticProperties.Description="Filtrer le catalogue par modèle de véhicule"
+                        VerticalOptions="Center" />
+                </Border>
+            </Grid>
+        </VerticalStackLayout>
 
         <!-- Ligne 2 : Filtres de rareté, barre de tri et bandeau hors ligne -->
         <VerticalStackLayout Grid.Row="2" Spacing="8" Margin="0,0,0,10">

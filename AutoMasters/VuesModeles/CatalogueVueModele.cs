@@ -32,6 +32,8 @@ public partial class CatalogueVueModele : ObservableObject
     private bool ecouteActive;
     private bool miseAJourListesFiltresEnCours;
 
+    // === [3a] CATALOGUE : NOMBRE DE CARTES PAR PAGE (Ewenn) ===
+    // Modifier cette constante (et le libellé en bas de CataloguePage.xaml) change directement le nombre de voitures affichées par page
     /// <summary>
     /// Nombre de voitures affichées par page dans le catalogue.
     /// </summary>
@@ -525,12 +527,14 @@ public partial class CatalogueVueModele : ObservableObject
         }
     }
 
+    // === [3b] CATALOGUE : FILTRES COMBINABLES MARQUE + MODELE + RARETE, TRI & PAGINATION SANS DOUBLON (Ewenn) ===
     /// <summary>
     /// Filtre et trie les cartes du catalogue selon la recherche texte, la marque, le modèle, la rareté et le critère de tri choisi, garantit l'unicité des cartes puis recalcule la pagination (EF011, EF012, EF013, REC02).
     /// Liée à : CataloguePage, Carte.
     /// </summary>
     public void AppliquerFiltres()
     {
+        // On part de toute la liste chargée en mémoire, puis on empile les filtres LINQ Where() les uns après les autres
         IEnumerable<Carte> requete = toutesLesCartes;
 
         if (!string.IsNullOrWhiteSpace(TexteRecherche))
@@ -579,6 +583,7 @@ public partial class CatalogueVueModele : ObservableObject
             requete = requete.OrderBy(c => c.Marque).ThenBy(c => c.Modele).ThenBy(c => c.Identifiant);
         }
 
+        // HashSet est une collection qui refuse automatiquement les doublons : idsVus.Add(id) renvoie false si l'ID a déjà été vu
         // Déduplication par identifiant pour garantir une pagination strictement sans doublon (REC02)
         var idsVus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         cartesFiltreesCompletes = requete
@@ -639,6 +644,7 @@ public partial class CatalogueVueModele : ObservableObject
     /// </summary>
     private void MettreAJourPageCatalogue()
     {
+        // Exemple page 2 avec 14 voitures par page : (2 - 1) * 14 = on saute les 14 premières et on prend les 14 suivantes
         int indexDepart = (PageActuelle - 1) * TaillePage;
         // Requête LINQ Skip / Take : extrait uniquement la tranche de cartes de la page active
         var pageCartes = cartesFiltreesCompletes
@@ -646,6 +652,7 @@ public partial class CatalogueVueModele : ObservableObject
             .Take(TaillePage)
             .ToList();
 
+        // ObservableCollection prévient automatiquement la CollectionView XAML que la liste affichée a changé
         Cartes = new ObservableCollection<Carte>(pageCartes);
     }
 

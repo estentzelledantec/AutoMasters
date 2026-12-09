@@ -129,6 +129,7 @@ public class RecuTransaction
 
     #region Methodes
 
+    // === [8b] RECU TRANSACTION : LISTE BLANCHE STRICTE RM005 (Maxime) ===
     /// <summary>
     /// Conformément à RM005, une transaction n'est réussie que si le serveur renvoie un identifiant non vide et un statut final positif explicite
     /// (pending, processing, un statut absent ou un échec sont strictement refusés).
@@ -138,13 +139,16 @@ public class RecuTransaction
     {
         get
         {
+            // Sans identifiant de transaction renvoyé par le serveur, on refuse tout de suite
             if (string.IsNullOrWhiteSpace(identifiantTransaction))
                 return false;
 
+            // Sans statut renvoyé par le serveur, on refuse aussi (un statut vide n'est pas une confirmation)
             if (string.IsNullOrWhiteSpace(statut))
                 return false;
 
             // Liste blanche stricte des statuts finaux positifs reconnus par le serveur (RM005)
+            // Tout autre statut (pending, processing, failed, cancelled...) renverra automatiquement false
             string s = statut.Trim().ToLowerInvariant();
             return s == "completed"
                 || s == "succeeded"

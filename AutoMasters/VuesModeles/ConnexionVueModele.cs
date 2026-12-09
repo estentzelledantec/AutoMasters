@@ -86,6 +86,7 @@ public partial class ConnexionVueModele : ObservableObject
 
     #region Methodes
 
+    // === [2] CONNEXION JWT, INSCRIPTION & RESTAURATION DE SESSION (Ewenn) ===
     /// <summary>
     /// Tente de restaurer automatiquement une session JWT déjà présente dans SecureStorage au lancement de l'application (REC01).
     /// Reste sur ConnexionPage si aucun jeton valide n'est stocké (par exemple après une déconnexion propre).
@@ -93,17 +94,21 @@ public partial class ConnexionVueModele : ObservableObject
     /// </summary>
     public async Task<bool> TenterRestaurationSessionAsync()
     {
+        // Si une connexion est déjà en cours, "return false;" arrête la méthode tout de suite
         if (EstOccupe)
             return false;
 
         try
         {
+            // string? signifie que la variable peut être null (si aucun jeton n'est sauvegardé dans SecureStorage)
             string? jetonRestaure = await serviceApi.RestaurerAuthentificationAsync();
             if (!string.IsNullOrWhiteSpace(jetonRestaure))
             {
                 Message = "";
+                // Shell.Current est le gestionnaire de navigation MAUI défini dans AppShell.xaml (barre d'onglets + routes)
                 if (Shell.Current != null)
                 {
+                    // Le préfixe "//" remplace la page Connexion dans l'historique : le bouton Retour Android ne peut plus y revenir
                     await Shell.Current.GoToAsync("//OngletsPrincipaux/Catalogue");
                 }
                 return true;
@@ -138,6 +143,7 @@ public partial class ConnexionVueModele : ObservableObject
     [RelayCommand]
     public async Task SeConnecterAsync()
     {
+        // "return;" tout seul dans une méthode async Task veut dire : on arrête ici sans exécuter la suite (évite le double clic)
         if (EstOccupe)
             return;
 
@@ -146,6 +152,7 @@ public partial class ConnexionVueModele : ObservableObject
         if (string.IsNullOrWhiteSpace(Identifiant) || string.IsNullOrWhiteSpace(MotDePasse))
         {
             Message = "Veuillez saisir votre identifiant et votre mot de passe.";
+            // Sortie anticipée : si les champs sont vides, on n'appelle pas le serveur
             return;
         }
 
@@ -174,6 +181,7 @@ public partial class ConnexionVueModele : ObservableObject
 
         try
         {
+            // Opérateur ternaire "? :" : si EstModeInscription est vrai on appelle /auth/register, sinon /auth/login
             ReponseConnexion reponse = EstModeInscription
                 ? await serviceApi.InscrireCompteAsync(identifiantSaisi, NomAffichage, MotDePasse)
                 : await serviceApi.SeConnecterAsync(identifiantSaisi, MotDePasse);

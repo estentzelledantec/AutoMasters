@@ -785,13 +785,17 @@ public class ServiceAPI : IServiceAPI
                 throw new UnauthorizedAccessException("Votre session a expiré ou a été refusée. Veuillez vous reconnecter.");
             }
 
+            // === [5b] PROTECTION HTTP 429 : PAUSE RETRY-AFTER SANS PERDRE L'AFFICHAGE (Maxime) ===
             // Traitement explicite du code 429 Too Many Requests : respect de Retry-After et suspension immédiate des appels suivants
             if (reponse.StatusCode == HttpStatusCode.TooManyRequests)
             {
+                // Interlocked.Increment augmente simplement ce compteur de +1 de façon sûre même si deux requêtes tournent en même temps
                 // Interlocked.Increment incrémente le compteur de façon thread-safe (sans conflit entre threads)
                 int niveau = Interlocked.Increment(ref compteurLimitationsConsecutives);
+                // On lit combien de secondes le serveur nous demande d'attendre dans l'en-tête HTTP Retry-After
                 TimeSpan delaiPause = ExtraireDelaiRetryAfter(reponse, niveau);
                 DateTimeOffset repriseUtc = DateTimeOffset.UtcNow.Add(delaiPause);
+                // Tous les appels suivants vérifieront cette date et resteront en pause jusqu'à la fin du délai
                 pauseLimitationJusquAUc = repriseUtc;
 
                 int secondesAffichees = Math.Max(1, (int)Math.Ceiling(delaiPause.TotalSeconds));
@@ -1182,12 +1186,14 @@ public class ServiceAPI : IServiceAPI
         }
     }
 
+    // === [10b] DECONNEXION PROPRE & ISOLATION STRICTE ALICE -> BOB (Maxime) ===
     /// <summary>
     /// Purge intégralement la session courante, SecureStorage et tous les caches privés afin d'empêcher toute fuite de données entre deux comptes (EF004 / REC01).
     /// Liée à : ServiceAPI, Portefeuille, StockBooster, Offre, Carte.
     /// </summary>
     private void ViderSessionEtCachePrive()
     {
+        // Numéro de session augmenté de +1 à chaque changement de compte : si une vieille requête d'Alice revient avec du retard, on la jette
         // Interlocked.Increment invalide toute requête réseau du compte précédent encore en vol
         Interlocked.Increment(ref compteurSession);
 
@@ -2082,11 +2088,13 @@ public class ServiceAPI : IServiceAPI
     /// Ouvre un booster gratuit sur le serveur via POST /boosters/open avec l'en-tête Idempotency-Key et retourne les 3 exemplaires tirés.
     /// Liée à : IServiceAPI, Booster, Carte, StockBooster, BoosterVueModele.
     /// </summary>
+    // === [6a] BOOSTER SERVEUR : OUVERTURE SANS CORPS + CLE D'IDEMPOTENCE PAR COMPTE (Ewenn) ===
     public async Task<Booster> OuvrirBoosterAsync(string? cleIdempotence = null, CancellationToken jetonAnnulation = default)
     {
         await RestaurerAuthentificationAsync();
 
         string compte = CleCompteCourant;
+        // On génère (ou réutilise) une clé unique pour ce compte afin qu'un réessai réseau ne consomme jamais 2 boosters
         string cleEffective = string.IsNullOrWhiteSpace(cleIdempotence)
             ? ObtenirOuCreerCleOuvertureBooster()
             : cleIdempotence.Trim();
@@ -2233,8 +2241,10 @@ public class ServiceAPI : IServiceAPI
 
         await AssurerDictionnaireCartesAsync(jetonAnnulation);
 
+        // === [8c] SOBRIETE MARCHE : MAXIMUM 3 REQUETES EN PARALLELE (Maxime) ===
         // ConcurrentBag : collection thread-safe où plusieurs tâches parallèles peuvent ajouter des offres sans conflit
         var offresAgreges = new ConcurrentBag<Offre>();
+        // SemaphoreSlim(3) fonctionne comme un feu vert à 3 places : maximum 3 requêtes partent en même temps pour éviter un 429
         // SemaphoreSlim limite le nombre de requêtes HTTP exécutées en même temps (ici ConcurrenceMaxOffres = 3)
         using var semaphore = new SemaphoreSlim(ConcurrenceMaxOffres);
         // CreateLinkedTokenSource lie le jeton d'annulation de l'appelant à un jeton local pour couper tout le lot sur erreur 429

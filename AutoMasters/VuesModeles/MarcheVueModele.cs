@@ -946,7 +946,10 @@ public partial class MarcheVueModele : ObservableObject
             }
         }
 
+        // === [8a] MARCHE : ACHAT IDEMPOTENT & 4 ETATS TRANSACTIONNELS (Maxime) ===
+        // On génère (ou réutilise en cas de panne réseau) une clé Idempotency-Key unique pour cette offre afin d'éviter tout double débit
         string cleIdempotence = ObtenirCleIdempotenceOffre(offre.Identifiant);
+        // EstOccupe = true bloque le bouton Acheter le temps de la réponse serveur (pas de double clic)
         EstOccupe = true;
         Message = TextesApplication.EtatOperationEnCours;
 
@@ -955,6 +958,7 @@ public partial class MarcheVueModele : ObservableObject
             // RM005 : l'achat n'est annoncé réussi qu'après retour d'un RecuTransaction valide contenant transactionId et statut final positif
             RecuTransaction recu = await serviceApi.AcheterOffreAsync(offre.Identifiant, cleIdempotence);
             DernierRecuTransaction = recu;
+            // Achat validé par le serveur : on peut maintenant retirer la clé d'idempotence de la mémoire
             clesIdempotenceParOffre.Remove(offre.Identifiant);
 
             EstOccupe = false;

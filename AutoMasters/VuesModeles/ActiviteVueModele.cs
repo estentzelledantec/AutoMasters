@@ -269,9 +269,11 @@ public partial class ActiviteVueModele : ObservableObject
     /// Filtre localement en mémoire la liste des activités selon la catégorie sélectionnée sans refaire d'appel API.
     /// Liée à : ActivitePage, TransactionActivite.
     /// </summary>
+    // === [10a] ACTIVITE : FILTRES DU JOURNAL & DECONNEXION PROPRE (Maxime) ===
     private void AppliquerFiltreEnMemoire()
     {
         // Requête LINQ + StringComparison.OrdinalIgnoreCase : sélectionne tout, uniquement les notifications ou un type précis d'opération
+        // Opérateur ternaire "? :" imbriqué : si "TOUT" on garde tout, sinon si "NOTIFICATION" on filtre sur EstNotification, sinon sur TypeOperation
         var filtrees = string.Equals(FiltreSelectionne, "TOUT", StringComparison.OrdinalIgnoreCase)
             ? toutesLesActivites
             : (string.Equals(FiltreSelectionne, "NOTIFICATION", StringComparison.OrdinalIgnoreCase)
@@ -335,8 +337,10 @@ public partial class ActiviteVueModele : ObservableObject
     public async Task SeDeconnecterAsync()
     {
         DesactiverPage();
+        // Ferme SignalR, vide SecureStorage et purge tous les caches privés (ViderSessionEtCachePrive dans ServiceAPI.cs)
         await serviceApi.SeDeconnecterAsync();
         ReinitialiserAffichagePrive();
+        // Shell.Current est le gestionnaire de navigation MAUI : "//ConnexionPage" vide l'historique pour bloquer le bouton Retour
         if (Shell.Current != null)
         {
             // Shell.Current.GoToAsync("//...") réinitialise la pile de navigation pour empêcher le retour arrière après déconnexion

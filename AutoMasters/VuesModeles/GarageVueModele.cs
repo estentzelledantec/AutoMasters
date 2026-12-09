@@ -874,16 +874,19 @@ public partial class GarageVueModele : ObservableObject
                msg.Contains("statut non final", StringComparison.OrdinalIgnoreCase);
     }
 
+    // === [6c] GARAGE : ENVOI D'UN DON IRREVERSIBLE A UN AUTRE JOUEUR (Ewenn) ===
     /// <summary>
     /// Envoie la requête officielle de don au serveur (POST /gifts), recharge le garage puis affiche le reçu de confirmation.
     /// Liée à : GaragePage, IServiceAPI, ServiceAPI, CartePossedee, RecuTransaction.
     /// </summary>
     public async Task<RecuTransaction?> ExecuterDonDirectAsync(CartePossedee exemplaire, string destinataire, Page? pageActive = null)
     {
+        // EstOccupe = true désactive le bouton le temps de l'appel réseau pour empêcher un double envoi
         EstOccupe = true;
         Message = TextesApplication.EtatOperationEnCours;
         try
         {
+            // Seul le serveur transfère réellement la carte et renvoie un reçu (RecuTransaction)
             RecuTransaction recu = await serviceApi.OffrirCarteAsync(exemplaire, destinataire);
             EstOccupe = false;
             await ChargerGarageAsync(forcerActualisation: true);

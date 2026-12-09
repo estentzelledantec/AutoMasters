@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AutoMasters — Dossier Technique &amp; Soutenance Orale (Ewenn &amp; Maxime)</title>
+    <title>AutoMasters — Dossier Technique, UML, Sécurité &amp; Traçabilité</title>
     <style>
         :root {
             --bg: #0f0a0d;
@@ -378,6 +378,90 @@
             overflow-x: auto;
         }
 
+        .code-card {
+            background: #110b0e;
+            border: 1px solid #3c232d;
+            border-radius: 10px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+
+        .code-header {
+            background: #221319;
+            padding: 7px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid #3c232d;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #f3f4f6;
+        }
+
+        .code-lines-badge {
+            background: rgba(251, 191, 36, 0.16);
+            color: var(--gold);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 0.74rem;
+        }
+
+        .code-pre {
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 0.78rem;
+            line-height: 1.48;
+            color: #e2e8f0;
+            padding: 12px 14px;
+            white-space: pre;
+            overflow-x: auto;
+        }
+
+        .code-explain {
+            background: #191015;
+            border-top: 1px solid #2f1b23;
+            padding: 10px 14px;
+            font-size: 0.84rem;
+            color: #d1d5db;
+        }
+
+        .transition-box {
+            margin-top: 10px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            background: rgba(251, 191, 36, 0.08);
+            border-left: 3px solid var(--gold);
+            font-size: 0.83rem;
+            color: #fde68a;
+        }
+
+        .demo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .demo-pill {
+            background: var(--card-alt);
+            border: 1px solid #2d1b22;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 0.85rem;
+        }
+
+        .demo-pill strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--gold);
+        }
+
         .hidden-by-filter {
             display: none !important;
         }
@@ -420,8 +504,19 @@
                 border-color: #e2e8f0 !important;
                 color: #1e293b !important;
             }
-            .seq-pre {
+            .seq-pre, .code-pre {
                 color: #0f172a !important;
+            }
+            .code-card, .code-header, .code-explain, .demo-pill {
+                background: #ffffff !important;
+                color: #111827 !important;
+                border-color: #cbd5e1 !important;
+                break-inside: avoid;
+            }
+            .transition-box {
+                background: #f8fafc !important;
+                color: #0f172a !important;
+                border-color: #94a3b8 !important;
             }
             code {
                 background: #f1f5f9 !important;
@@ -444,202 +539,23 @@
 
     <header class="topbar">
         <div class="topbar-row" style="margin-bottom: 8px;">
-            <div class="brand">AUTO<span>MASTERS</span> · Dossier Complet &amp; Soutenance Orale (v2.0 — Conformité 100 %)</div>
+            <div class="brand">AUTO<span>MASTERS</span> · Dossier Technique, Modélisation UML &amp; Traçabilité</div>
             <div class="role-filters">
-                <button id="btn-role-all" class="btn active-all" onclick="filtrerRole('all')">Vue Binôme</button>
-                <button id="btn-role-ewenn" class="btn" onclick="filtrerRole('ewenn')">Partie Ewenn</button>
-                <button id="btn-role-maxime" class="btn" onclick="filtrerRole('maxime')">Partie Maxime</button>
                 <button class="btn btn-print" onclick="window.print()">Imprimer / Exporter en PDF</button>
             </div>
         </div>
         <div class="topbar-row">
             <nav class="nav-tabs">
-                <button id="tab-btn-oral" class="tab-btn active" onclick="ouvrirOnglet('oral')">1. Organisation Oral (50/50)</button>
-                <button id="tab-btn-uml" class="tab-btn" onclick="ouvrirOnglet('uml')">2. Modélisation &amp; Diagrammes UML (§8-9)</button>
-                <button id="tab-btn-secu" class="tab-btn" onclick="ouvrirOnglet('secu')">3. Données, Erreurs &amp; Sécurité (§9.3 &amp; §12)</button>
-                <button id="tab-btn-recette" class="tab-btn" onclick="ouvrirOnglet('recette')">4. Traçabilité, Tests xUnit &amp; Recette (§14-15)</button>
+                <button id="tab-btn-uml" class="tab-btn active" onclick="ouvrirOnglet('uml')">1. Modélisation &amp; UML (§8–9)</button>
+                <button id="tab-btn-secu" class="tab-btn" onclick="ouvrirOnglet('secu')">2. Données, ADR &amp; Sécurité (§9.3 &amp; §12)</button>
+                <button id="tab-btn-recette" class="tab-btn" onclick="ouvrirOnglet('recette')">3. Traçabilité, 73 Tests &amp; Recette (§15)</button>
             </nav>
         </div>
     </header>
 
     <main class="container">
 
-        <!-- ===================================================================== -->
-        <!-- ONGLET 1 : ORGANISATION DE L'ORAL & RÉPARTITION EWENN / MAXIME        -->
-        <!-- ===================================================================== -->
-        <section id="panel-oral" class="page-panel active">
-            <div class="hero">
-                <span class="hero-badge">BTS SIO SLAM 2ÈME ANNÉE · .NET 10 MAUI (ANDROID &amp; WINDOWS) + API REST &amp; SIGNALR</span>
-                <h1>Organisation de l'Oral &amp; Répartition du Projet — Ewenn &amp; Maxime</h1>
-                <p>
-                    Application cliente multi-cible (<strong>Android</strong> &amp; <strong>Windows</strong>) connectée en <strong>HTTPS</strong> et <strong>SignalR</strong> (<code>/hubs/market</code>) à l'API officielle du Groupe 2 (<code>https://api-cartes-g2.fldsio.com/</code>), où le serveur demeure l'unique source de vérité des cours, des tirages de boosters, des propriétés, des soldes, des ordres et des transactions, vérifiée par <strong>73 tests automatisés xUnit</strong> et des preuves de recette exécutées en conditions réelles.
-                </p>
-            </div>
-
-            <h2 class="section-title">1. Répartition Cohérente du Travail en Binôme (50 % / 50 %)</h2>
-
-            <div class="grid-2">
-                <div class="card card-ewenn" data-role="ewenn">
-                    <span class="tag-ewenn">PÔLE 1 · EWENN (50 %)</span>
-                    <h3>Socle Multi-Cible, Auth &amp; Inscription JWT, Catalogue, Cours Temps Réel, Portefeuille &amp; Boosters Serveur</h3>
-                    <p class="subtitle">Périmètre : architecture MVVM, session sécurisée, consultation des cartes, cotations en direct, portefeuille et contrat officiel des boosters gratuits.</p>
-                    <ul class="clean-list">
-                        <li>
-                            <strong>1. Architecture MVVM, Injection DI, Cible Android &amp; Session JWT (EF001–EF004, ENF001, ENF007) :</strong><br />
-                            Configuration de <code>MauiProgram.cs</code> (contrats <code>IServiceAPI</code> / <code>IServiceTempsReel</code>), multi-ciblage <code>net10.0-android</code> + <code>net10.0-windows</code> (<code>AndroidManifest.xml</code> avec <code>usesCleartextTraffic="false"</code>), <code>ConnexionPage</code> (<code>POST /auth/login</code> et création de compte <code>POST /auth/register</code>), stockage dans <code>SecureStorage</code>, renouvellement unique via <code>POST /auth/refresh</code> sur <code>401</code> et déconnexion propre purgeant tous les caches privés.
-                        </li>
-                        <li>
-                            <strong>2. Catalogue Officiel &amp; Fiche Carte en Temps Réel (EF010–EF024, RM001, RM002, REC02–REC04, REC14) :</strong><br />
-                            Grille 2 colonnes <code>CataloguePage</code> (recherche annulable via <code>CancellationTokenSource</code>, filtres explicites combinables <strong>Marque + Modèle + Rareté</strong>, tri A-Z / Cours / Rareté, pagination strictement sans doublon, cache partagé 60 s et repli hors ligne instantané via <code>ConnectivityChanged</code>) et <code>FicheCartePage</code> affichant le cours exact en <code>decimal</code> (<code>EUR</code>), la courbe <code>GET /cards/{id}/quotes</code> (5, 10 ou 20 relevés) et la mise à jour instantanée en mémoire (<code>&lt; 2 s</code>) sur <code>quote.updated</code>.
-                        </li>
-                        <li>
-                            <strong>3. Portefeuille Serveur, Boosters Gratuits Officiels &amp; Dons Irréversibles (EF050–EF061, RM009, RM010, REC11–REC13) :</strong><br />
-                            <code>GaragePage</code> et <code>BoosterVueModele</code> : consultation unique de <code>GET /boosters</code> (stock max 3, compte à rebours local calculé depuis <code>serverTime</code> / <code>rechargeInSeconds</code> sans appel par seconde), ouverture sans corps <code>POST /boosters/open</code> avec <code>Idempotency-Key</code> liée au compte, révélation interactive des 3 exemplaires tirés par le serveur (<code>acquisitionCost = 0</code>), valorisation <code>GET /portfolio</code> et don <code>POST /gifts</code>.
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="card card-maxime" data-role="maxime">
-                    <span class="tag-maxime">PÔLE 2 · MAXIME (50 %)</span>
-                    <h3>Marché à la Demande, Sobriété Réseau <code>429 Retry-After</code>, Réservations, Ordres Serveur, SignalR &amp; Tests</h3>
-                    <p class="subtitle">Périmètre : chargement ciblé sans rafale, gestion de <code>HTTP 429</code>, transactions idempotentes, réservations, ordres serveur et hub SignalR.</p>
-                    <ul class="clean-list">
-                        <li>
-                            <strong>1. Place de Marché à la Demande, Pause <code>429 Retry-After</code> &amp; Achat Idempotent (EF030–EF034, RM005, RM006, REC05–REC07) :</strong><br />
-                            <code>MarchePage</code> et <code>CreationOffrePage</code> : chargement des offres uniquement pour la tranche affichée (<code>8</code> cartes max, concurrence <code>&lt;= 3</code>, zéro scan des 300 cartes), arrêt immédiat et mise en pause <code>Retry-After</code> sur <code>HTTP 429</code> avec conservation des données affichées, publication/modification/retrait d'offres et achat <code>POST /orders/buy</code> validé par <code>RecuTransaction</code>.
-                        </li>
-                        <li>
-                            <strong>2. Réservations Temporaires &amp; Ordres Conditionnels Serveur (EF033, EF040–EF044, RM004, RM007, RM008, REC08–REC10) :</strong><br />
-                            <code>OrdresPage</code> à 3 sous-onglets : interrogation ciblée des seules cartes engagées du portefeuille, suivi seconde par seconde des réservations (arrêté dès <code>OnDisappearing</code>) avec resynchronisation automatique à expiration UTC, et gestion 100 % serveur de <code>/conditional-orders</code> (resynchronisation immédiate sur conflit <code>409</code>).
-                        </li>
-                        <li>
-                            <strong>3. Client SignalR <code>/hubs/market</code>, Regroupement d'Événements &amp; Journal d'Activité (EF062–EF064, ENF004) :</strong><br />
-                            <code>ServiceTempsReel.cs</code> (6 événements officiels dont <code>booster.opened</code>, mise à jour en mémoire seule sur <code>quote.updated</code>, regroupement <code>350 ms</code> des événements d'état) et <code>ActivitePage</code> agrégeant <code>GET /transactions</code>, <code>GET /notifications</code> (avec filtre <code>Boosters</code>) et <code>PATCH /notifications/{id}/read</code>.
-                        </li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="card">
-                <strong>Équilibre exact des composants réalisés :</strong>
-                <div class="balance-bar">
-                    <div class="balance-ewenn">EWENN : 4 Vues XAML · 5 ViewModels (dont BoosterVueModele) · 9 Modèles · Android · 37 Tests (50 %)</div>
-                    <div class="balance-maxime">MAXIME : 4 Vues XAML · 4 ViewModels · 6 Modèles (dont 429) · SignalR &amp; Anti-Rafale · 36 Tests (50 %)</div>
-                </div>
-            </div>
-
-            <h2 class="section-title">2. Tableau Détaillé des Fichiers, Méthodes et Tests par Étudiant</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Étudiant</th>
-                        <th>Module</th>
-                        <th>Vues XAML, ViewModels &amp; Plateformes</th>
-                        <th>Modèles, Services &amp; Tests Automatisés (<code>AutoMasters.Tests</code>)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr data-role="ewenn">
-                        <td><span class="tag-ewenn">EWENN</span></td>
-                        <td><strong>Socle, Android &amp; Auth JWT</strong></td>
-                        <td><code>MauiProgram.cs</code>, <code>AppShell.xaml</code>, <code>Platforms/Android/*</code>, <code>ConnexionPage.xaml</code>, <code>ConnexionVueModele.cs</code></td>
-                        <td><code>IServiceAPI</code>, <code>DemandeConnexion</code>, <code>ReponseConnexion</code>, <code>ErreurApi</code> · <code>SeConnecterAsync()</code>, <code>RestaurerAuthentificationAsync()</code>, <code>RenouvelerJetonAsync()</code>, <code>SeDeconnecterAsync()</code> · Tests <code>REC01</code>, <code>REC15</code>, <code>HTTPS</code></td>
-                    </tr>
-                    <tr data-role="ewenn">
-                        <td><span class="tag-ewenn">EWENN</span></td>
-                        <td><strong>Catalogue &amp; Fiche Temps Réel</strong></td>
-                        <td><code>CataloguePage.xaml</code>, <code>CatalogueVueModele.cs</code>, <code>FicheCartePage.xaml</code>, <code>FicheCarteVueModele.cs</code></td>
-                        <td><code>Carte</code>, <code>PointCotationMarche</code>, <code>EssayerLireDecimalJson()</code> · <code>RecupererCatalogueAsync()</code>, <code>RecupererFicheCarteAsync()</code>, <code>RecupererHistoriqueCoursAsync()</code>, <code>SurCoursCarteMisAJour()</code> · Tests <code>RM001</code>, <code>REC02–REC04</code>, <code>REC14</code></td>
-                    </tr>
-                    <tr data-role="ewenn">
-                        <td><span class="tag-ewenn">EWENN</span></td>
-                        <td><strong>Portefeuille, Boosters Serveur &amp; Cadeaux</strong></td>
-                        <td><code>GaragePage.xaml</code>, <code>GarageVueModele.cs</code>, <code>BoosterVueModele.cs</code> (<code>OnAppearing / OnDisappearing</code>)</td>
-                        <td><code>Portefeuille</code>, <code>CartePossedee</code>, <code>Booster</code>, <code>StockBooster</code>, <code>CarteAttribueeBooster</code> · <code>RecupererPortefeuilleAsync()</code>, <code>RecupererStockBoostersAsync()</code>, <code>OuvrirBoosterAsync()</code> (<code>POST /boosters/open</code> sans corps + <code>Idempotency-Key</code> par compte), <code>OffrirCarteAsync()</code> · Tests Boosters &amp; <code>REC11–REC13</code></td>
-                    </tr>
-                    <tr data-role="maxime">
-                        <td><span class="tag-maxime">MAXIME</span></td>
-                        <td><strong>Marché à la Demande, Pause <code>429</code> &amp; Achat</strong></td>
-                        <td><code>MarchePage.xaml</code>, <code>MarcheVueModele.cs</code>, <code>CreationOffrePage.xaml</code>, <code>CreationOffreVueModele.cs</code></td>
-                        <td><code>Offre</code>, <code>RecuTransaction</code>, <code>LimitationDebitApiException</code> · <code>RecupererOffresCartesAsync()</code> (max 8 cartes, concurrence 3), <code>ExtraireDelaiRetryAfter()</code>, <code>Creer / Modifier / RetirerOffreAsync()</code>, <code>AcheterOffreAsync()</code> · Tests 300 cartes, <code>429 Retry-After</code> &amp; <code>REC05–REC07</code></td>
-                    </tr>
-                    <tr data-role="maxime">
-                        <td><span class="tag-maxime">MAXIME</span></td>
-                        <td><strong>Réservations &amp; Ordres Serveur</strong></td>
-                        <td><code>OrdresPage.xaml</code>, <code>OrdresVueModele.cs</code></td>
-                        <td><code>OrdreConditionnel</code> · <code>RecupererMesOffresEtReservationsAsync()</code>, <code>ReserverOffreAsync()</code>, <code>AnnulerReservationAsync()</code>, <code>VerifierCompteursReservations()</code>, <code>Recuperer / Creer / Modifier / AnnulerOrdreConditionnelAsync()</code> · Tests <code>REC08–REC10</code></td>
-                    </tr>
-                    <tr data-role="maxime">
-                        <td><span class="tag-maxime">MAXIME</span></td>
-                        <td><strong>SignalR, Activité &amp; Simulateur HTTP</strong></td>
-                        <td><code>ActivitePage.xaml</code> (dont filtre <code>Boosters</code>), <code>ActiviteVueModele.cs</code></td>
-                        <td><code>IServiceTempsReel</code>, <code>ServiceTempsReel</code> (6 événements dont <code>booster.opened</code>), <code>TransactionActivite</code>, <code>GestionnaireHttpSimule</code> · Mise à jour cours en mémoire + debounce <code>350 ms</code> · Tests codes HTTP <code>400..500</code> &amp; pannes réseau</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h2 class="section-title">3. Déroulé Chronométré de la Soutenance (20 minutes)</h2>
-            <div class="timeline">
-                <div class="step" data-role="ewenn">
-                    <div class="step-time">00:00 → 03:00</div>
-                    <div>
-                        <h4><span class="tag-ewenn">EWENN</span> Architecture MVVM, Multi-Ciblage Android/Windows &amp; Autorité Serveur</h4>
-                        <p>Présentation du découpage en couches (<code>Vues</code> XAML pures avec <code>DataTrigger</code>, <code>VuesModeles</code>, interfaces <code>IServiceAPI</code> / <code>IServiceTempsReel</code>), de la cible Android (API 24+, HTTPS strict) et de la gestion sécurisée du JWT via <code>SecureStorage</code> et <code>POST /auth/refresh</code>.</p>
-                    </div>
-                </div>
-                <div class="step" data-role="maxime">
-                    <div class="step-time">03:00 → 06:00</div>
-                    <div>
-                        <h4><span class="tag-maxime">MAXIME</span> Intégrité Transactionnelle, Sobriété Réseau (<code>429 Retry-After</code>), SignalR &amp; Suite xUnit</h4>
-                        <p>Explication du chargement des offres à la demande (<code>8</code> cartes max, concurrence <code>&lt;= 3</code>), de la mise en pause <code>Retry-After</code> sur <code>HTTP 429</code> conservant les données affichées, de l'idempotence (<code>RM005</code>, <code>RM006</code>) et exécution en direct des <strong>73 tests xUnit</strong>.</p>
-                    </div>
-                </div>
-                <div class="step" data-role="ewenn">
-                    <div class="step-time">06:00 → 10:30</div>
-                    <div>
-                        <h4><span class="tag-ewenn">DÉMO EWENN</span> Connexion, Catalogue Paginé, Fiche Temps Réel, Portefeuille &amp; Ouverture de Booster</h4>
-                        <p>Connexion avec <code>bob</code>, filtrage combiné sur les 300 cartes officielles, suivi du cours SignalR en mémoire (<code>REC03</code>), puis ouverture d'un booster gratuit officiel dans le Garage (<code>GET /boosters</code>, <code>POST /boosters/open</code> sans corps avec révélation des 3 exemplaires reçus du serveur et compte à rebours local).</p>
-                    </div>
-                </div>
-                <div class="step" data-role="maxime">
-                    <div class="step-time">10:30 → 15:30</div>
-                    <div>
-                        <h4><span class="tag-maxime">DÉMO MAXIME</span> Publication d'Offre, Réservation, Achat Immédiat &amp; Ordres Conditionnels</h4>
-                        <p>Mise en vente d'un exemplaire libre (<code>POST /offers</code>), réservation temporaire côté <code>alice</code> avec compte à rebours, confirmation d'achat immédiat affichant le reçu officiel <code>RecuTransaction</code>, puis création et suivi d'un ordre conditionnel serveur (<code>POST /conditional-orders</code>).</p>
-                    </div>
-                </div>
-                <div class="step" data-role="all">
-                    <div class="step-time">15:30 → 20:00</div>
-                    <div>
-                        <h4><span class="tag-binome">EWENN + MAXIME</span> Don de Carte, Journal d'Activité / Notifications &amp; Questions du Jury</h4>
-                        <p>Démonstration d'un don irréversible (<code>POST /gifts</code>) et du blocage sur exemplaire engagé, lecture et acquittement d'une notification dans <code>ActivitePage</code> (<code>PATCH /notifications/{id}/read</code>), déconnexion propre et réponses au jury.</p>
-                    </div>
-                </div>
-            </div>
-
-            <h2 class="section-title">4. Questions Types du Jury &amp; Réponses Préparées</h2>
-            <div class="card" data-role="ewenn">
-                <p><strong><span class="tag-ewenn">EWENN</span> Pourquoi lire les JSON avec <code>FloatParseHandling.Decimal</code> et <code>DateParseHandling.None</code> ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">Par défaut, un lecteur JSON passe par le type binaire <code>double</code> et la culture du système d'exploitation, ce qui peut altérer les centimes ou inverser jour et mois sur un poste français. Avec <code>FloatParseHandling.Decimal</code> et la lecture ISO-8601 UTC explicite convertie via <code>.ToLocalTime()</code>, nous respectons strictement <code>RM001</code>, <code>RM011</code> et <code>RM012</code>.</p>
-            </div>
-            <div class="card" data-role="maxime">
-                <p><strong><span class="tag-maxime">MAXIME</span> Que se passe-t-il si l'utilisateur tente d'annuler un ordre automatique au moment exact où le serveur l'exécute ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">L'évaluation étant 100 % côté serveur (<code>RM007</code>), <code>DELETE /conditional-orders/{id}</code> renvoie un code <code>409 Conflict</code> (<code>ORDER_ALREADY_EXECUTED</code>). <code>OrdresVueModele</code> intercepte ce conflit, affiche un message explicite et rappelle immédiatement <code>GET /conditional-orders</code> pour afficher l'état réel <code>EXÉCUTÉ</code> sans incohérence locale (<code>REC10</code>, couvert par test xUnit).</p>
-            </div>
-            <div class="card" data-role="ewenn">
-                <p><strong><span class="tag-ewenn">EWENN</span> Comment fonctionne l'ouverture d'un booster gratuit sans risque de double tirage ni fuite entre comptes ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;">À l'entrée sur le Garage, l'application consulte <code>GET /boosters</code> une seule fois et calcule le compte à rebours localement depuis <code>serverTime</code> et <code>rechargeInSeconds</code> (zéro appel par seconde). Au clic sur <em>Ouvrir</em>, le bouton est désactivé et une clé <code>Idempotency-Key</code> est liée à l'identifiant du compte : si la connexion coupe, ou en cas de <code>429</code> / <code>500</code>, la même clé est réutilisée sur <code>POST /boosters/open</code> (sans corps) pour récupérer le reçu initial de 3 cartes tirées par le serveur. À la déconnexion, l'affichage et les caches sont intégralement vidés afin que Bob ne réutilise jamais l'état d'Alice.</p>
-            </div>
-            <div class="card" data-role="maxime">
-                <p><strong><span class="tag-maxime">MAXIME</span> Comment évitez-vous de surcharger l'API avec les 300 cartes du catalogue et comment gérez-vous un code <code>429 Too Many Requests</code> ?</strong></p>
-                <p class="subtitle" style="margin-top:6px; margin-bottom:0;"><code>MarcheVueModele</code> ne balaye jamais les 300 cartes : il charge les offres à la demande uniquement pour la tranche affichée (<code>8</code> cartes maximum, concurrence plafonnée à <code>3</code>), <code>OrdresVueModele</code> n'interroge que les cartes engagées du portefeuille, et <code>quote.updated</code> actualise les prix en mémoire sans aucun appel HTTP d'offres. Si le serveur renvoie <code>429</code>, le lot s'arrête immédiatement, <code>ServiceAPI</code> suspend tout nouvel appel pendant le délai <code>Retry-After</code> (ou backoff <code>5s/10s/20s/30s</code>) et les écrans conservent leurs données déjà affichées avec la mention « Actualisation temporairement suspendue ».</p>
-            </div>
-        </section>
-
-        <!-- ===================================================================== -->
-        <!-- ONGLET 2 : MODÉLISATION & DIAGRAMMES UML OBLIGATOIRES (§8 & §9)       -->
-        <!-- ===================================================================== -->
-        <section id="panel-uml" class="page-panel">
+        <section id="panel-uml" class="page-panel active">
             <div class="hero">
                 <span class="hero-badge">SECTION 8 &amp; SECTION 9 DU CAHIER DES CHARGES</span>
                 <h1>Dossier de Conception &amp; Diagrammes UML Alignés sur le Code</h1>
@@ -982,9 +898,6 @@
             </div>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ONGLET 3 : DICTIONNAIRE, ERREURS API & ANALYSE DE SÉCURITÉ (§9.3, §12)-->
-        <!-- ===================================================================== -->
         <section id="panel-secu" class="page-panel">
             <div class="hero">
                 <span class="hero-badge">SECTION 9.3 &amp; SECTION 12 DU CAHIER DES CHARGES</span>
@@ -1181,9 +1094,6 @@
             </table>
         </section>
 
-        <!-- ===================================================================== -->
-        <!-- ONGLET 4 : TRAÇABILITÉ, TESTS XUNIT & RECETTE REC01-15 (§14-15)       -->
-        <!-- ===================================================================== -->
         <section id="panel-recette" class="page-panel">
             <div class="hero">
                 <span class="hero-badge">SECTIONS 14 &amp; 15 · 73 TESTS AUTOMATISÉS XUNIT + PREUVES DE RECETTE RÉELLES</span>
@@ -1286,7 +1196,7 @@
 
     <script>
         function ouvrirOnglet(nom) {
-            var panels = ['oral', 'uml', 'secu', 'recette'];
+            var panels = ['uml', 'secu', 'recette'];
             for (var i = 0; i < panels.length; i++) {
                 var p = document.getElementById('panel-' + panels[i]);
                 var b = document.getElementById('tab-btn-' + panels[i]);
@@ -1299,23 +1209,6 @@
                 }
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        function filtrerRole(role) {
-            document.getElementById('btn-role-all').className = 'btn' + (role === 'all' ? ' active-all' : '');
-            document.getElementById('btn-role-ewenn').className = 'btn' + (role === 'ewenn' ? ' active-ewenn' : '');
-            document.getElementById('btn-role-maxime').className = 'btn' + (role === 'maxime' ? ' active-maxime' : '');
-
-            var elements = document.querySelectorAll('[data-role]');
-            for (var i = 0; i < elements.length; i++) {
-                var el = elements[i];
-                var r = el.getAttribute('data-role');
-                if (role === 'all' || r === 'all' || r === role) {
-                    el.classList.remove('hidden-by-filter');
-                } else {
-                    el.classList.add('hidden-by-filter');
-                }
-            }
         }
     </script>
 </body>

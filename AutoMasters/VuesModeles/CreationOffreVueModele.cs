@@ -279,14 +279,18 @@ public partial class CreationOffreVueModele : ObservableObject
             return;
         }
 
+        // === [7] CREATION D'OFFRE : VALIDATION PRIX DECIMAL, CONFIRMATION UX006 & POST /offers (Maxime) ===
+        // "?? string.Empty" protège contre null : si PrixSaisi est null, on utilise "" sans planter
         // Convertit les virgules en points et utilise CultureInfo.InvariantCulture pour accepter aussi bien "1250,50" que "1250.50"
         string prixNettoye = (PrixSaisi ?? string.Empty).Replace(" ", string.Empty).Replace(',', '.');
         if (!decimal.TryParse(prixNettoye, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal prixFinal))
         {
             MessageErreur = "Veuillez saisir un montant numérique valide (ex : 1250.50).";
+            // "return;" sort immédiatement de la méthode : on n'envoie rien au serveur si le prix n'est pas un nombre
             return;
         }
 
+        // Le suffixe "m" sur 0m indique le type decimal exact (jamais de float/double pour l'argent - RM012)
         prixFinal = Math.Round(prixFinal, 2);
         if (prixFinal <= 0m)
         {
@@ -305,6 +309,7 @@ public partial class CreationOffreVueModele : ObservableObject
                 "Publier l'offre",
                 "Annuler");
 
+            // Si l'utilisateur clique sur Annuler, on s'arrête ici avec "return;"
             if (!confirmer)
                 return;
         }
@@ -324,6 +329,7 @@ public partial class CreationOffreVueModele : ObservableObject
 
             if (pageActive != null)
             {
+                // Le texte "Offre publiée — en attente d'un acheteur" est centralisé dans Resources/Strings/TextesApplication.resx (ENF009)
                 // Précise clairement que la mise en vente est en attente d'un acheteur (le solde est crédité uniquement après achat confirmé par le serveur)
                 // DisplayAlertAsync informe le joueur que la mise en vente a bien été enregistrée
                 await pageActive.DisplayAlertAsync(
@@ -334,7 +340,7 @@ public partial class CreationOffreVueModele : ObservableObject
 
             if (Shell.Current != null)
             {
-                // Shell.Current.GoToAsync("..") revient à la page précédente après publication réussie
+                // Shell.Current.GoToAsync("..") revient à la page précédente après publication réussie (comme le bouton Retour)
                 await Shell.Current.GoToAsync("..");
             }
         }

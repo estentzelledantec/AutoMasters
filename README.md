@@ -83,7 +83,7 @@ Les **preuves complètes de recette réelle** (validation APK Android 14 avec ca
   - `Platforms/Android/` & `Platforms/Windows/` : Manifestes et points d'entrée natifs (`usesCleartextTraffic="false"` et `EmbedAssembliesIntoApk=true` sur Android).
 - `AutoMasters.Tests/` : Projet de tests automatisés xUnit (**73 tests** : `ModelesEtReglesMetierTests`, `ServiceApiTests`, `VuesModelesEtTempsReelTests`, `BoostersEtLimitationDebitTests`, `GestionnaireHttpSimule`, `EnregistrementRequete`).
 - `RECETTE_PREUVES.md` & `docs/preuves/` : Procédure reproductible, versions exactes d'outillage, preuves visuelles et logs de validation APK Android 14 (démarrage, connexion, restauration de session `REC01`), traces des 5 parcours réels à deux comptes, mesures de performances (`< 300 ms`, `< 3 s`, `< 2 s`) et contrôle d'accessibilité.
-- `Preparation_Oral_Ewenn_Maxime.html` : Dossier technique complet aligné sur le code livré (répartition 50/50, diagrammes UML §8–9, dictionnaire de données, sécurité §12, matrice de traçabilité, feuille de recette `REC01–REC15` et preuves exécutées).
+- `docs/Dossier_Technique_AutoMasters.html` : Dossier technique officiel aligné sur le code livré (diagrammes UML §8–9, dictionnaire de données, sécurité §12, décisions d'architecture ADR, matrice de traçabilité, feuille de recette `REC01–REC15` et guide utilisateur).
 
 ---
 

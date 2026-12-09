@@ -236,12 +236,14 @@ public partial class FicheCarteVueModele : ObservableObject
         AErreur = false;
     }
 
+    // === [4] FICHE CARTE : MISE A JOUR TEMPS REEL DU COURS & COUPURE DE FLUX (Ewenn) ===
     /// <summary>
     /// Applique instantanément une nouvelle cotation reçue par le flux temps réel en mémoire et met à jour les barres du graphique sans appel HTTP (REC03).
     /// Liée à : FicheCartePage, IServiceAPI, ServiceAPI, Carte, PointCotationMarche.
     /// </summary>
     private void SurCoursCarteMisAJour(string identifiantCarte, PointCotationMarche pointRecu)
     {
+        // Si aucune carte n'est ouverte ou si l'événement concerne une autre voiture, "return;" sort tout de suite
         // StringComparison.OrdinalIgnoreCase compare l'identifiant sans dépendre de la casse
         if (CarteSelectionnee == null ||
             !string.Equals(CarteSelectionnee.Identifiant, identifiantCarte, StringComparison.OrdinalIgnoreCase))
@@ -250,6 +252,7 @@ public partial class FicheCarteVueModele : ObservableObject
         }
 
         // Ignore un éventuel événement obsolète arrivé dans le désordre (§17.2)
+        // Si le numéro de version reçu est plus vieux que celui déjà affiché, on l'ignore avec "return;"
         if (pointRecu.Version > 0 && CarteSelectionnee.VersionCours > 0 && pointRecu.Version < CarteSelectionnee.VersionCours)
             return;
 

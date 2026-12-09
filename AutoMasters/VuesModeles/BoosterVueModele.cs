@@ -154,6 +154,7 @@ public partial class BoosterVueModele : ObservableObject
         return recu;
     }
 
+    // === [6b] MODALE BOOSTER : REVELATION DES 3 CARTES RENVOYEES PAR LE SERVEUR (Ewenn) ===
     /// <summary>
     /// Gère le bouton principal de la modale : retourne la carte actuelle, passe à l'exemplaire suivant ou signale la fin du tirage après la 3e carte.
     /// Liée à : GaragePage, GarageVueModele, CarteAttribueeBooster.
@@ -162,18 +163,21 @@ public partial class BoosterVueModele : ObservableObject
     [RelayCommand]
     public void ActionCarteSuivante()
     {
+        // "?.Invoke()" déclenche l'événement seulement s'il a un abonné (évite un crash si null), puis "return;" sort de la méthode
         if (exemplairesServeur.Count == 0)
         {
             SurBoosterTermine?.Invoke();
             return;
         }
 
+        // 1er clic sur une carte : on la retourne pour révéler la voiture et on sort avec "return;"
         if (!EstRetournee)
         {
             EstRetournee = true;
             return;
         }
 
+        // 2e clic : s'il reste encore une carte sur les 3, on passe à la suivante face cachée et on sort
         if (IndexCarteActuelle < exemplairesServeur.Count - 1)
         {
             IndexCarteActuelle += 1;
@@ -182,6 +186,7 @@ public partial class BoosterVueModele : ObservableObject
             return;
         }
 
+        // Après la 3e carte révélée, on ferme la modale de booster
         SurBoosterTermine?.Invoke();
     }
 

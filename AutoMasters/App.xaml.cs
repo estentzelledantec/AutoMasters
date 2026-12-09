@@ -39,8 +39,12 @@ public partial class App : Application
     /// </summary>
     protected override Window CreateWindow(IActivationState? activationState)
     {
+        // === [1b] GESTION ARRIERE-PLAN MOBILE (Ewenn) ===
         // IActivationState représente l'état d'ouverture transmis par le système (Android ou Windows)
+        // AppShell est la fenêtre principale qui contient la barre des 5 onglets et les routes de navigation
         var fenetre = new Window(new AppShell());
+        // Stopped se déclenche quand on réduit l'appli sur téléphone : on coupe SignalR pour économiser la batterie et éviter des appels inutiles
+        // Resumed se déclenche quand on revient sur l'appli : on réactive proprement la connexion temps réel
         // Stopped et Resumed permettent de couper SignalR et les actualisations lorsque l'application passe en arrière-plan sur Android
         fenetre.Stopped += (_, _) => _ = ServiceAPI.Instance.SuspendreFluxArrierePlanAsync();
         fenetre.Resumed += (_, _) => _ = ServiceAPI.Instance.ReprendreFluxAvantPlanAsync();

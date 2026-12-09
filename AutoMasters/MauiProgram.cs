@@ -39,12 +39,16 @@ public static class MauiProgram
         constructeur.Logging.AddDebug();
 #endif
 
+        // === [1] ARCHITECTURE MVVM & INJECTION DE DEPENDANCES (Ewenn) ===
+        // AddSingleton : une seule instance partagée dans toute l'application (ici l'API et le client SignalR)
+        // On passe par les interfaces IServiceAPI / IServiceTempsReel pour pouvoir brancher un faux serveur dans les tests unitaires
         // Enregistrement des contrats et implémentations des services (ENF007 / §13.3)
         constructeur.Services.AddSingleton<IServiceTempsReel>(sp => ServiceAPI.Instance.ClientTempsReel);
         constructeur.Services.AddSingleton<ServiceAPI>(sp => ServiceAPI.Instance);
         constructeur.Services.AddSingleton<IServiceAPI>(sp => sp.GetRequiredService<ServiceAPI>());
         constructeur.Services.AddSingleton<AppShell>();
 
+        // AddTransient : crée une nouvelle instance du ViewModel ou de la Page à chaque fois qu'on en a besoin
         // Enregistrement des ViewModels MVVM
         constructeur.Services.AddTransient<ConnexionVueModele>();
         constructeur.Services.AddTransient<CatalogueVueModele>();

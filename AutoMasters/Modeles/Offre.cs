@@ -282,9 +282,11 @@ public class Offre : ObservableObject
     /// </summary>
     public bool EstReserveeActivement => EstReservee && (!dateExpiration.HasValue || SecondesRestantesReservation > 0);
 
+    // === [9a] RESERVATION : DETECTION D'EXPIRATION UTC & DESACTIVATION DU BOUTON CONFIRMER (Maxime) ===
     /// <summary>
     /// RM004 et REC08 : détecte l'expiration de la réservation pour stopper le compteur et resynchroniser l'offre
     /// </summary>
+    // "=>" est un raccourci de propriété C# qui équivaut à "get { return ...; }"
     public bool ReservationEstExpiree => EstReservee && dateExpiration.HasValue && SecondesRestantesReservation <= 0;
 
     /// <summary>

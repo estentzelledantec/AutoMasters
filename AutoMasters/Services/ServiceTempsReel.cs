@@ -144,6 +144,7 @@ public class ServiceTempsReel : IServiceTempsReel
         }
     }
 
+    // === [5a] TEMPS REEL SIGNALR : ECOUTE DES 6 EVENEMENTS SERVEUR /hubs/market (Maxime) ===
     // Abonnement aux événements officiels du hub /hubs/market --------------------------------------
 
     /// <summary>
@@ -152,6 +153,7 @@ public class ServiceTempsReel : IServiceTempsReel
     /// </summary>
     private void EnregistrerAbonnementsEvenements(HubConnection hub)
     {
+        // "charge => ..." est une fonction courte (lambda) exécutée automatiquement dès que le serveur pousse un message
         // hub.On<object> écoute un message SignalR en acceptant une charge JSON générique (deux variantes de casse supportées)
         // 1. quote.updated : cardId, price, change, currency, timestamp, version
         hub.On<object>("quote.updated", charge => TraiterEvenementCours(charge));

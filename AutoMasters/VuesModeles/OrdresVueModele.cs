@@ -959,10 +959,12 @@ public partial class OrdresVueModele : ObservableObject
     /// Demande confirmation puis annule un ordre automatique actif via DELETE /conditional-orders/{id}, avec resynchronisation propre en cas de conflit 409 (EF043, REC10).
     /// Liée à : OrdresPage, IServiceAPI, ServiceAPI, OrdreConditionnel, LimitationDebitApiException.
     /// </summary>
+    // === [9b] ORDRES CONDITIONNELS : ANNULATION & CONFLIT 409 ORDRE DEJA EXECUTE (Maxime) ===
     // [RelayCommand] associe le bouton d'annulation d'un ordre automatique
     [RelayCommand]
     public async Task AnnulerOrdreAutoAsync(OrdreConditionnel? ordre)
     {
+        // Si aucun ordre n'est fourni, "return;" sort tout de suite de la méthode
         if (ordre == null)
             return;
 
@@ -976,6 +978,7 @@ public partial class OrdresVueModele : ObservableObject
                 "Annuler l'ordre",
                 "Conserver");
 
+            // Si l'utilisateur choisit de conserver son ordre, "return;" stoppe ici sans appel API
             if (!confirmer)
                 return;
         }
@@ -994,7 +997,7 @@ public partial class OrdresVueModele : ObservableObject
         }
         catch (Exception ex)
         {
-            // REC10 : si l'ordre s'est exécuté juste avant l'annulation (409), on recharge immédiatement son statut réel sans corruption locale
+            // REC10 : si le serveur vient d'exécuter l'ordre juste avant notre clic (erreur 409), on recharge immédiatement pour afficher "EXÉCUTÉ"
             Message = ex.Message;
             if (!serviceApi.EstEnPauseLimitation)
                 await ChargerDonneesInterneAsync(forcerActualisation: true);
